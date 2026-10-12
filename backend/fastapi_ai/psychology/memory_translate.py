@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
@@ -16,14 +16,15 @@ _SYSTEM = (
 )
 
 
-def groq_translate_patient_text_to_english(text: str, source_language_hint: str) -> str | None:
+def groq_translate_patient_text_to_english(
+    text: str, source_language_hint: str, *, user_id: int | None = None
+) -> str | None:
     """Return English text or None if translation is unavailable."""
     trimmed = text.strip()
     if not trimmed:
         return trimmed
-    api_key = (settings.groq_api_key or "").strip().strip("\"'")
-    if not api_key:
-        logger.debug("Memory translation skipped: GROQ_API_KEY missing")
+    if not llm.is_configured():
+        logger.debug("Memory translation skipped: AI gateway not configured")
         return None
 
     hint = source_language_hint.strip() or "unknown"
@@ -34,27 +35,22 @@ def groq_translate_patient_text_to_english(text: str, source_language_hint: str)
     )
 
     try:
-        from groq import Groq
-    except ImportError as exc:
-        logger.warning("groq package missing for memory translation: %s", exc)
-        return None
-
-    client = Groq(api_key=api_key)
-    try:
-        response = client.chat.completions.create(
-            model=settings.groq_model,
-            temperature=0.15,
-            max_tokens=384,
-            messages=[
+        result = llm.chat(
+            "small",
+            [
                 {"role": "system", "content": _SYSTEM},
                 {"role": "user", "content": user_block},
             ],
+            user_id=user_id,
+            feature="memory_translate",
+            temperature=0.15,
+            max_tokens=384,
         )
-    except Exception as exc:
-        logger.warning("Groq memory translation failed: %s", exc)
+    except Exception as exc:  # background path: quota and outages both fall back to the original text
+        logger.warning("Memory translation failed: %s", exc)
         return None
 
-    raw = (response.choices[0].message.content or "").strip()
+    raw = (result.text or "").strip()
     out = raw.strip('"').strip("'").strip()
     return out if out else None
 
@@ -63,12 +59,13 @@ def translate_summary_strings_for_embedding(
     summary_dict: dict[str, Any],
     *,
     hint: str,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     """Copy summary and translate textual fields patient may have authored in FR/AR/darija/mixed."""
     out = dict(summary_dict)
     excerpt = str(out.get("last_patient_message_excerpt") or "").strip()
     if excerpt:
-        translated = groq_translate_patient_text_to_english(excerpt, hint)
+        translated = groq_translate_patient_text_to_english(excerpt, hint, user_id=user_id)
         if translated:
             out["last_patient_message_excerpt"] = translated[:200]
 
@@ -79,7 +76,7 @@ def translate_summary_strings_for_embedding(
             for item in val:
                 if not isinstance(item, str) or not item.strip():
                     continue
-                t = groq_translate_patient_text_to_english(item.strip(), hint)
+                t = groq_translate_patient_text_to_english(item.strip(), hint, user_id=user_id)
                 rewritten.append(t if t else item)
             out[field] = rewritten
 
