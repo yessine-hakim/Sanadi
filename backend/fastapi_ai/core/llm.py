@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 Tier = Literal["small", "large"]
 
 _TIMEOUT_S = 120.0
+_DB_TIMEOUT_S = 2  # a dead DB behind a live pool must not stall every model call for the pool's 30 s default
 _EMBED_BATCH = 64
 # Timeouts and 429s are transient; anything else from the SDK fails fast.
 _RETRYABLE = (openai.APITimeoutError, openai.RateLimitError)
@@ -77,7 +78,7 @@ def _tokens_today(user_id: int) -> int:
         logger.warning("Token cap check skipped: DB pool unavailable")
         return 0
     midnight = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    with pool.connection() as conn, conn.cursor() as cur:
+    with pool.connection(timeout=_DB_TIMEOUT_S) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) FROM monitoring_aiusage"
             " WHERE user_id = %s AND created_at >= %s",
@@ -93,7 +94,7 @@ def _record_usage(
     if pool is None:
         logger.warning("Usage not recorded: DB pool unavailable")
         return
-    with pool.connection() as conn, conn.cursor() as cur:
+    with pool.connection(timeout=_DB_TIMEOUT_S) as conn, conn.cursor() as cur:
         cur.execute(
             "INSERT INTO monitoring_aiusage"
             " (user_id, feature, tier, deployment, prompt_tokens, completion_tokens, created_at)"
@@ -234,8 +235,11 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
     _check_cap(user_id)
     out: list[list[float]] = []
     for i in range(0, len(texts), _EMBED_BATCH):
-        resp = _with_retry(_client().embeddings.create, model=deployment, input=texts[i : i + _EMBED_BATCH])
-        out.extend(d.embedding for d in resp.data)
+        resp = _with_retry(
+            _client().embeddings.create, model=deployment, input=texts[i : i + _EMBED_BATCH],
+            dimensions=settings.qdrant_vector_size,
+        )
+        out.extend(d.embedding for d in sorted(resp.data, key=lambda d: d.index))
         _meter(user_id=user_id, feature=feature, tier="embedding", deployment=deployment,
                prompt_tokens=getattr(resp.usage, "prompt_tokens", 0) or 0, completion_tokens=0)
     return out
