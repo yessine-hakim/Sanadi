@@ -467,10 +467,10 @@ def persist_health_alert(
         return None
 
     severity = "warning" if tier == "HIGH" else "critical"
-    # Try LLM first (Groq, monitoring key); fall back to deterministic templates.
+    # Try LLM first (AI gateway); fall back to deterministic templates.
     from monitoring.services.alert_generator import generate_alert_with_llm
 
-    llm_output = generate_alert_with_llm(tier, previous_tier, fusion_result)
+    llm_output = generate_alert_with_llm(tier, previous_tier, fusion_result, user_id=user_id)
     if llm_output is not None:
         title, message = llm_output
     else:

@@ -1,4 +1,4 @@
-"""RiskReasonerAgent — Groq LLM (llama-3.3-70b-versatile, JSON mode).
+"""RiskReasonerAgent — AI gateway (large tier, JSON mode).
 
 Receives a PatientContext (nutrition + weekly activity adherence, psychology only),
 produces a ReasoningOutput containing coordination priority, key signals from those
@@ -10,10 +10,8 @@ from __future__ import annotations
 import json
 import logging
 
-from groq import Groq
-
 from agent.schemas import PatientContext, ReasoningOutput
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +86,6 @@ _TRIGGER_FOCUS = {
 
 
 async def run(context: PatientContext, trigger: str = "cron") -> ReasoningOutput:
-    client = Groq(api_key=(settings.groq_api_key or "").strip())
-
     has_doctor    = bool((context.care_team or {}).get("doctor"))
     has_caregiver = bool((context.care_team or {}).get("caregivers"))
 
@@ -105,18 +101,20 @@ async def run(context: PatientContext, trigger: str = "cron") -> ReasoningOutput
         "Generate the care coordination reasoning output as JSON."
     )
 
-    response = client.chat.completions.create(
-        model=settings.groq_model,
-        messages=[
+    response = await llm.achat(
+        "large",
+        [
             {"role": "system", "content": _SYSTEM},
             {"role": "user",   "content": user_prompt},
         ],
-        response_format={"type": "json_object"},
+        user_id=context.patient_id or None,
+        feature="risk_reasoner",
         temperature=0.3,
         max_tokens=1024,
+        response_format={"type": "json_object"},
     )
 
-    raw = response.choices[0].message.content or "{}"
+    raw = response.text or "{}"
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:

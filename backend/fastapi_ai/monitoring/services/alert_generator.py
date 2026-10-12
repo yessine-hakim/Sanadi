@@ -1,60 +1,23 @@
-"""LLM-backed alert content generator (Groq).
+"""LLM-backed alert content generator (AI gateway, small tier).
 
-Wraps Groq llama-3.3-70b-versatile to turn a fusion result + tier transition
-into a patient-facing alert (title + plain-language explanation + next steps).
+Turns a fusion result + tier transition into a patient-facing alert (title +
+plain-language explanation + next steps).
 
 Falls back gracefully (returns None) on any failure so the caller can use
-deterministic templates instead. Uses the shared GROQ_API_KEY (same key as
-the rest of the team's Groq modules — single key for the project).
+deterministic templates instead.
 """
 from __future__ import annotations
 
 import json
 import logging
-from threading import Lock
 
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
 
 _TIER_LABELS = {"low": "LOW", "high": "HIGH", "critical": "CRITICAL"}
 _GRADE_NAMES = ("No DR", "Mild NPDR", "Moderate NPDR", "Severe NPDR", "Proliferative DR")
-
-
-_client = None
-_client_lock = Lock()
-_client_failed = False
-
-
-def _get_client():
-    global _client, _client_failed
-    if _client_failed:
-        return None
-    if _client is not None:
-        return _client
-    with _client_lock:
-        if _client is not None:
-            return _client
-        api_key = settings.groq_api_key or ""
-        if not api_key:
-            logger.info("alert_generator: no Groq API key configured; skipping LLM")
-            _client_failed = True
-            return None
-        try:
-            from groq import Groq
-        except ImportError:
-            logger.warning("alert_generator: groq package not installed")
-            _client_failed = True
-            return None
-        try:
-            _client = Groq(api_key=api_key)
-            logger.info("alert_generator: Groq client initialized")
-            return _client
-        except Exception:
-            logger.exception("alert_generator: failed to initialize Groq client")
-            _client_failed = True
-            return None
 
 
 def _build_signals_summary(features: dict, dr_grade: int) -> str:
@@ -147,35 +110,39 @@ def generate_alert_with_llm(
     new_tier: str,
     previous_tier: str | None,
     fusion_result: dict,
+    *,
+    user_id: int | None = None,
 ) -> tuple[str, str] | None:
-    """Generate (title, message) for a HealthAlert via Groq.
+    """Generate (title, message) for a HealthAlert via the AI gateway.
 
-    Returns None on any failure (no API key, network error, malformed JSON,
-    missing fields). The caller falls back to deterministic templates.
+    Returns None on any failure (gateway unconfigured/unavailable, quota,
+    malformed JSON, missing fields). The caller falls back to deterministic
+    templates.
     """
-    client = _get_client()
-    if client is None:
+    if not llm.is_configured():
         return None
 
     prompt = _build_prompt(new_tier, previous_tier, fusion_result)
-    model_name = settings.groq_model or "llama-3.3-70b-versatile"
 
     try:
-        completion = client.chat.completions.create(
-            model=model_name,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
+        result = llm.chat(
+            "small",
+            [{"role": "user", "content": prompt}],
+            user_id=user_id,
+            feature="alert",
             temperature=0.3,
             max_tokens=600,
-            timeout=30,
+            response_format={"type": "json_object"},
         )
-        raw = completion.choices[0].message.content
-        if not raw:
-            logger.warning("alert_generator: Groq returned empty content")
+        if not result.text:
+            logger.warning("alert_generator: gateway returned empty content")
             return None
-        data = json.loads(raw)
+        data = json.loads(result.text)
+    except (llm.AIUnavailable, llm.AIQuotaExceeded) as exc:
+        logger.warning("alert_generator: AI gateway unavailable: %s", exc)
+        return None
     except Exception:
-        logger.exception("alert_generator: Groq call failed")
+        logger.exception("alert_generator: LLM call failed")
         return None
 
     title = str(data.get("title", "")).strip()
@@ -183,7 +150,7 @@ def generate_alert_with_llm(
     next_steps = data.get("next_steps", [])
 
     if not title or not explanation or not isinstance(next_steps, list) or len(next_steps) == 0:
-        logger.warning("alert_generator: Groq returned incomplete data: %s", data)
+        logger.warning("alert_generator: gateway returned incomplete data: %s", data)
         return None
 
     # Cap title length defensively (DB column is varchar; keep readable).
