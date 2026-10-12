@@ -247,7 +247,7 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
             raw_ocr = data.get("raw_ocr_text", "")
             
             llm_status = MedicalDocument.LlmRefinementStatus.OK
-            llm_provider = getattr(settings, "GROQ_MODEL", "llama-3.3-70b-versatile")
+            llm_provider = getattr(settings, "AZURE_OPENAI_DEPLOYMENT_SMALL", "")
             
     except Exception as exc:
         logger.error("FastAPI extraction failed: %s", exc, exc_info=True)
