@@ -957,7 +957,9 @@ class PsychologyService:
                 try:
                     from psychology.memory_translate import translate_summary_strings_for_embedding
 
-                    out_dict = translate_summary_strings_for_embedding(summary_dict, hint=hint)
+                    out_dict = translate_summary_strings_for_embedding(
+                        summary_dict, hint=hint, user_id=session.patient_id or None
+                    )
                 except Exception:
                     logger.debug("memory translation failed; storing canonical summary blob", exc_info=True)
                     out_dict = summary_dict

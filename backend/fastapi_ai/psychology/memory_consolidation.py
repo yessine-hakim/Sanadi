@@ -6,6 +6,7 @@ import json
 import logging
 from typing import Any
 
+from core import llm
 from core.config import settings
 from psychology.memory_scoring import merge_semantic_profile
 
@@ -65,8 +66,7 @@ def run_session_consolidation(
     if getattr(settings, "mem0_enabled", False):
         logger.info("mem0_enabled is set; native Groq consolidation remains the active path.")
 
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key or not settings.psychology_consolidation_enabled:
+    if not llm.is_configured() or not settings.psychology_consolidation_enabled:
         return [], None, False, None
 
     user_blob = json.dumps(summary_dict, ensure_ascii=False, indent=2)[:12000]
@@ -77,22 +77,20 @@ def run_session_consolidation(
 
     raw: dict[str, Any] | None = None
     try:
-        from groq import Groq
-
-        client = Groq(api_key=api_key)
-        model = (settings.psychology_consolidation_model or settings.groq_model).strip()
         max_tok = int(getattr(settings, "psychology_consolidation_max_tokens", 2800) or 2800)
-        response = client.chat.completions.create(
-            model=model,
-            temperature=0.15,
-            max_tokens=max(512, min(max_tok, 8192)),
-            response_format={"type": "json_object"},
-            messages=[
+        response = llm.chat(
+            "small",
+            [
                 {"role": "system", "content": CONSOLIDATION_SYSTEM},
                 {"role": "user", "content": user_prompt},
             ],
+            user_id=patient_id or None,
+            feature="memory_consolidation",
+            temperature=0.15,
+            max_tokens=max(512, min(max_tok, 8192)),
+            response_format={"type": "json_object"},
         )
-        txt = (response.choices[0].message.content or "{}").strip()
+        txt = (response.text or "{}").strip()
         if "```" in txt:
             if "```json" in txt:
                 txt = txt.split("```json", 1)[-1].split("```", 1)[0].strip()
