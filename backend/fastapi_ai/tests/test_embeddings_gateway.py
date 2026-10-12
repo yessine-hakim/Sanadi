@@ -7,6 +7,7 @@ import pytest
 
 from core import llm
 from core.config import settings
+from psychology import knowledge_ingestion
 from psychology.knowledge_ingestion import QdrantKnowledgeBase
 from psychology.patient_memory import QdrantPatientMemoryStore
 
@@ -71,12 +72,48 @@ def test_stale_collection_size_logs_error(kb, monkeypatch, caplog):
     with caplog.at_level(logging.ERROR):
         kb.search("diabetes")
     msgs = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert any("384" in m and "1536" in m and "embed_psychology_qdrant.py" in m for m in msgs)
+    assert any("384" in m and "1536" in m and "python scripts/embed_psychology_qdrant.py" in m and "clear_patient_memory" not in m for m in msgs)
     # still searched, with a vector matching the stale collection (no crash)
     assert len(kb._client.search.call_args.kwargs["query_vector"]) == 384
 
 
+def test_stale_size_error_not_logged_when_sizes_match(kb, monkeypatch, caplog):
+    monkeypatch.setattr(llm, "embed", lambda texts, **kw: [[0.1] * 1536 for _ in texts])
+    _searchable(kb)
+    monkeypatch.setattr(kb, "_collection_vector_size", lambda: 1536)
+    with caplog.at_level(logging.ERROR):
+        kb.search("diabetes")
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def _indexable(kb, monkeypatch):
+    monkeypatch.setattr(knowledge_ingestion, "_maybe_write_reindex_audit", lambda n: None)
+    kb.enabled = True
+    kb._client = MagicMock()
+    return kb
+
+
+def test_reindex_aborts_without_upsert_when_embeddings_unavailable(kb, monkeypatch):
+    def boom(*a, **kw):
+        raise llm.AIUnavailable("no embedding deployment")
+
+    monkeypatch.setattr(llm, "embed", boom)
+    stats = _indexable(kb, monkeypatch).reindex_sources()
+    kb._client.upsert.assert_not_called()
+    assert stats["indexed_chunks"] == 0  # embed_psychology_qdrant.py exits 2 on this
+
+
+def test_reindex_upserts_real_vectors(kb, monkeypatch):
+    fake = [0.25] * 1536
+    monkeypatch.setattr(llm, "embed", lambda texts, **kw: [fake for _ in texts])
+    stats = _indexable(kb, monkeypatch).reindex_sources()
+    points = kb._client.upsert.call_args.kwargs["points"]
+    assert stats["indexed_chunks"] == len(points) > 0
+    assert all(p.vector == fake for p in points)
+
+
 def test_patient_memory_passes_patient_id_to_embed(monkeypatch):
+    monkeypatch.setattr(knowledge_ingestion, "_kb_singleton", None)  # restored on teardown; no leak
     seen = []
     monkeypatch.setattr(settings, "qdrant_url", "")
     monkeypatch.setattr(llm, "embed", lambda texts, *, user_id, feature: seen.append(user_id) or [[0.0] * 1536])

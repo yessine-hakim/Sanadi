@@ -258,16 +258,17 @@ class QdrantKnowledgeBase:
         try:
             from qdrant_client.models import PointStruct  # type: ignore
 
-            manifest_points: list[PointStruct] = []
+            # (id, text, payload) specs; embedded together below. Indexing uses llm.embed directly so a
+            # gateway failure aborts the rebuild instead of storing hash vectors in a 1536-dim collection.
+            manifest_specs: list[tuple[Any, str, dict[str, Any]]] = []
             for source in SOURCES:
                 content = f"{source.name}. {source.notes}. Source: {source.url}"
                 for chunk in chunk_manifest_stub(content):
-                    vector = self._embed_text(chunk)
-                    manifest_points.append(
-                        PointStruct(
-                            id=stable_point_id("manifest_stub", source.name, chunk),
-                            vector=vector,
-                            payload={
+                    manifest_specs.append(
+                        (
+                            stable_point_id("manifest_stub", source.name, chunk),
+                            chunk,
+                            {
                                 "source": source.name,
                                 "category": source.category,
                                 "url": source.url,
@@ -279,7 +280,7 @@ class QdrantKnowledgeBase:
                         )
                     )
 
-            pdf_points: list[PointStruct] = []
+            pdf_specs: list[tuple[Any, str, dict[str, Any]]] = []
             pdf_files_indexed = 0
             sanadi_md_chunks = 0
             sanadi_kb_markdown_used = False
@@ -324,11 +325,11 @@ class QdrantKnowledgeBase:
                             if content_type_raw is not None and str(content_type_raw).strip()
                             else "general"
                         )
-                        pdf_points.append(
-                            PointStruct(
-                                id=stable_point_id("sanadi_md", rel, cid, chunk),
-                                vector=self._embed_text(chunk),
-                                payload={**payload, **_payload_freshness_fields()},
+                        pdf_specs.append(
+                            (
+                                stable_point_id("sanadi_md", rel, cid, chunk),
+                                chunk,
+                                {**payload, **_payload_freshness_fields()},
                             )
                         )
                         sanadi_md_chunks += 1
@@ -343,7 +344,16 @@ class QdrantKnowledgeBase:
                     SANADI_KB_MARKDOWN,
                 )
 
-            all_points = manifest_points + pdf_points
+            specs = manifest_specs + pdf_specs
+            vectors = (
+                llm.embed([text for _, text, _ in specs], user_id=None, feature="kb_embed") if specs else []
+            )
+            points = [
+                PointStruct(id=pid, vector=vec, payload=pl) for (pid, _, pl), vec in zip(specs, vectors)
+            ]
+            manifest_points = points[: len(manifest_specs)]
+            pdf_points = points[len(manifest_specs) :]
+            all_points = points
             if all_points:
                 self._client.upsert(collection_name=self.collection, points=all_points)
             _maybe_write_reindex_audit(len(all_points))
@@ -503,8 +513,8 @@ class QdrantKnowledgeBase:
             if target_dim > 0 and len(query_vector) != target_dim:
                 logger.error(
                     "Qdrant collection %s has vector size %s but embeddings are size %s; "
-                    "retrieval is degraded to hash vectors. Rebuild with "
-                    "scripts/clear_patient_memory_qdrant.py and scripts/embed_psychology_qdrant.py",
+                    "retrieval is degraded to hash vectors. Rebuild the KB collection with "
+                    "`python scripts/embed_psychology_qdrant.py`",
                     self.collection,
                     target_dim,
                     len(query_vector),
