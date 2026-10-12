@@ -22,8 +22,9 @@ def _completion(text="ok", pt=11, ct=7, finish_reason="stop"):
 
 
 def _embedding(n, pt=5):
+    # Returned out of order on purpose: the gateway must order vectors by `index`.
     return SimpleNamespace(
-        data=[SimpleNamespace(embedding=[float(i)]) for i in range(n)],
+        data=[SimpleNamespace(index=i, embedding=[float(i)]) for i in reversed(range(n))],
         usage=SimpleNamespace(prompt_tokens=pt),
     )
 
@@ -173,9 +174,11 @@ def test_achat_works_across_event_loops(client, usage):
     assert usage.record.call_count == 2
 
 
-def test_embed_returns_vectors_in_order(client):
+def test_embed_returns_vectors_in_order(monkeypatch, client):
+    monkeypatch.setattr(settings, "qdrant_vector_size", 1536)
     assert llm.embed(["a", "b", "c"], user_id=1, feature="t") == [[0.0], [1.0], [2.0]]
-    assert client.embeddings.create.call_args.kwargs["model"] == "dep-embed"
+    kw = client.embeddings.create.call_args.kwargs
+    assert kw["model"] == "dep-embed" and kw["dimensions"] == 1536
 
 
 def test_embed_empty_list_makes_no_call(client):
@@ -269,6 +272,16 @@ def test_tokens_today_and_record_usage_return_cleanly_when_pool_is_none(monkeypa
     monkeypatch.setattr(llm, "get_connection_pool", lambda: None)
     assert llm._tokens_today(1) == 0
     llm._record_usage(user_id=None, feature="f", tier="small", deployment="d", prompt_tokens=1, completion_tokens=2)
+
+
+def test_usage_queries_wait_at_most_two_seconds_for_a_connection(monkeypatch):
+    monkeypatch.undo()  # drop the autouse mocks to exercise the real helpers
+    pool = MagicMock()
+    pool.connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value.fetchone.return_value = (3,)
+    monkeypatch.setattr(llm, "get_connection_pool", lambda: pool)
+    assert llm._tokens_today(1) == 3
+    llm._record_usage(user_id=None, feature="f", tier="small", deployment="d", prompt_tokens=1, completion_tokens=2)
+    assert [c.kwargs for c in pool.connection.call_args_list] == [{"timeout": 2}, {"timeout": 2}]
 
 
 @pytest.mark.parametrize("exc", [openai.OpenAIError("no key"), ValueError("bad endpoint")])
