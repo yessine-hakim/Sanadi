@@ -190,7 +190,7 @@ def main() -> int:
     print(json.dumps(stats, indent=2))
     total = int(stats.get("indexed_chunks") or 0)
     if total == 0:
-        print("Warning: 0 chunks upserted. Check Qdrant connectivity and logs.", file=sys.stderr)
+        print("Error: 0 chunks upserted. Check Qdrant connectivity, Azure embedding settings (AZURE_OPENAI_*), and logs; the collection was not populated.", file=sys.stderr)
         return 2
     return 0
 
