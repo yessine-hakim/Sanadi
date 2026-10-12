@@ -1,0 +1,45 @@
+sanadi.duckdns.org {
+
+    handle /media/* {
+        root * /
+        file_server
+    }
+
+    handle /screening/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle /nutrition/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle /psychology/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle /clinic/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    # /monitoring/*, /wellness/*, and /agent/* are Django -> FastAPI
+    # service-to-service routes only (protected by X-Internal-Key, not user
+    # JWT) — no frontend code calls them directly, so they are intentionally
+    # NOT reverse-proxied here. Django reaches FastAPI over the private
+    # Docker network (AI_SERVICE_URL=http://fastapi_ai:8001) instead.
+
+    handle /extraction/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle /kids/* {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle /health {
+        reverse_proxy fastapi_ai:8001
+    }
+
+    handle {
+        reverse_proxy django_app:8000
+    }
+}

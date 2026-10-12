@@ -1,0 +1,131 @@
+# Sanadi Backend — Architecture
+
+System-level overview of the hybrid backend. For the deep dive on any one subsystem, jump to the linked doc — this page only covers what's shared across all of them: the Django/FastAPI split, identity, and the one database both sides write to.
+
+**Related:** [../README.md](../README.md) · [README.md](README.md)
+
+---
+
+## 1. System overview
+
+Two Python services share one PostgreSQL database:
+
+```mermaid
+flowchart LR
+  Browser[Next.js frontend]
+  Django[Django — django_app :8000]
+  FastAPI[FastAPI — fastapi_ai :8001]
+  DB[(PostgreSQL)]
+
+  Browser -->|REST, JWT cookie| Django
+  Browser -->|REST| FastAPI
+  Django -->|AI_SERVICE_URL| FastAPI
+  Django --> DB
+  FastAPI --> DB
+```
+
+- **`django_app`** — identity, RBAC, relational data, document/OCR orchestration, admin. The system of record for user-owned data (profiles, links, documents, plans).
+- **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, the care-coordination agent.
+- **PostgreSQL** — one physical database (Supabase in deployed environments). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§4](#4-shared-database--not-a-single-writer)) — there is no ORM or schema boundary between the two services beyond convention.
+- Django reaches FastAPI over HTTP via `AI_SERVICE_URL` (defaults to `http://127.0.0.1:8001` locally, `http://fastapi_ai:8001` in Docker Compose). FastAPI never calls back into Django.
+
+---
+
+## 2. Identity, auth & RBAC
+
+Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-based authenticator (`core.auth_authenticator.JWTCookieAuthentication`) instead of the default header-based one — the access token lives in an `httpOnly` cookie (`AUTH_COOKIE=access_token`), not `localStorage`.
+
+| Setting | Value |
+|---|---|
+| Algorithm | `HS256`, signing key `JWT_SHARED_SECRET` (falls back to Django `SECRET_KEY` if unset) |
+| Access token lifetime | 30 minutes |
+| Refresh token lifetime | 7 days, rotated + blacklisted after use (`ROTATE_REFRESH_TOKENS`, `BLACKLIST_AFTER_ROTATION`) |
+| Default DRF permission | `IsAuthenticated` on every view unless explicitly overridden |
+
+**FastAPI does not verify these tokens.** `fastapi_ai/core/config.py` defines `jwt_shared_secret`/`jwt_algorithm` (same `HS256` + shared secret), but the AI-tier endpoints are reachable directly on `:8001` and rely on network placement (private Docker network / Caddy routing) rather than a JWKS-style per-request verification. This is the same shared-HS256-secret shape called out as a design tradeoff in the sibling Mira spec (`Desktop/Mira/architecture.md` §03) — workable here, but means any FastAPI route exposed outside the trusted network needs auth added explicitly, not inherited.
+
+**RBAC** is a single `role` field on `User` (`users/models.py`): `UserRole.PATIENT | DOCTOR | CAREGIVER`. Relationships, not a permissions matrix, carry most of the access logic — `PatientDoctorLink` and `PatientCaregiverLink` (with an `accepted`/pending status) gate who can see a given patient's data, checked per-view rather than through a shared ability/policy layer.
+
+---
+
+## 3. Module map
+
+| Django app (`django_app/`) | Owns |
+|---|---|
+| `users` | Accounts, roles, patient/doctor/caregiver profiles, care-team links |
+| `documents` | Document upload, storage, OCR pipeline orchestration (calls FastAPI `extraction`) |
+| `clinical` | Clinical records, synthetic dataset generation for model training |
+| `monitoring` | `HealthAlert` / risk-tier persistence, coordination-agent cron command |
+| `screening` | Screening request/result persistence (models run in FastAPI) |
+| `nutrition` | Meal/exercise plans, adherence tracking |
+| `psychology` | Session/assessment persistence (chat + inference run in FastAPI) |
+| `kids` | Pediatric engagement features |
+| `carecircle` | Caregiver/family updates and coordination |
+| `core` | Settings, JWT/auth wiring, URL root |
+
+| FastAPI service (`fastapi_ai/`) | Owns |
+|---|---|
+| `extraction` | OCR + structured extraction pipeline — see [OCR Architecture.md](OCR%20Architecture.md) |
+| `screening` | Voice (SVM), tongue, and cataract inference models |
+| `monitoring` | Multi-model risk fusion (`fusion_v11`) → `RiskAssessment`/`HealthAlert` writes |
+| `psychology` | Chat, emotion assessment, knowledge base (Qdrant) — see [Psychology Architecture.md](Psychology%20Architecture.md) |
+| `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
+| `clinic` | Retinopathy and other clinic-facing inference |
+| `agent` | Multi-agent care-coordination pipeline — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
+| `kids` | Pediatric-facing AI routes |
+| `core` | Settings, shared DB pool, CORS |
+
+---
+
+## 4. Documents & OCR pipeline
+
+Django owns the workflow; FastAPI owns the models. A document upload is orchestrated by `documents/services/pipeline.py`, which calls the FastAPI `extraction` service over HTTP:
+
+```
+upload → preprocessing → (azure_ocr | local_ocr) → groq_extract → merge_validate → medication_verify → persisted result
+```
+
+- `extraction/services/azure_ocr.py` and `local_ocr.py` are two interchangeable OCR backends (cloud vs. local fallback).
+- `groq_extract.py` turns raw OCR text into structured fields via an LLM call.
+- `merge_validate.py` reconciles OCR + LLM output; `medication_verify.py` cross-checks extracted medications.
+- Django's `documents/services/medication_verify.py` and `access.py` handle the DB-side persistence and per-role read access.
+
+Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR%20Architecture.md).
+
+---
+
+## 5. Screening models
+
+`fastapi_ai/screening/` runs three independent, non-invasive screening models, each behind its own service module: `voice_svm_service.py` (SVM on voice features), `tongue_pt_service.py` and `cataract_pt_service.py` (PyTorch vision models). Django's `screening` app only persists requests/results — inference always happens in FastAPI. Results feed into the monitoring fusion layer (§6) as one of several signal sources.
+
+---
+
+## 6. Monitoring: risk fusion & alerts
+
+`fastapi_ai/monitoring/services/fusion_service.py` loads `monitoring/fusion_v11/sanadi_predictor.py` (a multi-model late-fusion predictor: 7 underlying models, configured via `sanadi_config.json`, contract in `sanadi_api_schema.json` — see [fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md)) to combine screening + clinical signals into a risk tier.
+
+`monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but it means Django migrations touching these tables can silently break FastAPI's raw SQL, since nothing validates the two sides agree on schema.
+
+A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-coordination agent** (`fastapi_ai/agent/`), a three-stage pipeline (Context → RiskReasoner → Dispatch) that drafts and sends patient/caregiver/doctor updates. Full sequence, cooldown rules, and data-access contracts: [agent_architecture.md](fastapi_ai/agent/agent_architecture.md).
+
+---
+
+## 7. Known simplifications
+
+| Simplification | Why it's fine today | What a hardening pass would touch |
+|---|---|---|
+| FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API, or add a schema-contract check in CI so a migration can't silently break FastAPI's SQL |
+| Shared `HS256` JWT secret between Django and FastAPI, and FastAPI doesn't verify tokens on its own routes | FastAPI isn't exposed directly outside the trusted network in the current deployment (Caddy fronts it) | Verify JWT on any FastAPI route reachable from outside that network; consider RS256 + a JWKS endpoint so no second service holds signing material |
+| RBAC is a single `role` field plus per-view relationship checks, no shared policy/ability layer | Three roles, checks are still simple enough to read at a glance | A CASL-style shared ability definition once role/permission combinations grow past a handful of views |
+| No event/audit log — state changes are point-in-time DB rows | No compliance requirement forcing it yet | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
+
+---
+
+## 8. Related documents
+
+- [OCR Architecture.md](OCR%20Architecture.md) — full extraction pipeline, prompts, evaluation
+- [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, Qdrant knowledge base
+- [fastapi_ai/wellness/Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) — nutrition/wellness generation
+- [fastapi_ai/agent/agent_architecture.md](fastapi_ai/agent/agent_architecture.md) — care-coordination multi-agent pipeline
+- [fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md) — risk fusion model package
+- [README.md](README.md) — Docker/local run instructions
