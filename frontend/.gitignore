@@ -1,0 +1,15 @@
+.snowflake/
+
+next.user-config.*
+
+# Environment variables
+.env*.local
+
+# Optional TalkingHead RPM cache (~few MB): run `pnpm fetch-sanadi-avatar` locally
+public/sanadi-local-avatar.glb
+
+# Common ignores
+node_modules
+.next/
+.DS_Store
+.vercel

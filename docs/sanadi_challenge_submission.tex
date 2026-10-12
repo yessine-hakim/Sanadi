@@ -1,0 +1,371 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Packages ----------
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{needspace}
+
+% ---------- Colors (matching Sanadi brand palette) ----------
+\definecolor{sanadiblue}{HTML}{123C54}
+\definecolor{sanaditeal}{HTML}{1E9E96}
+\definecolor{sanadilight}{HTML}{EAF6F5}
+\definecolor{sanadigray}{HTML}{5B6B73}
+
+% ---------- Section styling ----------
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{sanadiblue}}
+  {\thesection}{0.6em}{}
+  [{\color{sanaditeal}\titlerule[1.2pt]}]
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{sanadiblue}}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.5em}
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{sanaditeal}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\small\color{sanadigray}\textsc{Sanadi -- Team OverClock}}
+\fancyhead[R]{\small\color{sanadigray}Automate or Die Challenge}
+\fancyfoot[C]{\small\color{sanadigray}\thepage}
+
+% ---------- Hyperref ----------
+\hypersetup{
+  colorlinks=true,
+  linkcolor=sanaditeal,
+  urlcolor=sanaditeal,
+  citecolor=sanaditeal,
+  pdftitle={Sanadi -- Automate or Die Commercial Submission},
+  pdfauthor={Team OverClock}
+}
+
+% ---------- Custom environments ----------
+\newenvironment{highlightbox}[1]{%
+  \begin{center}
+  \begin{minipage}{0.94\textwidth}
+  \color{sanadiblue}\itshape
+  \begin{center}
+  #1
+  \end{center}
+  \end{minipage}
+  \end{center}
+}{}
+
+\newcommand{\statcard}[2]{%
+  \begin{minipage}[t]{0.22\textwidth}
+    \centering
+    {\Large\bfseries\color{sanaditeal}#1}\\[2pt]
+    {\footnotesize\color{sanadigray}#2}
+  \end{minipage}%
+}
+
+% ---------- Title Page ----------
+\title{}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\Huge\bfseries\color{sanadiblue} SANADI}\\[0.3cm]
+{\Large\color{sanaditeal} The AI Companion for Diabetes Care}\\[1.2cm]
+
+\rule{0.6\textwidth}{1pt}\\[1.2cm]
+
+{\large\color{sanadigray} Commercial Submission -- Automate or Die Challenge}\\[0.4cm]
+{\large\color{sanadigray} Team OverClock}\\[2cm]
+
+{\normalsize
+\begin{tabular}{c}
+Nesrine Ghaddab \\
+Yessine Hakim \\
+Moez Touil \\
+Edam Hakim
+\end{tabular}}
+
+\vfill
+
+{\footnotesize\color{sanadigray} ESPRIT School of Engineering}\\
+{\footnotesize\color{sanadigray} \today}
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Problem Statement}
+% =====================================================================
+
+Diabetes is the defining health crisis of our era. It is no longer a slow, manageable condition confined to a minority: it is a global epidemic that overwhelms health systems, destroys quality of life, and kills silently and continuously.
+
+\subsection{The scale of the crisis, in numbers}
+
+\begin{center}
+\statcard{830M}{people live with diabetes globally}
+\statcard{23\%}{of Tunisia's population is affected}
+\statcard{1 in 3}{diabetics will develop vision loss in their lifetime}
+\statcard{3.4M+}{deaths caused by diabetes in 2025 alone}
+\end{center}
+\vspace{0.3cm}
+\begin{center}
+\footnotesize\color{sanadigray} Sources: World Health Organization (WHO) \& International Diabetes Federation, \textit{Diabetes Atlas 2024}.
+\end{center}
+
+\vspace{0.2cm}
+Diabetes takes a life somewhere in the world roughly every 10 seconds -- often without warning, because the complications that kill (cardiovascular disease, retinopathy, foot ulcers, kidney failure) develop silently over years while the patient has no continuous way to see them coming.
+
+\subsection{A concrete example of the pain point}
+
+Consider a typical prediabetic adult in Tunisia today. To manage their condition properly they would need: a glucometer or lab visit to check blood sugar, a separate app to log meals, another to track exercise, a mental-health app or therapist to cope with the anxiety of a chronic diagnosis, a pediatric-specific resource if their child is also affected, and periodic in-person visits to an ophthalmologist and a podiatrist to catch complications early. Each of these tools exists in isolation, in a language and dietary context (MENA cuisine, Arabic/French) that most global apps do not support, and none of them talk to each other or to the treating clinician.
+
+\subsection{The market gap}
+
+\textbf{What patients actually need} versus \textbf{what the market currently offers}:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{X X}
+\toprule
+\rowcolor{sanadilight}
+\textbf{Patients need} & \textbf{The market offers} \\
+\midrule
+One unified platform that understands their whole condition & Dozens of disconnected apps, each doing only one thing \\
+Plain-language guidance they can actually understand & Glucose trackers that show a number and nothing more \\
+Emotional support, not just data dashboards & No mental-health integration, no family coordination \\
+Tools for their children too -- diabetes starts early for many families & Nothing designed for pediatric patients \\
+A MENA-native experience that speaks their language and knows their food & Nothing designed for the MENA region \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+This is the gap Sanadi was built to close: not a smarter glucose tracker, but the missing layer of continuous, explainable, human-centered care between diagnosis and daily life.
+
+% =====================================================================
+\section{Our Solution}
+% =====================================================================
+
+\textbf{Sanadi} is an AI-powered, end-to-end diabetes care platform that integrates every aspect of diabetes management -- screening, monitoring, nutrition, mental wellness, pediatric care, and clinical follow-up -- into a single companion for patients, families, and clinicians.
+
+\subsection{How it works}
+
+Sanadi operates as a continuous, closed loop rather than a static tracking app, built around four stages:
+
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=1.6cm]
+  \item \textbf{Non-Invasive Screening} -- Voice recordings, tongue images, and eye images are analyzed by explainable AI models to screen for diabetes risk and its complications, with no needles and no specialized hardware.
+  \item \textbf{AI Risk Scoring} -- A fused risk model combines every available signal into a single real-time, confidence-scored probability that refreshes continuously as new data arrives.
+  \item \textbf{Personalized Care Plan} -- Nutrition, exercise, and monitoring plans are generated per patient and automatically adapted week to week as the patient's condition evolves.
+  \item \textbf{Continuous Loop} -- Sanadi's AI companion, the patient's Care Circle, and their clinicians all stay looped in through alerts, check-ins, and appointment bookings.
+\end{enumerate}
+
+\begin{highlightbox}{``This closed loop creates a living, adaptive care journey rather than a static tracking app.''}
+\end{highlightbox}
+
+\subsection{Our value proposition}
+
+Sanadi replaces the fragmented toolkit patients are forced to assemble today with one AI companion, organized into eight integrated modules: \textit{Early Detection, Continuous Monitoring, Clinical Support, Nutrition \& Exercise, Mental Wellness, Kids, Appointment Booking,} and \textit{Care Circle \& Trust}.
+
+\begin{highlightbox}{\itshape ``Sanadi exists to close the gap between a diabetes diagnosis and the daily support patients actually need, replacing fragmented apps and silent risk with one AI companion that predicts, explains, and cares alongside every patient, family, and clinician across the region.''}
+\end{highlightbox}
+
+% =====================================================================
+\section{Innovation}
+% =====================================================================
+
+Sanadi's innovation is not any single algorithm -- it is the combination of clinically-relevant multi-modal AI, explainability, and emotional design into one coherent product.
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{Multi-modal, hardware-free screening.} Sanadi turns a smartphone's existing camera and microphone into a diagnostic instrument: voice analysis, tongue-image analysis, eye-image analysis (retinopathy \& cataract grading), thermal-style foot imaging, and PPG-based cardiovascular monitoring -- all without a glucometer, lab draw, or specialized medical device.
+  \item \textbf{A fused, continuously-updating risk model.} Rather than one-off test results, Sanadi's risk engine merges every signal (voice, imaging, self-reported data, history) into a single confidence-scored probability that updates in real time as new data comes in.
+  \item \textbf{Explainable AI by design.} Every recommendation Sanadi makes is paired with a plain-language, clinician-verifiable reason -- never a black-box output. This is what allows clinicians to trust and audit the system, and what no competitor in our research currently offers.
+  \item \textbf{An emotionally intelligent companion, not a dashboard.} Sanadi combines its clinical AI with an NLP-driven emotional wellness engine, offering psychological support that addresses the anxiety and burnout of living with a chronic illness -- a dimension entirely absent from every competing product we analyzed.
+  \item \textbf{A genuinely regional product.} Arabic, French, and English support combined with MENA-diet-aware nutrition logic make Sanadi natively usable across North Africa and the Gulf, rather than a Western tool poorly localized after the fact.
+\end{itemize}
+
+The unique combination is what matters: point solutions exist for retinal grading, for glucose logging, or for radiology triage -- but no existing product fuses non-invasive multi-modal screening, explainable clinical decision support, mental-health care, pediatric design, and family coordination into a single, MENA-native platform.
+
+% =====================================================================
+\section{Quantified Impact}
+% =====================================================================
+
+The estimates below are projections for the pilot stage, grounded in the value proposition validated during our design process (fewer emergency visits, earlier detection, consolidation of fragmented tools). They are intended as directional targets to be validated through clinical pilots, not clinically-proven outcomes.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{X l X}
+\toprule
+\rowcolor{sanadilight}
+\textbf{Metric} & \textbf{Estimate} & \textbf{Basis} \\
+\midrule
+Screening time per patient & $<$ 5 minutes & Voice + tongue + eye capture via smartphone, versus hours/days for a lab visit and specialist referral \\
+Daily self-management tools consolidated & 4--6 apps $\rightarrow$ 1 & Replaces glucose tracker, diet app, telehealth app, and mental-health app with a single companion \\
+Estimated time saved per patient per week & $\sim$2--3 hours & Eliminated app-switching, manual logging, and duplicate data entry across previously disconnected tools \\
+AI risk-scoring confidence & up to 97\% & Confidence score reported per prediction in the clinician dashboard, refreshed continuously \\
+Target reduction in avoidable ER/hospital visits & 15--25\% & Earlier, continuous risk detection catching complications before they become emergencies (informed by prevention-ROI literature cited in payer contracts) \\
+Population at reach in MENA & 73M+ adults & Diabetic adult population across the MENA region (IDF Diabetes Atlas 2024) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Beyond these headline figures, three qualitative impacts flow directly from the product design:
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{For patients:} fewer emergency visits, earlier detection, less anxiety, and more day-to-day control over their condition.
+  \item \textbf{For clinicians:} better-prepared consultations, higher engagement across their covered diabetic population, and auditable, explainable AI recommendations they can trust.
+  \item \textbf{For payers:} reduced hospitalisation costs and a strong, measurable prevention ROI as the basis for insurance and national payer contracts.
+\end{itemize}
+
+% =====================================================================
+\section{Feasibility}
+% =====================================================================
+
+\subsection{Why Sanadi is technically and financially feasible}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{Technically feasible:} built on validated multi-modal AI models, standard cloud infrastructure, and widely available smartphone cameras and microphones -- no specialized hardware required.
+  \item \textbf{Cost-effective:} non-invasive screening avoids costly lab equipment; a single platform replaces the dozens of disconnected point solutions patients rely on today.
+  \item \textbf{Modularly scalable:} launch with core screening and monitoring for one clinic, then expand module-by-module (Kids, Mental Wellness, Appointment Booking) across hospitals and regions.
+  \item \textbf{Replicable across MENA:} Arabic/French/English support and MENA-diet nutrition logic make Sanadi adoptable region-wide without a ground-up rebuild for each new market.
+\end{itemize}
+
+\subsection{Resources needed}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{Team:} a small cross-functional squad covering AI/ML (screening models, risk fusion), backend (Django/FastAPI APIs), frontend (responsive web app), and clinical validation.
+  \item \textbf{Data:} public and open clinical datasets (e.g., Kaggle diabetes and retinopathy datasets) to bootstrap the multi-modal screening models.
+  \item \textbf{Infrastructure:} cloud compute for model training/inference and hosting; a smartphone for live demo capture of voice, tongue, and eye images.
+  \item \textbf{Clinical advisory input:} our confirmed potential partners -- Prof. Melika Chihaoui (Head of the Diabetology Department), Dr. Nour Hentati (Endocrinology and Diabetology specialist, National Institute of Nutrition), and Dr. Nada Chaabouni (Nutritionist and trainer) -- to validate clinical logic and recommendations.
+  \item \textbf{Institutional support:} ESPRIT School of Engineering, providing both talent and technical infrastructure.
+\end{itemize}
+
+\subsection{A realistic 48-hour plan}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\rowcolor{sanadilight}
+\textbf{Phase} & \textbf{Hours} & \textbf{Focus} \\
+\midrule
+1. Foundation & 0--8h & Team alignment, problem validation, system architecture, dataset sourcing, initial UI wireframes \\
+2. Core build & 8--24h & Prototype voice/tongue/eye screening models; stand up the REST API (Django + FastAPI) and web app skeleton \\
+3. Integration & 24--36h & Wire the fused risk-scoring engine into the clinician dashboard; build the nutrition/exercise module and the explainability layer \\
+4. Validation \& polish & 36--44h & End-to-end testing, sanity-check of clinical logic, UI/UX refinement, bug fixing \\
+5. Demo prep & 44--48h & Final walkthrough, pitch rehearsal, and submission packaging \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Trust and governance, built in from the start}
+
+Because Sanadi operates in a sensitive clinical domain, feasibility also depends on trust. Our ethical framework rests on three commitments: every AI recommendation is paired with a plain-language, clinician-verifiable reason rather than a black-box output; patient and family experience prioritizes emotional support, care-circle transparency, and child-safe content; and the platform is privacy-first by design, with secure health-data handling and auditable logs to support regulatory and hospital compliance.
+
+Sanadi's mission also aligns directly with three UN Sustainable Development Goals: \textbf{SDG 3} (Good Health and Well-Being), \textbf{SDG 9} (Industry, Innovation and Infrastructure), \textbf{SDG 10} (Reduced Inequalities), \textbf{SDG 4} (Quality Education), and \textbf{SDG 17} (Partnerships for the Goals) -- reinforcing both the social case and the partnership pathway for scaling.
+
+% =====================================================================
+\section{Originality}
+% =====================================================================
+
+What makes Sanadi memorable is not a single feature but the reframing at its core: \textbf{we did not build another tracking app -- we built a companion.}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{A clever repurposing of existing hardware.} Every screening modality Sanadi offers -- voice, tongue image, eye image, foot image, cardiovascular signal -- runs on a smartphone's camera and microphone, hardware every target patient already owns. There is no new device to buy, distribute, or maintain.
+  \item \textbf{An underserved, unusual audience made central, not an afterthought.} Most diabetes apps target the health-literate, tech-savvy adult. Sanadi explicitly designs for two audiences competitors ignore: \textit{children with diabetes} (a gamified, parent-supervised Kids module) and the \textit{MENA region as a first-class market} (native Arabic support and regional-diet nutrition logic), rather than a Western product translated after the fact.
+  \item \textbf{An ingeniously low-cost consolidation play.} Instead of building one more point solution, Sanadi's low-cost innovation is architectural: collapsing the dozens of disconnected apps and specialist visits patients juggle today into a single AI companion, cutting both patient cost and cognitive load.
+  \item \textbf{Emotional design as a core module, not a gimmick.} The psychological-support chatbot treats the mental burden of a chronic diagnosis as seriously as the physical one -- a dimension entirely missing from every competitor in our research.
+\end{itemize}
+
+\begin{highlightbox}{\itshape ``We built a companion, one that sees the full picture of your health and speaks your language.''}
+\end{highlightbox}
+
+% =====================================================================
+\section{Target Audience and Use Cases}
+% =====================================================================
+
+\subsection{Who uses Sanadi}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{l X l}
+\toprule
+\rowcolor{sanadilight}
+\textbf{Segment} & \textbf{Context of use} & \textbf{Frequency} \\
+\midrule
+Adults with Type 1, Type 2, or Prediabetes & Self-screening, daily monitoring, nutrition \& exercise plans, appointment booking & Daily \\
+Children with diabetes & Gamified, parent-supervised screening and habit tracking & Daily / with caregiver \\
+Families \& caregivers & Care Circle: automated health updates and coordination & Weekly, event-triggered \\
+Endocrinologists, GPs \& nurses & Clinician dashboard for AI-assisted triage and follow-up & Daily / per consultation \\
+Hospitals \& health systems (MENA) & Platform licensing for population-level screening programs & Ongoing, institutional \\
+Insurance providers \& national payers & Population health analytics and prevention-ROI contracts & Monthly / quarterly \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Representative use cases}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{Newly diagnosed patient onboarding:} a patient completes a baseline non-invasive screening (voice, tongue, eye) and receives an initial risk profile and personalized care plan within minutes.
+  \item \textbf{Daily self-management:} a patient logs meals and exercise through the Nutrition \& Exercise module, receiving MENA-diet-aware guidance and glucose-monitoring reminders.
+  \item \textbf{Clinical triage:} a clinician opens the dashboard each morning to review AI-flagged critical-risk patients, each with an explainable, auditable recommendation.
+  \item \textbf{Family monitoring:} a parent uses the Kids module and Care Circle to track a child's condition and receive automated updates without needing to interpret raw clinical data.
+  \item \textbf{Population health planning:} an insurer or national payer uses aggregated, anonymized analytics to design prevention programs and structure ROI-based contracts.
+\end{itemize}
+
+% =====================================================================
+\section{Competitive Differentiation}
+% =====================================================================
+
+We benchmarked Sanadi against five existing products spanning consumer apps and clinical AI platforms: \textbf{mySugr} and \textbf{Dario Health} (consumer glucose-logging and lifestyle apps), \textbf{Notal Vision} (retinal screening platform), and \textbf{Aidoc} and \textbf{IDx-DR} (clinical imaging AI for hospitals).
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{X c}
+\toprule
+\rowcolor{sanadilight}
+\textbf{Capability} & \textbf{Only Sanadi offers this} \\
+\midrule
+Non-invasive voice screening & \checkmark \\
+Non-invasive tongue screening & \checkmark \\
+Thermal-style foot imaging & \checkmark \\
+PPG cardiovascular monitoring & \checkmark \\
+Explainable AI outputs (plain-language, clinician-verifiable) & \checkmark \\
+Psychological support chatbot & \checkmark \\
+Medication decision support & \checkmark \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Two to three alternatives, and why Sanadi differs}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{mySugr \& Dario Health} are consumer-facing logging and lifestyle apps: they track glucose numbers and offer longitudinal dashboards, but they provide no non-invasive multi-modal screening, no explainable AI reasoning, and only partial (or no) mental-health and nutrition support. They are single-purpose trackers, not care companions.
+  \item \textbf{Notal Vision \& IDx-DR} are narrow, high-quality clinical tools focused exclusively on diabetic retinopathy grading for hospitals -- powerful in their niche, but they address one complication for one clinical workflow, with no patient-facing companion experience.
+  \item \textbf{Aidoc} is a broader radiology AI platform for hospitals, strong on imaging triage but, like the others, confined to a single complication pathway rather than end-to-end diabetes management.
+\end{itemize}
+
+Sanadi is positioned to be \textbf{both better and complementary}: better for the everyday patient- and family-facing layer, where no competitor offers a comparable multi-modal, explainable, emotionally-aware experience; and complementary at the clinical edge, where Sanadi's API and health-system integration channel could route escalated, imaging-grade cases to specialist tools like Notal Vision or IDx-DR rather than duplicating their narrow expertise.
+
+\vspace{1cm}
+\begin{center}
+\footnotesize\color{sanadigray}
+Sanadi -- Team OverClock (Nesrine Ghaddab, Yessine Hakim, Moez Touil, Edam Hakim) -- ESPRIT School of Engineering
+\end{center}
+
+\end{document}

@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from functools import partial
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from core.internal_auth import require_internal_key
+from .weekly_wellness_pipeline import generate_weekly_wellness_plan
+from .weekly_wellness_schema import WeeklyWellnessPlanRequest
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/wellness", tags=["wellness"])
+
+
+@router.post("/weekly-plan/generate", dependencies=[Depends(require_internal_key)])
+async def generate_plan(req: WeeklyWellnessPlanRequest) -> dict:
+    try:
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(None, partial(generate_weekly_wellness_plan, req))
+        return result
+    except EnvironmentError as exc:
+        log.error("Missing environment variable: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        log.exception("Wellness plan generation failed for patient_id=%s", req.patient_id)
+        raise HTTPException(status_code=500, detail=f"Plan generation failed: {exc}")
+
+
+@router.get("/health")
+def health() -> dict:
+    import os
+    return {
+        "status": "ok",
+        "openai_key_set": bool(os.environ.get("OPENAI_API_KEY")),
+    }
