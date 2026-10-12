@@ -14,6 +14,7 @@ from django.utils import timezone as django_timezone
 from django.utils.dateparse import parse_date
 from jose import jwt
 
+from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from documents.models import MedicalDocument
 from monitoring.models import PatientLabResult, PatientMedication
 
@@ -252,7 +253,10 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
     except Exception as exc:
         logger.error("FastAPI extraction failed: %s", exc, exc_info=True)
         llm_status = MedicalDocument.LlmRefinementStatus.FAILED
-        doc.error_message = f"AI extraction failed: {str(exc)}"
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in AI_PASSTHROUGH_STATUSES:
+            doc.error_message = ai_error_detail(exc.response)
+        else:
+            doc.error_message = f"AI extraction failed: {str(exc)}"
         doc.processing_status = MedicalDocument.ProcessingStatus.FAILED
         doc.save(update_fields=["processing_status", "error_message", "updated_at"])
         return
