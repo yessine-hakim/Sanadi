@@ -43,3 +43,20 @@ def test_local_ocr_default_follows_runtime_setting_change(tesseract_calls, monke
 def test_local_ocr_explicit_language_is_honored(tesseract_calls):
     local_ocr.extract_local_ocr_payload(_png(), "image/png", "eng")
     assert tesseract_calls == ["eng"]
+
+
+def test_pdf_raster_fallback_forwards_resolved_language(monkeypatch):
+    seen = []
+    monkeypatch.setitem(
+        sys.modules,
+        "pdf2image",
+        types.SimpleNamespace(convert_from_bytes=lambda *a, **k: [Image.new("RGB", (10, 10))]),
+    )
+    monkeypatch.setattr(
+        local_ocr,
+        "_extract_image_payload",
+        lambda data, language: seen.append(language) or {"text": "x" * 40, "meta": {}},
+    )
+    payload = local_ocr.extract_local_ocr_payload(b"%PDF", "application/pdf")
+    assert payload["meta"]["source"] == "pdf_raster"
+    assert seen == ["eng+fra+ara"]
