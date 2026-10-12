@@ -31,6 +31,7 @@ def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
     threading.Thread(target=_fire_nutrition_agent, args=(patient_id,), daemon=True).start()
 from rest_framework.views import APIView
 
+from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from documents.access import can_access_patient_documents, parse_patient_pk
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink
@@ -316,6 +317,8 @@ class WellnessPlanGenerateView(APIView):
             resp.raise_for_status()
             plan_data = resp.json()
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in AI_PASSTHROUGH_STATUSES:
+                return Response({"detail": ai_error_detail(exc.response)}, status=exc.response.status_code)
             return Response(
                 {"detail": f"AI generation failed: {exc.response.status_code} — {exc.response.text[:300]}"},
                 status=status.HTTP_502_BAD_GATEWAY,
@@ -357,6 +360,8 @@ class WellnessPlanRegenerateDayView(APIView):
             resp.raise_for_status()
             plan_data = resp.json()
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in AI_PASSTHROUGH_STATUSES:
+                return Response({"detail": ai_error_detail(exc.response)}, status=exc.response.status_code)
             return Response(
                 {"detail": f"AI generation failed: {exc.response.status_code} — {exc.response.text[:300]}"},
                 status=status.HTTP_502_BAD_GATEWAY,
