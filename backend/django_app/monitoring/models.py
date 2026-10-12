@@ -172,3 +172,22 @@ class PatientLabResult(models.Model):
 
     def __str__(self) -> str:
         return f"{self.test_name}: {self.value}{f' {self.unit}' if self.unit else ''}"
+
+
+class AIUsage(models.Model):
+    # Rows are inserted by FastAPI via raw SQL, so created_at has no auto_now_add.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="ai_usage",
+    )
+    feature = models.CharField(max_length=60)
+    tier = models.CharField(max_length=16)
+    deployment = models.CharField(max_length=100)
+    prompt_tokens = models.PositiveIntegerField()
+    completion_tokens = models.PositiveIntegerField()
+    created_at = models.DateTimeField(db_index=False)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "created_at"])]
