@@ -5,6 +5,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 ROOTS = [BACKEND / "fastapi_ai", BACKEND / "django_app"]
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", "tmp"}
+# Limit: textual scan only; dynamic imports (importlib / __import__) are not caught.
 FORBIDDEN = re.compile(r"\b(import groq|from groq|import openai|from openai)\b|api\.groq\.com|chat/completions")
 
 # (path substring, reason) - matched against the posix-style path relative to backend/.
@@ -27,7 +28,7 @@ def find_violations(roots, base) -> list[str]:
     bad = []
     for root in roots:
         for path in root.rglob("*.py"):
-            if SKIP_DIRS & set(path.parts):
+            if SKIP_DIRS & set(path.relative_to(root).parts):  # below the scan root only
                 continue
             rel = path.relative_to(base).as_posix()
             if _allowed(rel):
@@ -46,3 +47,11 @@ def test_guard_flags_a_direct_groq_import(tmp_path):
     (tmp_path / "svc").mkdir()
     (tmp_path / "svc" / "bad.py").write_text("import groq\n")
     assert find_violations([tmp_path], tmp_path) == ["svc/bad.py:1: import groq"]
+
+
+def test_skip_dirs_apply_only_below_the_scan_root(tmp_path):
+    root = tmp_path / "tmp" / "scan_root"  # "tmp" ABOVE the root must not skip files
+    (root / "tmp").mkdir(parents=True)
+    (root / "bad.py").write_text("import groq\n")
+    (root / "tmp" / "ignored.py").write_text("import groq\n")  # skip dir BELOW the root
+    assert find_violations([root], root) == ["bad.py:1: import groq"]
