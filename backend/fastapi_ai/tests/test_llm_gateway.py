@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import httpx
 import openai
@@ -147,14 +147,30 @@ def test_unconfigured_raises_ai_unavailable_without_calling_client(monkeypatch, 
     client.chat.completions.create.assert_not_called()
 
 
-def test_achat_matches_chat(monkeypatch, client):
-    ac = MagicMock()
-    ac.chat.completions.create = AsyncMock(side_effect=[_timeout(), _completion("hola")])
-    monkeypatch.setattr(llm, "_aclient", lambda: ac)
-    r = asyncio.run(llm.achat("large", MSGS, user_id=1, feature="t"))
+def test_achat_matches_chat(client):
+    client.chat.completions.create.side_effect = [_timeout(), _completion("hola")]
+    r = asyncio.run(llm.achat("large", MSGS, user_id=1, feature="t", temperature=0.2, max_tokens=9,
+                              response_format={"type": "json_object"}))
     assert r == llm.ChatResult(text="hola", prompt_tokens=11, completion_tokens=7, deployment="dep-large")
-    assert ac.chat.completions.create.await_count == 2
-    assert ac.chat.completions.create.await_args.kwargs["model"] == "dep-large"
+    assert client.chat.completions.create.call_count == 2
+    kw = client.chat.completions.create.call_args.kwargs
+    assert kw["model"] == "dep-large" and kw["temperature"] == 0.2 and kw["max_tokens"] == 9
+    assert kw["response_format"] == {"type": "json_object"}
+
+
+def test_achat_two_failures_raise_ai_unavailable(client):
+    client.chat.completions.create.side_effect = [_timeout(), _timeout()]
+    with pytest.raises(llm.AIUnavailable):
+        asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t"))
+
+
+def test_achat_works_across_event_loops(client, usage):
+    """Daemon threads run asyncio.run per crisis; each call gets a fresh loop and must still work."""
+    for text in ("one", "two"):
+        client.chat.completions.create.return_value = _completion(text)
+        assert asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t")).text == text
+    assert client.chat.completions.create.call_count == 2
+    assert usage.record.call_count == 2
 
 
 def test_embed_returns_vectors_in_order(client):
@@ -192,9 +208,6 @@ def test_each_call_records_one_usage_row(monkeypatch, client, usage):
         user_id=1, feature="e", tier="embedding", deployment="dep-embed", prompt_tokens=5, completion_tokens=0
     )
     usage.record.reset_mock()
-    ac = MagicMock()
-    ac.chat.completions.create = AsyncMock(return_value=_completion())
-    monkeypatch.setattr(llm, "_aclient", lambda: ac)
     asyncio.run(llm.achat("small", MSGS, user_id=2, feature="a"))
     usage.record.assert_called_once_with(
         user_id=2, feature="a", tier="small", deployment="dep-small", prompt_tokens=11, completion_tokens=7
@@ -212,14 +225,10 @@ def test_over_cap_raises_quota_exceeded_before_calling_client(monkeypatch, clien
         _chat()
     with pytest.raises(llm.AIQuotaExceeded):
         llm.embed(["a"], user_id=1, feature="t")
-    ac = MagicMock()
-    ac.chat.completions.create = AsyncMock()
-    monkeypatch.setattr(llm, "_aclient", lambda: ac)
     with pytest.raises(llm.AIQuotaExceeded):
         asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t"))
     client.chat.completions.create.assert_not_called()
     client.embeddings.create.assert_not_called()
-    ac.chat.completions.create.assert_not_called()
     usage.record.assert_not_called()
 
 
@@ -268,9 +277,7 @@ def test_client_construction_error_raises_ai_unavailable(monkeypatch, exc):
         raise exc
 
     monkeypatch.setattr(llm, "_c", None)
-    monkeypatch.setattr(llm, "_ac", None)
     monkeypatch.setattr(llm.openai, "AzureOpenAI", boom)
-    monkeypatch.setattr(llm.openai, "AsyncAzureOpenAI", boom)
     with pytest.raises(llm.AIUnavailable):
         _chat()
     with pytest.raises(llm.AIUnavailable):

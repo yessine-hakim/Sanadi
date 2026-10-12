@@ -23,7 +23,6 @@ _EMBED_BATCH = 64
 _RETRYABLE = (openai.APITimeoutError, openai.RateLimitError)
 
 _c: openai.AzureOpenAI | None = None
-_ac: openai.AsyncAzureOpenAI | None = None
 
 
 class AIQuotaExceeded(Exception):
@@ -70,16 +69,6 @@ def _client() -> openai.AzureOpenAI:
         except (openai.OpenAIError, ValueError) as exc:
             raise _unavailable(exc) from exc
     return _c
-
-
-def _aclient() -> openai.AsyncAzureOpenAI:
-    global _ac
-    if _ac is None:
-        try:
-            _ac = openai.AsyncAzureOpenAI(**_client_kwargs())
-        except (openai.OpenAIError, ValueError) as exc:
-            raise _unavailable(exc) from exc
-    return _ac
 
 
 def _tokens_today(user_id: int) -> int:
@@ -195,18 +184,6 @@ def _with_retry(fn, **kwargs):
             raise _unavailable(exc) from exc
 
 
-async def _awith_retry(fn, **kwargs):
-    for attempt in (1, 2):
-        try:
-            return await fn(**kwargs)
-        except _RETRYABLE as exc:
-            if attempt == 2:
-                raise _unavailable(exc) from exc
-            logger.info("Azure OpenAI transient error, retrying once: %s", exc)
-        except openai.OpenAIError as exc:
-            raise _unavailable(exc) from exc
-
-
 def chat(
     tier: Tier,
     messages: list[dict],
@@ -239,16 +216,12 @@ async def achat(
     temperature: float | None = None,
     max_tokens: int | None = None,
 ) -> ChatResult:
-    _require_configured()
-    await asyncio.to_thread(_check_cap, user_id)
-    kwargs = _build_request(tier, messages, response_format, images, temperature, max_tokens)
-    resp = await _awith_retry(_aclient().chat.completions.create, **kwargs)
-    res = _result(resp, kwargs["model"])
-    await asyncio.to_thread(
-        _meter, user_id=user_id, feature=feature, tier=tier, deployment=res.deployment,
-        prompt_tokens=res.prompt_tokens, completion_tokens=res.completion_tokens,
+    # The sync client is thread-safe and loop-agnostic; an async client's connection pool is bound to the
+    # loop that opened it, and crisis coordination runs asyncio.run in fresh daemon-thread loops.
+    return await asyncio.to_thread(
+        chat, tier, messages, user_id=user_id, feature=feature, response_format=response_format,
+        images=images, temperature=temperature, max_tokens=max_tokens,
     )
-    return res
 
 
 def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[float]]:
