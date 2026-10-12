@@ -4,7 +4,7 @@ import json
 import logging
 from typing import Any
 
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +64,9 @@ def run_therapy_llm(
     memory_items: list[str],
     health_context: dict[str, Any],
     fusion_summary: str,
+    user_id: int | None = None,
 ) -> dict[str, Any] | None:
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
+    if not llm.is_configured():
         return None
 
     kb_block = "\n".join(
@@ -117,27 +117,22 @@ Health / profile context (JSON): {health_block}
 Return JSON following the schema exactly."""
 
     try:
-        from groq import Groq
-    except ImportError as exc:
-        logger.warning("groq not installed: %s", exc)
-        return None
-
-    client = Groq(api_key=api_key)
-    try:
-        response = client.chat.completions.create(
-            model=settings.groq_model,
-            temperature=0.2,
-            response_format={"type": "json_object"},
-            messages=[
+        response = llm.chat(
+            "large",
+            [
                 {"role": "system", "content": THERAPY_SYSTEM},
                 {"role": "user", "content": user_prompt},
             ],
+            user_id=user_id,
+            feature="companion",
+            temperature=0.2,
+            response_format={"type": "json_object"},
         )
-    except Exception as exc:
-        logger.error("Groq therapy call failed: %s", exc)
+    except llm.AIUnavailable as exc:
+        logger.error("Therapy LLM call failed: %s", exc)
         return None
 
-    raw = (response.choices[0].message.content or "{}").strip()
+    raw = (response.text or "{}").strip()
     try:
         if "```" in raw:
             raw = raw.split("```json", 1)[-1].split("```", 1)[0].strip() if "```json" in raw else raw.split("```", 1)[1].split("```", 1)[0].strip()

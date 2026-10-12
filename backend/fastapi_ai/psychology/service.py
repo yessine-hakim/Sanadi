@@ -236,6 +236,7 @@ class PsychologyService:
                 retrieval_quality=retrieval_quality,
                 safety_tier=safety_tier,
                 session_phase=session_phase,
+                patient_id=payload.patient_id,
             )
             anomaly_flags.extend(llm_anomalies)
             if safety_tier == "elevated":
@@ -840,6 +841,7 @@ class PsychologyService:
         retrieval_quality: str,
         safety_tier: str,
         session_phase: str,
+        patient_id: int | None = None,
     ) -> tuple[str, str | None, str, list[str], str]:
         from psychology.llm_therapy import run_therapy_llm
 
@@ -859,6 +861,7 @@ class PsychologyService:
             memory_items=memory_items,
             health_context=health_context,
             fusion_summary=fusion_summary,
+            user_id=patient_id or None,
         )
         if llm and isinstance(llm.get("reply"), str) and llm["reply"].strip():
             rec = llm.get("recommendation")
