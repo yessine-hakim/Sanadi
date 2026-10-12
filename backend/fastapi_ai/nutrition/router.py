@@ -3,6 +3,9 @@ import os
 import shutil
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException
+from core.llm import AIQuotaExceeded, AIUnavailable
+from core.patient_access import claim_user_id
+from core.rbac import require_roles
 from .pipeline_nutrition import PipelineNutrition
 from .profil_schema import ProfilUtilisateur
 
@@ -22,7 +25,8 @@ def get_pipeline():
 async def analyse_meal(
     image: UploadFile = File(...),
     profil: str = Form(...),
-    _pipeline: PipelineNutrition = Depends(get_pipeline)
+    claims: dict = Depends(require_roles("patient", "doctor")),
+    _pipeline: PipelineNutrition = Depends(get_pipeline),
 ):
     """
     Analyzes a food photo and returns a personalized diabetes nutrition report.
@@ -44,8 +48,10 @@ async def analyse_meal(
 
     try:
         # 3. Run Pipeline
-        rapport = _pipeline.analyser(temp_path, profil_obj.model_dump())
+        rapport = _pipeline.analyser(temp_path, profil_obj.model_dump(), user_id=claim_user_id(claims) or None)
         return rapport
+    except (AIQuotaExceeded, AIUnavailable):
+        raise
     except Exception as e:
         print(f"Pipeline error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Pipeline failure: {str(e)}")

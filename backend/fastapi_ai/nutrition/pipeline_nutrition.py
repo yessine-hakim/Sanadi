@@ -9,22 +9,12 @@ from typing import List, Dict, Any, Optional
 from PIL import Image as PILImage
 from dotenv import load_dotenv
 
+from core import llm
+
 # Load environment variables
 load_dotenv()
 
 # --- Utilities ---
-
-def call_with_retry(fn, max_retries=3, delay=2):
-    """Retry an API call with exponential backoff."""
-    for attempt in range(max_retries):
-        try:
-            return fn()
-        except Exception as e:
-            if attempt == max_retries - 1:
-                raise
-            wait = delay * (2 ** attempt)
-            print(f"  ⚠️  Attempt {attempt+1} failed: {e}. Retrying in {wait}s...")
-            time.sleep(wait)
 
 def validate_nutrition_response(data: dict) -> dict:
     """Validates the structure of the JSON returned by the LLM."""
@@ -147,10 +137,12 @@ def _parse_roboflow_yolo_world(result: dict, vocab: list[str]) -> list[dict]:
 class PipelineNutrition:
     """Nutrition pipeline; see ``NUTRITION_YOLO_BACKEND`` (ultralytics | roboflow | groq_only)."""
 
-    def __init__(self, groq_api_key: Optional[str] = None):
-        self.groq_api_key = groq_api_key or os.environ.get("GROQ_API_KEY")
-        if not self.groq_api_key:
-            raise EnvironmentError("GROQ_API_KEY is not set. Add it to your .env file.")
+    def __init__(self):
+        if not llm.is_configured():
+            raise EnvironmentError(
+                "Azure OpenAI is not configured. Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and the "
+                "AZURE_OPENAI_DEPLOYMENT_SMALL / AZURE_OPENAI_DEPLOYMENT_LARGE settings in your .env file."
+            )
 
         self._yolo_backend = _nutrition_yolo_backend()
         self.yolo_model = None
@@ -197,7 +189,7 @@ class PipelineNutrition:
         image_base64 = base64.standard_b64encode(image_bytes).decode("utf-8")
         return image_base64, media_type
 
-    def identifier_ingredients_groq(self, image_path: str) -> dict:
+    def identifier_ingredients_groq(self, image_path: str, user_id: Optional[int] = None) -> dict:
         image_base64, media_type = self._charger_image_base64(image_path)
 
         prompt = """
@@ -221,34 +213,15 @@ Instructions:
 - Include visible and likely ingredients
 """
 
-        def api_call():
-            headers = {
-                "Authorization": f"Bearer {self.groq_api_key}",
-                "Content-Type": "application/json"
-            }
-            payload = {
-                "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:{media_type};base64,{image_base64}"}
-                            },
-                            {"type": "text", "text": prompt}
-                        ]
-                    }
-                ],
-                "max_tokens": 1024
-            }
-            response = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload, timeout=60)
-            response.raise_for_status()
-            return response.json()
-
-        response_json = call_with_retry(api_call)
-        raw_text = response_json["choices"][0]["message"]["content"].strip()
-        raw_text = re.sub(r'```json\s*|```\s*', '', raw_text).strip()
+        result = llm.chat(
+            "large",
+            [{"role": "user", "content": prompt}],
+            user_id=user_id,
+            feature="meal_vision",
+            images=[f"data:{media_type};base64,{image_base64}"],
+            max_tokens=1024,
+        )
+        raw_text = re.sub(r'```json\s*|```\s*', '', result.text.strip()).strip()
         return json.loads(raw_text)
 
     def _predict_once(self, image_path: str, vocab: list, seuil: float) -> list:
@@ -388,7 +361,7 @@ Instructions:
 
         return results
 
-    def analyser_nutrition_groq(self, dish_name: str, ingredients_data: list, profil: dict) -> dict:
+    def analyser_nutrition_groq(self, dish_name: str, ingredients_data: list, profil: dict, user_id: Optional[int] = None) -> dict:
         prompt = f"""
 You are an expert clinical nutritionist specialized in diabetes.
 Analyze this meal for a patient with the following profile:
@@ -417,34 +390,24 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
   ]
 }}
 """
-        def api_call():
-            headers = {
-                "Authorization": f"Bearer {self.groq_api_key}",
-                "Content-Type": "application/json"
-            }
-            payload = {
-                "model": "llama-3.3-70b-versatile",
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.3,
-                "max_tokens": 2048
-            }
-            response = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload, timeout=60)
-            response.raise_for_status()
-            return response.json()
-
-        response_json = call_with_retry(api_call)
-        raw_text = response_json["choices"][0]["message"]["content"].strip()
-        raw_text = re.sub(r'```json\s*|```\s*', '', raw_text).strip()
-        
+        result = llm.chat(
+            "large",
+            [{"role": "user", "content": prompt}],
+            user_id=user_id,
+            feature="meal_nutrition",
+            temperature=0.3,
+            max_tokens=2048,
+        )
+        raw_text = re.sub(r'```json\s*|```\s*', '', result.text.strip()).strip()
         data = json.loads(raw_text)
         return validate_nutrition_response(data)
 
-    def analyser(self, image_path: str, profil: dict, return_masks: bool = False) -> dict:
+    def analyser(self, image_path: str, profil: dict, return_masks: bool = False, user_id: Optional[int] = None) -> dict:
         start_time = time.time()
         
         # 1. Groq Vision
         print(f"Step 1/4: Groq Vision...")
-        vision_res = self.identifier_ingredients_groq(image_path)
+        vision_res = self.identifier_ingredients_groq(image_path, user_id=user_id)
         
         # 2. YOLO-World
         print(f"Step 2/4: YOLO-World...")
@@ -454,7 +417,7 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
         
         # 3. Nutrition Analysis
         print(f"Step 3/3: Nutrition Analysis...")
-        nutrition_res = self.analyser_nutrition_groq(vision_res["dish"], detections_final, profil)
+        nutrition_res = self.analyser_nutrition_groq(vision_res["dish"], detections_final, profil, user_id=user_id)
         
         # Clean results for serialisation
         clean_ingredients = []
