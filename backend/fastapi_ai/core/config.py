@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     groq_vision_model: str = "llama-3.2-11b-vision-preview"
+    # Azure OpenAI gateway (core/llm.py). Deployment names, not model ids; empty = gateway unconfigured.
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: str = ""
+    azure_openai_api_version: str = "2024-10-21"
+    azure_openai_deployment_small: str = ""
+    azure_openai_deployment_large: str = ""
+    azure_openai_deployment_embedding: str = ""
+    # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
+    ai_daily_token_cap_per_user: int = 200000
     ocr_language: str = "eng"
     qdrant_url: str = ""
     qdrant_api_key: str = ""
