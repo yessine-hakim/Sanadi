@@ -5,20 +5,22 @@ from __future__ import annotations
 import asyncio
 import io
 import json
-import os
 
 import pytest
 from fastapi import UploadFile
 
 from core import llm
 
-# pipeline_nutrition calls load_dotenv() at import; keep that from leaking real keys into other tests.
-_env = dict(os.environ)
-from nutrition import router as nutrition_router  # noqa: E402
-from nutrition.pipeline_nutrition import PipelineNutrition  # noqa: E402
+# pipeline_nutrition calls load_dotenv() at import; no-op it so real .env keys don't leak into other tests.
+import dotenv  # noqa: E402
 
-os.environ.clear()
-os.environ.update(_env)
+_real_load_dotenv = dotenv.load_dotenv
+dotenv.load_dotenv = lambda *a, **k: False
+try:
+    from nutrition import router as nutrition_router  # noqa: E402
+    from nutrition.pipeline_nutrition import PipelineNutrition  # noqa: E402
+finally:
+    dotenv.load_dotenv = _real_load_dotenv
 
 _VISION = {"dish": "couscous", "ingredients": ["rice", "lamb", "carrot"], "confidence": "high"}
 _NUTRITION = {
@@ -121,3 +123,10 @@ def test_quota_exceeded_propagates_through_route(exc):
     )
     with pytest.raises(type(exc)):
         asyncio.run(call)
+
+
+def test_get_pipeline_maps_unconfigured_to_ai_unavailable(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: False)
+    monkeypatch.setattr(nutrition_router, "pipeline", None)
+    with pytest.raises(llm.AIUnavailable):
+        nutrition_router.get_pipeline()

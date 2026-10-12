@@ -18,7 +18,10 @@ def get_pipeline():
     global pipeline
     if pipeline is None:
         # Fallback if lifespan didn't run (e.g. testing)
-        pipeline = PipelineNutrition()
+        try:
+            pipeline = PipelineNutrition()
+        except EnvironmentError as e:
+            raise AIUnavailable(str(e)) from e
     return pipeline
 
 @router.post("/analyse")
