@@ -23,9 +23,8 @@ class Settings(BaseSettings):
     # this var keep working locally; override both in production.
     internal_api_key: str = "dev-internal-key"
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
+    # Speech (voice_service) only; all chat/vision/embedding calls go through core/llm.py.
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
-    groq_vision_model: str = "llama-3.2-11b-vision-preview"
     # Azure OpenAI gateway (core/llm.py). Deployment names, not model ids; empty = gateway unconfigured.
     azure_openai_endpoint: str = ""
     azure_openai_api_key: str = ""
@@ -113,7 +112,6 @@ class Settings(BaseSettings):
     psychology_consolidation_enabled: bool = True
     # When true (Postgres pool only), persist the ended session first and run consolidation + Qdrant upserts after the HTTP response (faster UX).
     psychology_consolidation_defer: bool = True
-    psychology_consolidation_model: str = "llama-3.1-8b-instant"
     psychology_consolidation_max_tokens: int = 2800
     psychology_semantic_contradictions_cap: int = 12
     # Mem0 optional spike (off by default)

@@ -67,13 +67,11 @@ def _build_judge_model(provider: str = "auto"):
         from deepeval.models import DeepEvalBaseLLM
         from groq import Groq
 
-        from core.config import settings
-
         class GroqJudgeModel(DeepEvalBaseLLM):
             def __init__(self) -> None:
                 self._model_name = os.getenv(
                     "WELLNESS_EVAL_GROQ_MODEL",
-                    settings.groq_model,
+                    "llama-3.3-70b-versatile",
                 ).strip()
                 self._client = Groq(api_key=_groq_api_key())
 
