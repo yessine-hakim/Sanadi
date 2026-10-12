@@ -6,7 +6,9 @@ from functools import partial
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from core import llm
 from core.internal_auth import require_internal_key
+from core.llm import AIQuotaExceeded, AIUnavailable
 from .weekly_wellness_pipeline import generate_weekly_wellness_plan
 from .weekly_wellness_schema import WeeklyWellnessPlanRequest
 
@@ -23,6 +25,8 @@ async def generate_plan(req: WeeklyWellnessPlanRequest) -> dict:
     except EnvironmentError as exc:
         log.error("Missing environment variable: %s", exc)
         raise HTTPException(status_code=503, detail=str(exc))
+    except (AIQuotaExceeded, AIUnavailable):
+        raise
     except Exception as exc:
         log.exception("Wellness plan generation failed for patient_id=%s", req.patient_id)
         raise HTTPException(status_code=500, detail=f"Plan generation failed: {exc}")
@@ -30,8 +34,4 @@ async def generate_plan(req: WeeklyWellnessPlanRequest) -> dict:
 
 @router.get("/health")
 def health() -> dict:
-    import os
-    return {
-        "status": "ok",
-        "openai_key_set": bool(os.environ.get("OPENAI_API_KEY")),
-    }
+    return {"status": "ok", "ai_configured": llm.is_configured()}

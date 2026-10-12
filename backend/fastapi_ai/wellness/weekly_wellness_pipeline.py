@@ -1,5 +1,5 @@
 """
-Weekly Wellness Plan pipeline — two-stage LLM via api.navy (OpenAI-compatible).
+Weekly Wellness Plan pipeline — two-stage LLM via the AI gateway (core.llm).
 
 Stage 1: generate the exercise schedule for the week.
 Stage 2: generate meals informed by each day's exercise load.
@@ -9,18 +9,14 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 from typing import Any
 
-from openai import OpenAI
+from core import llm
 
-from .navy_openai import create_navy_openai_client
 from .weekly_wellness_schema import WeeklyWellnessPlanRequest
 
 log = logging.getLogger(__name__)
-
-NAVY_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o")
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -30,10 +26,6 @@ CUISINE_DESCRIPTIONS: dict[str, str] = {
     "middle_eastern": "Middle Eastern cuisine (bulgur, hummus, falafel, grilled meats, za'atar)",
     "western":        "Western cuisine (balanced plates, lean proteins, low-GI carbs, salads)",
 }
-
-
-def _get_client() -> OpenAI:
-    return create_navy_openai_client()
 
 
 def _extract_json(raw: str) -> dict:
@@ -62,39 +54,17 @@ def _extract_json(raw: str) -> dict:
     return json.loads(raw[start : end + 1])
 
 
-def _summarize_llm_api_error(exc: BaseException) -> str:
-    """Turn huge HTML proxy pages / opaque SDK errors into a short, actionable message."""
-    text = str(exc)
-    tl = text.lower()
-    endpoint = os.environ.get("OPENAI_BASE_URL", "https://api.navy/v1")
-    if "<!doctype html>" in tl or "web filter" in tl or "fortiguard" in tl:
-        return (
-            "Firewall or web filter blocked the LLM API (got an HTML block page instead of JSON). "
-            f"Current base URL: {endpoint}. Allowlist this host/VPN around it, or set OPENAI_BASE_URL "
-            "to another OpenAI-compatible endpoint your network allows."
-        )
-    if "CERTIFICATE_VERIFY_FAILED" in text:
-        return (
-            "TLS certificate verification failed. Set OPENAI_CA_BUNDLE (or SSL_CERT_FILE) to your CA bundle, "
-            "or OPENAI_SSL_VERIFY=false for local testing only."
-        )
-    return text if len(text) <= 700 else text[:700] + "…"
-
-
-def _call(client: OpenAI, prompt: str, *, max_tokens: int = 4000) -> dict:
-    try:
-        resp = client.chat.completions.create(
-            model=NAVY_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.4,
-            max_tokens=max_tokens,
-        )
-    except Exception as exc:
-        summary = _summarize_llm_api_error(exc)
-        log.error("OpenAI API call failed: %s", summary)
-        raise RuntimeError(f"LLM API error: {summary}") from exc
-
-    raw = resp.choices[0].message.content or ""
+def _call(prompt: str, *, user_id: int | None, max_tokens: int = 4000) -> dict:
+    resp = llm.chat(
+        "large",
+        [{"role": "user", "content": prompt}],
+        user_id=user_id,
+        feature="wellness_plan",
+        temperature=0.4,
+        max_tokens=max_tokens,
+        response_format={"type": "json_object"},
+    )
+    raw = resp.text or ""
     log.debug("LLM raw response (first 500 chars): %s", raw[:500])
     try:
         return _extract_json(raw)
@@ -337,11 +307,13 @@ def _merge_meal_chunks(chunks: list[dict]) -> dict:
 
 
 def generate_weekly_wellness_plan(req: WeeklyWellnessPlanRequest) -> dict:
-    client      = _get_client()
+    if not llm.is_configured():
+        raise EnvironmentError("Azure OpenAI is not configured")
+    user_id     = req.patient_id or None
     target_days = [req.day_index] if req.day_index is not None else list(range(7))
 
     # Stage 1 — exercise schedule (full week or single day)
-    exercise_data = _call(client, _exercise_prompt(req, target_days), max_tokens=4000)
+    exercise_data = _call(_exercise_prompt(req, target_days), user_id=user_id, max_tokens=4000)
 
     # Stage 2 — meals split into chunks of ≤4 days to stay within token limits
     chunk_size  = 4
@@ -350,8 +322,8 @@ def generate_weekly_wellness_plan(req: WeeklyWellnessPlanRequest) -> dict:
     for i in range(0, len(target_days), chunk_size):
         chunk_days = target_days[i : i + chunk_size]
         chunk_data = _call(
-            client,
             _meal_prompt(req, ex_days, chunk_days),
+            user_id=user_id,
             max_tokens=5000,
         )
         meal_chunks.append(chunk_data)

@@ -104,7 +104,7 @@ Routes: `backend/django_app/nutrition/urls.py`. Base path: **`/api/v1`** + prefi
 Router: `backend/fastapi_ai/wellness/router.py`  
 
 - **`POST /wellness/weekly-plan/generate`** — async wrapper around synchronous `generate_weekly_wellness_plan` via **`run_in_executor`** (non-blocking event loop).
-- **`GET /wellness/health`** — lightweight check including whether `OPENAI_API_KEY` is set.
+- **`GET /wellness/health`** — lightweight check reporting `ai_configured` (gateway configured).
 
 Mounted in `backend/fastapi_ai/main.py` with `app.include_router(wellness_router)`.
 
@@ -126,12 +126,12 @@ Mounted in `backend/fastapi_ai/main.py` with `app.include_router(wellness_router
 
 **LLM client**
 
-- `wellness/navy_openai.py`: OpenAI-compatible client; **`OPENAI_BASE_URL`** (default Navy), **`OPENAI_API_KEY`**, optional TLS (`OPENAI_SSL_VERIFY`, `OPENAI_CA_BUNDLE`), **`OPENAI_MODEL`**.
+- Calls go through the AI gateway (`core/llm.py`, `llm.chat("large", ..., feature="wellness_plan")`), configured by the `AZURE_OPENAI_*` settings.
 
 **Errors**
 
 - JSON is extracted from possibly fenced LLM text (`_extract_json`).
-- API failures are summarized for firewall/TLS issues (`_summarize_llm_api_error`).
+- Quota/availability failures (`AIQuotaExceeded`/`AIUnavailable`) propagate to the route and become 429/503.
 
 ---
 
@@ -182,7 +182,6 @@ Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`Welln
 | FastAPI routes | `fastapi_ai/wellness/router.py`, `fastapi_ai/main.py` |
 | LLM pipeline | `fastapi_ai/wellness/weekly_wellness_pipeline.py` |
 | Request schema | `fastapi_ai/wellness/weekly_wellness_schema.py` |
-| OpenAI client | `fastapi_ai/wellness/navy_openai.py` |
 | Frontend API + types | `frontend/lib/wellness-api.ts` |
 | UI | `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` |
 | Agent / MCP | `fastapi_ai/agent/mcp_server.py`, `fastapi_ai/agent/orchestrator.py` |
