@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from core.llm import AIQuotaExceeded
 from extraction.services.extraction_rules import run_rule_validation
 from extraction.services.groq_extract import run_groq_structured_extract, run_groq_vision_extract
 from extraction.services.local_ocr import extract_local_ocr_payload
@@ -18,6 +19,7 @@ async def extract_document_payload(
     mime_type: str,
     *,
     ocr_backend: str = "auto",
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     optimized_content = optimize_image_for_ocr(file_bytes, mime_type)
 
@@ -56,12 +58,14 @@ async def extract_document_payload(
     try:
         if use_vision:
             logger.info("Triggering Vision-based extraction due to low OCR quality or no text")
-            payload = run_groq_vision_extract(optimized_content, mime_type)
+            payload = run_groq_vision_extract(optimized_content, mime_type, user_id=user_id)
         else:
-            payload = run_groq_structured_extract(raw_ocr)
+            payload = run_groq_structured_extract(raw_ocr, user_id=user_id)
 
         llm_extracted = payload.get("extracted", {})
         field_evidence = payload.get("field_evidence", {})
+    except AIQuotaExceeded:
+        raise
     except Exception as exc:
         logger.error("LLM extraction failed: %s", exc, exc_info=True)
 
