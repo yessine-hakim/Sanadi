@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any, Iterable
 
+from core import llm
 from core.config import settings
 from psychology.chunking import chunk_manifest_stub, chunk_sanadi_kb_markdown
 from psychology.kb_retrieval import coerce_mental_state_for_kb, preferred_sanadi_topics_for_mental_state
@@ -171,10 +172,7 @@ class QdrantKnowledgeBase:
         self.enabled = bool(settings.qdrant_url and settings.qdrant_api_key)
         self.collection = settings.qdrant_collection_cbt
         self.vector_size = settings.qdrant_vector_size
-        self.embedding_model_name = settings.qdrant_embedding_model
         self._client = None
-        self._embedder = None
-        self._real_embeddings_enabled = True
         self._search_latencies_ms: deque[float] = deque(maxlen=200)
         if self.enabled:
             try:
@@ -184,21 +182,6 @@ class QdrantKnowledgeBase:
             except Exception:
                 self.enabled = False
 
-    def _init_embedder(self) -> None:
-        try:
-            from sentence_transformers import SentenceTransformer  # type: ignore
-
-            self._embedder = SentenceTransformer(self.embedding_model_name)
-            get_dim = getattr(self._embedder, "get_embedding_dimension", None)
-            if not callable(get_dim):
-                get_dim = getattr(self._embedder, "get_sentence_embedding_dimension", lambda: None)
-            dim = get_dim()
-            if isinstance(dim, int) and dim > 0:
-                self.vector_size = dim
-        except Exception:
-            self._embedder = None
-            self._real_embeddings_enabled = False
-
     def ensure_collection(self) -> bool:
         if not self.enabled or self._client is None:
             return False
@@ -207,8 +190,6 @@ class QdrantKnowledgeBase:
 
             exists = self._client.collection_exists(collection_name=self.collection)
             if not exists:
-                if self._embedder is None and self._real_embeddings_enabled:
-                    self._init_embedder()
                 self._client.create_collection(
                     collection_name=self.collection,
                     vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
@@ -272,9 +253,6 @@ class QdrantKnowledgeBase:
         }
         if not self.enabled or self._client is None:
             return empty
-        if self._embedder is None and self._real_embeddings_enabled:
-            # Initialize embedder early so collection size matches real embedding dimension.
-            self._init_embedder()
         if not self.ensure_collection():
             return empty
         try:
@@ -494,6 +472,7 @@ class QdrantKnowledgeBase:
         source_version: str | None = None,
         min_ingested_at_iso: str | None = None,
         mental_state: MentalState | str | None = None,
+        user_id: int | None = None,
     ) -> list[dict[str, Any]]:
         if not self.enabled or self._client is None or not query.strip():
             return []
@@ -519,9 +498,17 @@ class QdrantKnowledgeBase:
             query_filter: Any = Filter(must=must) if must else None
 
             recall = max(settings.psychology_kb_recall_limit, limit * 4)
-            query_vector = self._embed_text(query)
+            query_vector = self._embed_text(query, user_id=user_id)
             target_dim = self._collection_vector_size() or len(query_vector)
             if target_dim > 0 and len(query_vector) != target_dim:
+                logger.error(
+                    "Qdrant collection %s has vector size %s but embeddings are size %s; "
+                    "retrieval is degraded to hash vectors. Rebuild with "
+                    "scripts/clear_patient_memory_qdrant.py and scripts/embed_psychology_qdrant.py",
+                    self.collection,
+                    target_dim,
+                    len(query_vector),
+                )
                 # Keep retrieval alive for existing collections with older dimensions.
                 query_vector = self._fallback_embed_text(query, size=target_dim)
             hits: list[Any] = []
@@ -582,6 +569,8 @@ class QdrantKnowledgeBase:
             final_limit = min(max(limit, 1), cap)
             ms_norm = coerce_mental_state_for_kb(mental_state)
             return self._rerank_hits(query, hits, final_limit, mental_state_normalized=ms_norm)
+        except llm.AIQuotaExceeded:
+            raise
         except Exception:
             return []
         finally:
@@ -631,30 +620,12 @@ class QdrantKnowledgeBase:
             },
         }
 
-    def _embed_text(self, text: str) -> list[float]:
-        # Prefer HF Inference API for embeddings when a token is set and mode is not strictly local.
-        token = (settings.psychology_hf_api_token or "").strip()
-        mode = (settings.psychology_emotion_inference_mode or "auto").strip().lower()
-        if token and mode != "local":
-            from psychology.hf_emotion_inference import embed_text as _hf_embed
-
-            vec = _hf_embed(token, self.embedding_model_name, text, settings.psychology_hf_inference_timeout_s)
-            if vec is not None:
-                return vec
-            if mode == "inference_api":
-                return self._fallback_embed_text(text, size=self.vector_size)
-        # Local fallback — lazy-load SentenceTransformer only when needed.
-        if self._embedder is None and self._real_embeddings_enabled:
-            self._init_embedder()
-        if self._embedder is not None and self._real_embeddings_enabled:
-            try:
-                emb = self._embedder.encode([text], normalize_embeddings=True)
-                if hasattr(emb, "tolist"):
-                    return emb[0].tolist()
-                return list(emb[0])
-            except Exception:
-                self._real_embeddings_enabled = False
-        return self._fallback_embed_text(text, size=self.vector_size)
+    def _embed_text(self, text: str, user_id: int | None = None) -> list[float]:
+        try:
+            return llm.embed([text], user_id=user_id, feature="kb_embed")[0]
+        except llm.AIUnavailable as exc:
+            logger.warning("Embedding gateway unavailable; using hash fallback vector: %s", exc)
+            return self._fallback_embed_text(text, size=self.vector_size)
 
     def _collection_vector_size(self) -> int | None:
         if not self.enabled or self._client is None:

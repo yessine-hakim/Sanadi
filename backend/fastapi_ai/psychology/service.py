@@ -180,6 +180,7 @@ class PsychologyService:
             language=language_detected,
             limit=kb_limit,
             mental_state=mental_state,
+            user_id=payload.patient_id or None,
         )
         anomaly_flags: list[str] = []
         retrieval_quality = self._retrieval_quality(kb_context)
