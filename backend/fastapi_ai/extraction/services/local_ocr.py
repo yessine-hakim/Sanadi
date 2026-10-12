@@ -5,6 +5,8 @@ from __future__ import annotations
 from io import BytesIO
 from typing import Any
 
+from core.config import settings
+
 
 _PDF_TEXT_MIN_CHARS = 80
 _LOW_OCR_TEXT_MIN_CHARS = 20
@@ -12,11 +14,12 @@ _PDF_RASTER_MAX_PAGES = 5
 _PDF_RASTER_DPI = 200
 
 
-def extract_local_ocr_text(file_bytes: bytes, mime_type: str, language: str = "eng") -> str:
+def extract_local_ocr_text(file_bytes: bytes, mime_type: str, language: str | None = None) -> str:
     return extract_local_ocr_payload(file_bytes, mime_type, language)["text"]
 
 
-def extract_local_ocr_payload(file_bytes: bytes, mime_type: str, language: str = "eng") -> dict[str, Any]:
+def extract_local_ocr_payload(file_bytes: bytes, mime_type: str, language: str | None = None) -> dict[str, Any]:
+    language = language or settings.ocr_language
     meta: dict[str, Any] = {
         "mime_type": mime_type,
         "ocr_engine": "tesseract",

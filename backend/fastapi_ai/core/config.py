@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     azure_openai_deployment_embedding: str = ""
     # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
     ai_daily_token_cap_per_user: int = 200000
-    ocr_language: str = "eng"
+    ocr_language: str = "eng+fra+ara"
     qdrant_url: str = ""
     qdrant_api_key: str = ""
     qdrant_collection_cbt: str = "cbt_knowledge"
