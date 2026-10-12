@@ -51,8 +51,6 @@ class QdrantPatientMemoryStore(MemoryStore):
 
             kb = get_knowledge_base()
             self._kb_embed = kb
-            if kb._embedder is None and getattr(kb, "_real_embeddings_enabled", True):
-                kb._init_embedder()  # noqa: SLF001
             self._vector_size = kb.vector_size
         except Exception:
             self._kb_embed = None
@@ -100,11 +98,11 @@ class QdrantPatientMemoryStore(MemoryStore):
             except Exception:
                 logger.debug("patient memory index %s skipped", field_name, exc_info=True)
 
-    def _vector(self, text: str) -> list[float]:
+    def _vector(self, text: str, user_id: int | None = None) -> list[float]:
         if self._kb_embed is None:
             self._attach_embedder()
         if self._kb_embed is not None:
-            return self._kb_embed._embed_text(text)  # noqa: SLF001
+            return self._kb_embed._embed_text(text, user_id=user_id)  # noqa: SLF001
         return [0.0] * self._vector_size
 
     def append(self, patient_id: int, text: str, *, metadata: dict | None = None) -> None:
@@ -137,7 +135,7 @@ class QdrantPatientMemoryStore(MemoryStore):
             pid = uuid.uuid4().int % (2**63)
             point = PointStruct(
                 id=pid,
-                vector=self._vector(text),
+                vector=self._vector(text, user_id=patient_id or None),
                 payload=payload,
             )
             self._client.upsert(collection_name=self.collection, points=[point])
@@ -204,7 +202,7 @@ class QdrantPatientMemoryStore(MemoryStore):
         if not self._ensure_collection() or self._client is None:
             return []
         recall = max(int(settings.psychology_memory_recall_limit), limit * 3)
-        query_vector = self._vector(q)
+        query_vector = self._vector(q, user_id=patient_id or None)
 
         hits: list[Any] = []
         try:

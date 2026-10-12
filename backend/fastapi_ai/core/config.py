@@ -40,9 +40,8 @@ class Settings(BaseSettings):
     qdrant_api_key: str = ""
     qdrant_collection_cbt: str = "cbt_knowledge"
     qdrant_collection_memory: str = "patient_memory"
-    # Must match sentence-transformers/all-MiniLM-L6-v2 output (384); also used before lazy embed init.
-    qdrant_vector_size: int = 384
-    qdrant_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # Must match the Azure embedding deployment output (text-embedding-3-small = 1536).
+    qdrant_vector_size: int = 1536
     # Hugging Face repo id for local ViT FER weights (`transformers`); also model id when face HF Inference is enabled.
     psychology_face_emotion_model: str = "mo-thecreator/vit-Facial-Expression-Recognition"
     # When false (default), face modality never calls HF Inference `image_classification` (avoids read timeouts).
