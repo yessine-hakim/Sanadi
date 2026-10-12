@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image
 
 from core.config import settings
+from core.llm import AIQuotaExceeded
 
 from psychology.schemas import (
     CrisisEvent,
@@ -175,24 +176,31 @@ class PsychologyService:
         trend_slope = self._trend_slope(payload.patient_id)
         mental_state = self._classify_mental_state(fusion.distress_score, crisis_detected, trend_slope)
         kb_limit = resolve_kb_retrieval_limit(payload.text, mental_state)
-        kb_context = self._knowledge_base.search(
-            payload.text,
-            language=language_detected,
-            limit=kb_limit,
-            mental_state=mental_state,
-            user_id=payload.patient_id or None,
-        )
+        mem_lim = max(3, min(12, int(settings.psychology_memory_search_limit)))
+        try:
+            kb_context = self._knowledge_base.search(
+                payload.text,
+                language=language_detected,
+                limit=kb_limit,
+                mental_state=mental_state,
+                user_id=payload.patient_id or None,
+            )
+            memory_items = self._memories.search_by_message(
+                payload.patient_id,
+                payload.text,
+                mem_lim,
+                recency_boost=True,
+            )
+        except AIQuotaExceeded:
+            # Safety over cost: an over-cap patient in crisis still gets the safe reply and escalation.
+            if not crisis_detected:
+                raise
+            logger.warning("psychology.crisis retrieval skipped: AI quota exceeded patient_id=%s", payload.patient_id)
+            kb_context, memory_items = [], []
         anomaly_flags: list[str] = []
         retrieval_quality = self._retrieval_quality(kb_context)
         if retrieval_quality != "ok":
             anomaly_flags.append(f"retrieval_{retrieval_quality}")
-        mem_lim = max(3, min(12, int(settings.psychology_memory_search_limit)))
-        memory_items = self._memories.search_by_message(
-            payload.patient_id,
-            payload.text,
-            mem_lim,
-            recency_boost=True,
-        )
         session_phase = self._session_phase(raw_session.messages)
         prior_techniques = self._extract_recent_techniques(raw_session.messages, limit=5)
         health_context: dict[str, Any] = {}
