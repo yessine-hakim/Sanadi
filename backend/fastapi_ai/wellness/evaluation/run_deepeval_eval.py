@@ -99,12 +99,12 @@ def _build_judge_model(provider: str = "auto"):
     if resolved == "openai":
         from deepeval.models import DeepEvalBaseLLM
 
-        from wellness.navy_openai import create_navy_openai_client
+        from openai import OpenAI
 
         class NavyModel(DeepEvalBaseLLM):
             def __init__(self):
                 self._model_name = os.getenv("OPENAI_MODEL", "gpt-4o")
-                self._client = create_navy_openai_client()
+                self._client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), base_url=os.getenv("OPENAI_BASE_URL") or None)
 
             def load_model(self):
                 return self._model_name
