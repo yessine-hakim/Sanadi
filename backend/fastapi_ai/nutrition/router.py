@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException
 from core.llm import AIQuotaExceeded, AIUnavailable
@@ -10,6 +11,7 @@ from .pipeline_nutrition import PipelineNutrition
 from .profil_schema import ProfilUtilisateur
 
 router = APIRouter(prefix="/nutrition", tags=["nutrition"])
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 # Pipeline instance to be initialized at startup
 pipeline: Optional[PipelineNutrition] = None
@@ -44,7 +46,9 @@ async def analyse_meal(
     # 2. Save temporary image
     temp_dir = "tmp"
     os.makedirs(temp_dir, exist_ok=True)
-    temp_path = os.path.join(temp_dir, image.filename)
+    # Never trust the client filename: it could escape tmp/ or collide with another user's upload.
+    ext = os.path.splitext(image.filename or "")[1].lower()
+    temp_path = os.path.join(temp_dir, f"{uuid.uuid4().hex}{ext if ext in _IMAGE_EXTS else '.jpg'}")
     
     with open(temp_path, "wb") as buffer:
         shutil.copyfileobj(image.file, buffer)
