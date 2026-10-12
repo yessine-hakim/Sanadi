@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 import openai
 
 from core.config import settings
+from core.db import get_connection_pool
 
 logger = logging.getLogger(__name__)
 
@@ -62,15 +65,74 @@ def _client_kwargs() -> dict[str, Any]:
 def _client() -> openai.AzureOpenAI:
     global _c
     if _c is None:
-        _c = openai.AzureOpenAI(**_client_kwargs())
+        try:
+            _c = openai.AzureOpenAI(**_client_kwargs())
+        except (openai.OpenAIError, ValueError) as exc:
+            raise _unavailable(exc) from exc
     return _c
 
 
 def _aclient() -> openai.AsyncAzureOpenAI:
     global _ac
     if _ac is None:
-        _ac = openai.AsyncAzureOpenAI(**_client_kwargs())
+        try:
+            _ac = openai.AsyncAzureOpenAI(**_client_kwargs())
+        except (openai.OpenAIError, ValueError) as exc:
+            raise _unavailable(exc) from exc
     return _ac
+
+
+def _tokens_today(user_id: int) -> int:
+    pool = get_connection_pool()
+    if pool is None:
+        logger.warning("Token cap check skipped: DB pool unavailable")
+        return 0
+    midnight = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) FROM monitoring_aiusage"
+            " WHERE user_id = %s AND created_at >= %s",
+            (user_id, midnight),
+        )
+        return int(cur.fetchone()[0])
+
+
+def _record_usage(
+    *, user_id: int | None, feature: str, tier: str, deployment: str, prompt_tokens: int, completion_tokens: int
+) -> None:
+    pool = get_connection_pool()
+    if pool is None:
+        logger.warning("Usage not recorded: DB pool unavailable")
+        return
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO monitoring_aiusage"
+            " (user_id, feature, tier, deployment, prompt_tokens, completion_tokens, created_at)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (user_id, feature, tier, deployment, max(0, prompt_tokens), max(0, completion_tokens),
+             datetime.now(timezone.utc)),
+        )
+        conn.commit()
+
+
+def _check_cap(user_id: int | None) -> None:
+    cap = settings.ai_daily_token_cap_per_user
+    if user_id is None or cap <= 0:
+        return
+    try:
+        used = _tokens_today(user_id)
+    except Exception:
+        logger.warning("Token cap check failed; allowing the call", exc_info=True)
+        return
+    if used >= cap:
+        raise AIQuotaExceeded(f"Daily AI token cap of {cap} reached")
+
+
+def _meter(**row: Any) -> None:
+    try:
+        _record_usage(**row)
+    except Exception:
+        logger.warning("Failed to record AI usage", exc_info=True)
 
 
 def _require_configured() -> None:
@@ -105,15 +167,18 @@ def _build_request(
 
 def _result(resp: Any, deployment: str) -> ChatResult:
     usage = resp.usage
+    choice = resp.choices[0]
+    if choice.message.content is None:
+        logger.warning("Model returned no content (finish_reason=%s)", getattr(choice, "finish_reason", None))
     return ChatResult(
-        text=resp.choices[0].message.content or "",
+        text=choice.message.content or "",
         prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
         completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
         deployment=deployment,
     )
 
 
-def _unavailable(exc: openai.OpenAIError) -> AIUnavailable:
+def _unavailable(exc: Exception) -> AIUnavailable:
     logger.warning("Azure OpenAI call failed: %s", exc)
     return AIUnavailable(str(exc))
 
@@ -154,9 +219,13 @@ def chat(
     max_tokens: int | None = None,
 ) -> ChatResult:
     _require_configured()
+    _check_cap(user_id)
     kwargs = _build_request(tier, messages, response_format, images, temperature, max_tokens)
     resp = _with_retry(_client().chat.completions.create, **kwargs)
-    return _result(resp, kwargs["model"])
+    res = _result(resp, kwargs["model"])
+    _meter(user_id=user_id, feature=feature, tier=tier, deployment=res.deployment,
+           prompt_tokens=res.prompt_tokens, completion_tokens=res.completion_tokens)
+    return res
 
 
 async def achat(
@@ -171,9 +240,15 @@ async def achat(
     max_tokens: int | None = None,
 ) -> ChatResult:
     _require_configured()
+    await asyncio.to_thread(_check_cap, user_id)
     kwargs = _build_request(tier, messages, response_format, images, temperature, max_tokens)
     resp = await _awith_retry(_aclient().chat.completions.create, **kwargs)
-    return _result(resp, kwargs["model"])
+    res = _result(resp, kwargs["model"])
+    await asyncio.to_thread(
+        _meter, user_id=user_id, feature=feature, tier=tier, deployment=res.deployment,
+        prompt_tokens=res.prompt_tokens, completion_tokens=res.completion_tokens,
+    )
+    return res
 
 
 def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[float]]:
@@ -183,8 +258,11 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
     deployment = settings.azure_openai_deployment_embedding
     if not deployment:
         raise AIUnavailable("Azure OpenAI embedding deployment is not configured")
+    _check_cap(user_id)
     out: list[list[float]] = []
     for i in range(0, len(texts), _EMBED_BATCH):
         resp = _with_retry(_client().embeddings.create, model=deployment, input=texts[i : i + _EMBED_BATCH])
         out.extend(d.embedding for d in resp.data)
+        _meter(user_id=user_id, feature=feature, tier="embedding", deployment=deployment,
+               prompt_tokens=getattr(resp.usage, "prompt_tokens", 0) or 0, completion_tokens=0)
     return out

@@ -14,9 +14,9 @@ from core import llm
 from core.config import settings
 
 
-def _completion(text="ok", pt=11, ct=7):
+def _completion(text="ok", pt=11, ct=7, finish_reason="stop"):
     return SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
+        choices=[SimpleNamespace(message=SimpleNamespace(content=text), finish_reason=finish_reason)],
         usage=SimpleNamespace(prompt_tokens=pt, completion_tokens=ct),
     )
 
@@ -44,6 +44,16 @@ def configured(monkeypatch):
     monkeypatch.setattr(settings, "azure_openai_deployment_small", "dep-small")
     monkeypatch.setattr(settings, "azure_openai_deployment_large", "dep-large")
     monkeypatch.setattr(settings, "azure_openai_deployment_embedding", "dep-embed")
+
+
+@pytest.fixture(autouse=True)
+def usage(monkeypatch):
+    """Metering helpers are mocked so no test touches the database."""
+    m = SimpleNamespace(today=MagicMock(return_value=0), record=MagicMock())
+    monkeypatch.setattr(llm, "_tokens_today", m.today)
+    monkeypatch.setattr(llm, "_record_usage", m.record)
+    monkeypatch.setattr(settings, "ai_daily_token_cap_per_user", 100)
+    return m
 
 
 @pytest.fixture
@@ -169,3 +179,105 @@ def test_embed_requires_embedding_deployment(monkeypatch, client):
     with pytest.raises(llm.AIUnavailable):
         llm.embed(["a"], user_id=1, feature="t")
     client.embeddings.create.assert_not_called()
+
+
+def test_each_call_records_one_usage_row(monkeypatch, client, usage):
+    _chat("large")
+    usage.record.assert_called_once_with(
+        user_id=1, feature="t", tier="large", deployment="dep-large", prompt_tokens=11, completion_tokens=7
+    )
+    usage.record.reset_mock()
+    llm.embed(["a", "b"], user_id=1, feature="e")
+    usage.record.assert_called_once_with(
+        user_id=1, feature="e", tier="embedding", deployment="dep-embed", prompt_tokens=5, completion_tokens=0
+    )
+    usage.record.reset_mock()
+    ac = MagicMock()
+    ac.chat.completions.create = AsyncMock(return_value=_completion())
+    monkeypatch.setattr(llm, "_aclient", lambda: ac)
+    asyncio.run(llm.achat("small", MSGS, user_id=2, feature="a"))
+    usage.record.assert_called_once_with(
+        user_id=2, feature="a", tier="small", deployment="dep-small", prompt_tokens=11, completion_tokens=7
+    )
+
+
+def test_embed_records_one_row_per_batch(client, usage):
+    llm.embed([str(i) for i in range(130)], user_id=1, feature="t")
+    assert usage.record.call_count == 3
+
+
+def test_over_cap_raises_quota_exceeded_before_calling_client(monkeypatch, client, usage):
+    usage.today.return_value = 100
+    with pytest.raises(llm.AIQuotaExceeded):
+        _chat()
+    with pytest.raises(llm.AIQuotaExceeded):
+        llm.embed(["a"], user_id=1, feature="t")
+    ac = MagicMock()
+    ac.chat.completions.create = AsyncMock()
+    monkeypatch.setattr(llm, "_aclient", lambda: ac)
+    with pytest.raises(llm.AIQuotaExceeded):
+        asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t"))
+    client.chat.completions.create.assert_not_called()
+    client.embeddings.create.assert_not_called()
+    ac.chat.completions.create.assert_not_called()
+    usage.record.assert_not_called()
+
+
+def test_under_cap_proceeds(client, usage):
+    usage.today.return_value = 99
+    assert _chat().text == "ok"
+    usage.today.assert_called_once_with(1)
+
+
+def test_system_calls_are_never_capped(client, usage):
+    llm.chat("small", MSGS, user_id=None, feature="sys")
+    usage.today.assert_not_called()
+    assert usage.record.call_args.kwargs["user_id"] is None
+
+
+def test_cap_zero_disables_cap(monkeypatch, client, usage):
+    monkeypatch.setattr(settings, "ai_daily_token_cap_per_user", 0)
+    usage.today.return_value = 10**9
+    assert _chat().text == "ok"
+    usage.today.assert_not_called()
+
+
+def test_record_failure_does_not_fail_the_call(client, usage, caplog):
+    usage.record.side_effect = RuntimeError("db down")
+    assert _chat().text == "ok"
+    assert "usage" in caplog.text.lower()
+
+
+def test_tokens_today_failure_fails_open(client, usage, caplog):
+    usage.today.side_effect = RuntimeError("db down")
+    assert _chat().text == "ok"
+    client.chat.completions.create.assert_called_once()
+    assert "cap" in caplog.text.lower()
+
+
+def test_tokens_today_and_record_usage_return_cleanly_when_pool_is_none(monkeypatch):
+    monkeypatch.undo()  # drop the autouse mocks to exercise the real helpers
+    monkeypatch.setattr(llm, "get_connection_pool", lambda: None)
+    assert llm._tokens_today(1) == 0
+    llm._record_usage(user_id=None, feature="f", tier="small", deployment="d", prompt_tokens=1, completion_tokens=2)
+
+
+@pytest.mark.parametrize("exc", [openai.OpenAIError("no key"), ValueError("bad endpoint")])
+def test_client_construction_error_raises_ai_unavailable(monkeypatch, exc):
+    def boom(**_):
+        raise exc
+
+    monkeypatch.setattr(llm, "_c", None)
+    monkeypatch.setattr(llm, "_ac", None)
+    monkeypatch.setattr(llm.openai, "AzureOpenAI", boom)
+    monkeypatch.setattr(llm.openai, "AsyncAzureOpenAI", boom)
+    with pytest.raises(llm.AIUnavailable):
+        _chat()
+    with pytest.raises(llm.AIUnavailable):
+        asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t"))
+
+
+def test_none_content_logs_finish_reason_and_returns_empty(client, caplog):
+    client.chat.completions.create.return_value = _completion(None, finish_reason="content_filter")
+    assert _chat().text == ""
+    assert "content_filter" in caplog.text
