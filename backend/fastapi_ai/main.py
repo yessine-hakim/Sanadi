@@ -90,6 +90,10 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Glunova AI Engine", lifespan=lifespan)
 
+from core.llm_http import register_ai_error_handlers
+
+register_ai_error_handlers(app)
+
 raw_origins = os.getenv("FRONTEND_ORIGINS", "")
 frontend_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
 legacy_origin = os.getenv("FRONTEND_ORIGIN", "").strip()
