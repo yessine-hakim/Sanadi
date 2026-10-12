@@ -106,7 +106,8 @@ def test_user_id_is_forwarded_to_the_extractor(monkeypatch):
         seen["user_id"] = user_id
         return {"extracted": {}, "field_evidence": {}}
 
-    async def no_verify(merged, raw):
+    async def no_verify(merged, raw, *, user_id=None):
+        seen["verify_user_id"] = user_id
         return merged
 
     monkeypatch.setattr(orchestrator, "run_groq_structured_extract", fake)
@@ -115,3 +116,4 @@ def test_user_id_is_forwarded_to_the_extractor(monkeypatch):
     asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", ocr_backend="local", user_id=42))
 
     assert seen["user_id"] == 42
+    assert seen["verify_user_id"] == 42

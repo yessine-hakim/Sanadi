@@ -1,4 +1,4 @@
-"""Medication verification via RxNorm first, then Groq-assisted rescue/tie-breaks."""
+"""Medication verification via RxNorm first, then gateway-assisted rescue/tie-breaks."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from urllib import parse
 
 import httpx
 import rapidfuzz
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
@@ -449,15 +449,10 @@ async def groq_tiebreak_medication(
     medication_name: str,
     raw_ocr_text: str,
     candidates: list[RxNormCandidate],
+    user_id: int | None = None,
 ) -> dict[str, Any]:
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY not configured")
-
-    try:
-        from groq import AsyncGroq
-    except ImportError as exc:
-        raise RuntimeError("groq package is not installed") from exc
+    if not llm.is_configured():
+        raise RuntimeError("Azure OpenAI is not configured")
 
     candidate_lines = [
         f'- rxcui: "{candidate.rxcui}", name: "{candidate.name or ""}", score: {candidate.score}'
@@ -474,33 +469,28 @@ async def groq_tiebreak_medication(
         + "\n".join(candidate_lines)
     )
 
-    client = AsyncGroq(api_key=api_key)
-    response = await client.chat.completions.create(
-        model=settings.groq_model,
-        temperature=0,
-        response_format={"type": "json_object"},
-        messages=[
+    res = await llm.achat(
+        "small",
+        [
             {"role": "system", "content": "Return only JSON."},
             {"role": "user", "content": prompt},
         ],
+        user_id=user_id,
+        feature="medication_tiebreak",
+        temperature=0,
+        response_format={"type": "json_object"},
     )
-    content = response.choices[0].message.content or "{}"
-    return json.loads(content)
+    return json.loads(res.text or "{}")
 
 
 async def groq_suggest_ocr_corrections(
     *,
     medication_name: str,
     raw_ocr_text: str,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY not configured")
-
-    try:
-        from groq import AsyncGroq
-    except ImportError as exc:
-        raise RuntimeError("groq package is not installed") from exc
+    if not llm.is_configured():
+        raise RuntimeError("Azure OpenAI is not configured")
 
     prompt = (
         "You are reviewing an OCR-extracted medication name that may contain spelling mistakes.\n"
@@ -511,18 +501,18 @@ async def groq_suggest_ocr_corrections(
         f"OCR text:\n{raw_ocr_text[:4000]}\n"
     )
 
-    client = AsyncGroq(api_key=api_key)
-    response = await client.chat.completions.create(
-        model=settings.groq_model,
-        temperature=0,
-        response_format={"type": "json_object"},
-        messages=[
+    res = await llm.achat(
+        "small",
+        [
             {"role": "system", "content": "Return only JSON."},
             {"role": "user", "content": prompt},
         ],
+        user_id=user_id,
+        feature="medication_ocr_correction",
+        temperature=0,
+        response_format={"type": "json_object"},
     )
-    content = response.choices[0].message.content or "{}"
-    return json.loads(content)
+    return json.loads(res.text or "{}")
 
 
 def _build_candidate_payload(candidates: list[RxNormCandidate]) -> list[dict[str, Any]]:
@@ -604,10 +594,12 @@ async def _llm_rescue_medication_name(
     medication: dict[str, Any],
     medication_name: str,
     raw_ocr_text: str,
+    user_id: int | None = None,
 ) -> dict[str, Any] | None:
     suggestions_payload = await groq_suggest_ocr_corrections(
         medication_name=medication_name,
         raw_ocr_text=raw_ocr_text,
+        user_id=user_id,
     )
     raw_suggestions = suggestions_payload.get("suggestions")
     if not isinstance(raw_suggestions, list):
@@ -654,6 +646,7 @@ async def verify_medication_entry(
     *,
     raw_ocr_text: str,
     cache: dict[str, dict[str, Any]] | None = None,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     cache_key = _normalized_name(medication.get("name"))
     context_window = _select_medication_context_window(medication, raw_ocr_text)
@@ -717,6 +710,7 @@ async def verify_medication_entry(
                         medication_name=cache_key,
                         raw_ocr_text=context_window or raw_ocr_text,
                         candidates=candidates[:3],
+                        user_id=user_id,
                     )
                 except Exception as exc:
                     verification = {
@@ -753,6 +747,7 @@ async def verify_medication_entry(
                     medication=medication,
                     medication_name=cache_key,
                     raw_ocr_text=context_window or raw_ocr_text,
+                    user_id=user_id,
                 )
             except Exception as exc:
                 verification["note"] = f'{verification.get("note")}; LLM OCR rescue failed: {exc}'
@@ -812,7 +807,9 @@ async def check_drug_drug_interactions(rxcuis: list[str]) -> list[dict[str, Any]
         return []
 
 
-async def verify_and_enrich_medications(merged: dict[str, Any], raw_ocr_text: str) -> dict[str, Any]:
+async def verify_and_enrich_medications(
+    merged: dict[str, Any], raw_ocr_text: str, *, user_id: int | None = None
+) -> dict[str, Any]:
     doc_type = merged.get("document_type") or merged.get("document_type_detected")
     medications = merged.get("medications")
     if doc_type != "prescription" or not isinstance(medications, list):
@@ -825,7 +822,7 @@ async def verify_and_enrich_medications(merged: dict[str, Any], raw_ocr_text: st
     tasks = []
     for medication in medications:
         if isinstance(medication, dict):
-            tasks.append(verify_medication_entry(medication, raw_ocr_text=raw_ocr_text, cache=cache))
+            tasks.append(verify_medication_entry(medication, raw_ocr_text=raw_ocr_text, cache=cache, user_id=user_id))
         else:
             # Wrap non-dict values to ensure we return them as-is
             async def identity(val): return val

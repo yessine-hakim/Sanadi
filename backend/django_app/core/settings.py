@@ -111,7 +111,7 @@ _ai_url = (os.getenv("AI_SERVICE_URL") or "http://127.0.0.1:8001").strip().rstri
 if "fastapi_ai" in _ai_url and not Path("/.dockerenv").exists():
     _ai_url = "http://127.0.0.1:8001"
 AI_SERVICE_URL = _ai_url
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+AZURE_OPENAI_DEPLOYMENT_SMALL = os.getenv("AZURE_OPENAI_DEPLOYMENT_SMALL", "")
 FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rstrip("/")
 # Shared secret sent as X-Internal-Key on Django -> FastAPI calls that carry no
 # user JWT (monitoring fusion refresh, agent coordination, wellness generation).

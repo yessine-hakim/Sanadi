@@ -28,7 +28,7 @@ async def extract_medical_data(
 
     mime_type = file.content_type or ""
     payload = await extract_document_payload(
-        content, mime_type, ocr_backend="auto", user_id=claim_user_id(claims)
+        content, mime_type, ocr_backend="auto", user_id=claim_user_id(claims) or None
     )
 
     return ExtractionResponse(

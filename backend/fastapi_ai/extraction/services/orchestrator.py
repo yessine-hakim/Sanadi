@@ -76,7 +76,7 @@ async def extract_document_payload(
         logger.warning("Low OCR quality detected", extra={"ocr_meta": ocr_meta})
 
     merged = merge_and_validate(raw_ocr, rules_snapshot, llm_extracted, field_evidence)
-    final = await verify_and_enrich_medications(merged, raw_ocr)
+    final = await verify_and_enrich_medications(merged, raw_ocr, user_id=user_id)
 
     ocr_conf = ocr_meta.get("average_confidence")
     if ocr_conf is None:
