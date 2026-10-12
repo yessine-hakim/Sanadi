@@ -101,3 +101,55 @@ def test_reasoner_falls_back_to_defaults_on_bad_json(monkeypatch):
     out = asyncio.run(risk_reasoner_agent.run(_ctx(), "cron"))
 
     assert out.risk_tier == "LOW" and out.should_dispatch is False
+
+
+@pytest.mark.parametrize("exc", [llm.AIUnavailable("down"), llm.AIQuotaExceeded("cap")])
+def test_reasoner_gateway_failure_returns_safe_defaults(monkeypatch, exc):
+    async def boom(*a, **k):
+        raise exc
+
+    monkeypatch.setattr(llm, "achat", boom)
+
+    out = asyncio.run(risk_reasoner_agent.run(_ctx(), "cron"))
+
+    assert out.risk_tier == "LOW" and out.should_dispatch is False
+
+
+def test_reasoner_crisis_is_a_system_call_and_cron_is_metered_to_the_patient(monkeypatch):
+    calls = []
+
+    async def fake(*a, **k):
+        calls.append(k)
+        return _result("{}")
+
+    monkeypatch.setattr(llm, "achat", fake)
+
+    asyncio.run(risk_reasoner_agent.run(_ctx(5), "crisis"))
+    asyncio.run(risk_reasoner_agent.run(_ctx(5), "cron"))
+
+    assert [c["user_id"] for c in calls] == [None, 5]
+
+
+@pytest.mark.parametrize("exc", [llm.AIUnavailable("down"), llm.AIQuotaExceeded("cap")])
+def test_crisis_coordination_still_messages_the_care_team_when_gateway_fails(monkeypatch, exc):
+    from agent import cooldown, orchestrator
+    from agent.agents import context_agent, dispatch_agent
+
+    async def boom(*a, **k):
+        raise exc
+
+    async def ctx(patient_id):
+        return PatientContext(patient_id=patient_id, nutrition={}, psychology={},
+                              care_team={"doctor": {"id": 1}, "caregivers": [{"id": 2}]})
+
+    sent = []
+    monkeypatch.setattr(llm, "achat", boom)
+    monkeypatch.setattr(context_agent, "run", ctx)
+    monkeypatch.setattr(dispatch_agent.data_access, "dispatch_update", lambda **kw: sent.append(kw) or {"ok": True})
+    monkeypatch.setattr(cooldown, "record_run", lambda *a: None)
+
+    out = asyncio.run(orchestrator.run_coordination(5, "crisis"))
+
+    assert out.status == "ok" and out.risk_tier == "CRITICAL"
+    assert sorted(m["recipient_type"] for m in sent) == ["caregiver", "doctor", "patient"]
+    assert all(m["message"] for m in sent)

@@ -84,6 +84,25 @@ _TRIGGER_FOCUS = {
     ),
 }
 
+_CRISIS_FALLBACK = {
+    "risk_tier": "CRITICAL",
+    "priority_level": "urgent",
+    "key_signals": ["crisis_event"],
+    "should_dispatch": True,
+    "patient_nudge": (
+        "You are not alone. Please reach out to your care team or someone you trust right now, "
+        "and contact emergency services if you are in immediate danger."
+    ),
+    "caregiver_update": (
+        "A crisis signal was detected during your family member's therapy session. Please check in "
+        "with them now and help them contact their care team or emergency services if needed."
+    ),
+    "doctor_summary": (
+        "A crisis was detected in the patient's AI therapy session (automated reasoning unavailable). "
+        "Physician review is required before the next AI session; please contact the patient promptly."
+    ),
+}
+
 
 async def run(context: PatientContext, trigger: str = "cron") -> ReasoningOutput:
     has_doctor    = bool((context.care_team or {}).get("doctor"))
@@ -101,25 +120,33 @@ async def run(context: PatientContext, trigger: str = "cron") -> ReasoningOutput
         "Generate the care coordination reasoning output as JSON."
     )
 
-    response = await llm.achat(
-        "large",
-        [
-            {"role": "system", "content": _SYSTEM},
-            {"role": "user",   "content": user_prompt},
-        ],
-        user_id=context.patient_id or None,
-        feature="risk_reasoner",
-        temperature=0.3,
-        max_tokens=1024,
-        response_format={"type": "json_object"},
-    )
+    try:
+        response = await llm.achat(
+            "large",
+            [
+                {"role": "system", "content": _SYSTEM},
+                {"role": "user",   "content": user_prompt},
+            ],
+            # Crisis reasoning is a system call so the patient's daily cap can never block escalation.
+            user_id=None if trigger == "crisis" else (context.patient_id or None),
+            feature="risk_reasoner",
+            temperature=0.3,
+            max_tokens=1024,
+            response_format={"type": "json_object"},
+        )
+        raw = response.text or "{}"
+    except (llm.AIQuotaExceeded, llm.AIUnavailable) as exc:
+        logger.warning("[RiskReasonerAgent] gateway failed, using safe defaults: %s", exc)
+        raw = "{}"
 
-    raw = response.text or "{}"
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
         logger.error("[RiskReasonerAgent] JSON parse failed: %s", raw[:200])
         data = {}
+    if trigger == "crisis" and not data:
+        # Crisis is force-dispatched, but empty defaults carry no messages; never leave the care team silent.
+        data = dict(_CRISIS_FALLBACK)
 
     # Safe defaults if LLM output is malformed.
     risk_tier      = data.get("risk_tier", "LOW")
