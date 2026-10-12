@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status
 from typing import Any
 import logging
 
+from core.patient_access import claim_user_id
 from core.rbac import require_roles
 from extraction.schemas import ExtractionResponse, HealthResponse
 from extraction.services.orchestrator import extract_document_payload
@@ -26,7 +27,9 @@ async def extract_medical_data(
         )
 
     mime_type = file.content_type or ""
-    payload = await extract_document_payload(content, mime_type, ocr_backend="auto")
+    payload = await extract_document_payload(
+        content, mime_type, ocr_backend="auto", user_id=claim_user_id(claims)
+    )
 
     return ExtractionResponse(
         raw_ocr_text=payload["raw_ocr_text"],

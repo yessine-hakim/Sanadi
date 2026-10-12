@@ -1,4 +1,4 @@
-"""Groq text-only structured extraction for OCR output."""
+"""Structured extraction for OCR output, routed through the AI gateway (small tier)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 import base64
 from typing import Any
 
-from core.config import settings
+from core import llm
 
 logger = logging.getLogger(__name__)
 
@@ -136,106 +136,65 @@ def _parse_json_response(text: str) -> dict[str, Any]:
         return {"extracted": {}, "field_evidence": {}}
 
 
-def run_groq_structured_extract(raw_ocr_text: str) -> dict[str, Any]:
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY not configured")
+def _extract(messages: list[dict], *, user_id: int | None, images: list[str] | None = None) -> dict[str, Any]:
+    if not llm.is_configured():
+        raise RuntimeError("Azure OpenAI is not configured")
+    try:
+        res = llm.chat(
+            "small",
+            messages,
+            user_id=user_id,
+            feature="extraction",
+            temperature=0,
+            response_format={"type": "json_object"},
+            images=images,
+        )
+    except llm.AIUnavailable as exc:
+        logger.error("Extraction model call failed: %s", exc)
+        return {"extracted": {}, "field_evidence": {}}
+    payload = _parse_json_response(res.text or "{}")
+    return {
+        "extracted": payload.get("extracted", {}),
+        "field_evidence": payload.get("field_evidence", {}),
+    }
 
+
+def run_groq_structured_extract(raw_ocr_text: str, *, user_id: int | None = None) -> dict[str, Any]:
     # Simple truncation to avoid context window issues (approx 10k chars)
     # Medical docs are rarely longer than this unless they are multiple pages.
-    # If they are multiple pages, we prefer keeping the top (headers/patient info) 
+    # If they are multiple pages, we prefer keeping the top (headers/patient info)
     # and the bottom (signatures/notes).
     max_chars = 12000
     if len(raw_ocr_text) > max_chars:
         logger.warning("OCR text truncated from %d to %d chars", len(raw_ocr_text), max_chars)
         raw_ocr_text = raw_ocr_text[:8000] + "\n[... truncated ...]\n" + raw_ocr_text[-4000:]
 
-    model_name = settings.groq_model
     prompt = f"{GROQ_EXTRACTION_PROMPT}\n\nOCR text:\n{raw_ocr_text}"
-
-    try:
-        from groq import Groq
-    except ImportError as exc:
-        raise RuntimeError("groq package is not installed") from exc
-
-    client = Groq(api_key=api_key)
-    try:
-        response = client.chat.completions.create(
-            model=model_name,
-            temperature=0,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": "You are a medical extraction tool. Respond with valid JSON only."},
-                {"role": "user", "content": prompt},
-            ],
-        )
-    except Exception as exc:
-        logger.error("Groq API call failed: %s", exc)
-        return {"extracted": {}, "field_evidence": {}}
-
-    content = response.choices[0].message.content or "{}"
-    payload = _parse_json_response(content)
-    
-    return {
-        "extracted": payload.get("extracted", {}),
-        "field_evidence": payload.get("field_evidence", {}),
-    }
+    return _extract(
+        [
+            {"role": "system", "content": "You are a medical extraction tool. Respond with valid JSON only."},
+            {"role": "user", "content": prompt},
+        ],
+        user_id=user_id,
+    )
 
 
-def run_groq_vision_extract(image_bytes: bytes, mime_type: str) -> dict[str, Any]:
+def run_groq_vision_extract(image_bytes: bytes, mime_type: str, *, user_id: int | None = None) -> dict[str, Any]:
     """
     Perform multi-modal extraction directly from the image.
     Useful when OCR quality is low or layout is complex.
     """
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY not configured")
+    data_uri = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
 
-    # Base64 encode the image
-    base64_image = base64.b64encode(image_bytes).decode("utf-8")
-    
-    # Construct the data URI
-    data_uri = f"data:{mime_type};base64,{base64_image}"
-
-    model_name = settings.groq_vision_model
-    
     # We use the same prompt, but adjusted for visual context
     vision_prompt = GROQ_EXTRACTION_PROMPT + "\n\nNOTE: You are looking at the ACTUAL IMAGE of the document. Use visual cues (stamps, signatures, handwriting) to improve accuracy."
 
-    try:
-        from groq import Groq
-    except ImportError as exc:
-        raise RuntimeError("groq package is not installed") from exc
-
-    client = Groq(api_key=api_key)
-    try:
-        response = client.chat.completions.create(
-            model=model_name,
-            temperature=0,
-            messages=[
-                {"role": "system", "content": "You are a medical vision extraction tool. Respond with valid JSON only."},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": vision_prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": data_uri},
-                        },
-                    ],
-                },
-            ],
-            response_format={"type": "json_object"},
-        )
-    except Exception as exc:
-        logger.error("Groq Vision API call failed: %s", exc)
-        return {"extracted": {}, "field_evidence": {}}
-
-    content = response.choices[0].message.content or "{}"
-    payload = _parse_json_response(content)
-    
-    return {
-        "extracted": payload.get("extracted", {}),
-        "field_evidence": payload.get("field_evidence", {}),
-        "method": "vision"
-    }
+    out = _extract(
+        [
+            {"role": "system", "content": "You are a medical vision extraction tool. Respond with valid JSON only."},
+            {"role": "user", "content": vision_prompt},
+        ],
+        user_id=user_id,
+        images=[data_uri],
+    )
+    return {**out, "method": "vision"}
