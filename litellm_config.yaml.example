@@ -1,0 +1,40 @@
+# LiteLLM proxy config. Copy to litellm_config.yaml (gitignored) and replace each
+# <your-deployment-name> with your Azure deployment. This file is the only place provider
+# and model names live; secrets come from the proxy's environment (backend/.env).
+# sanadi-small and sanadi-large must be non-reasoning chat models (gpt-4o / gpt-4.1 class).
+
+model_list:
+  - model_name: sanadi-small
+    litellm_params:
+      model: azure/<your-deployment-name>
+      api_base: os.environ/AZURE_OPENAI_ENDPOINT
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_version: os.environ/AZURE_OPENAI_API_VERSION
+  - model_name: sanadi-large
+    litellm_params:
+      model: azure/<your-deployment-name>
+      api_base: os.environ/AZURE_OPENAI_ENDPOINT
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_version: os.environ/AZURE_OPENAI_API_VERSION
+  - model_name: sanadi-embedding
+    litellm_params:
+      model: azure/<your-deployment-name>
+      api_base: os.environ/AZURE_OPENAI_ENDPOINT
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_version: os.environ/AZURE_OPENAI_API_VERSION
+  - model_name: sanadi-transcribe
+    litellm_params:
+      model: azure/<your-deployment-name>
+      api_base: os.environ/AZURE_OPENAI_ENDPOINT
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_version: os.environ/AZURE_OPENAI_API_VERSION
+  - model_name: sanadi-groq
+    litellm_params:
+      model: groq/llama-3.3-70b-versatile
+      api_key: os.environ/GROQ_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true

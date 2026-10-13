@@ -44,13 +44,13 @@ proxy's environment.
 ### 2. Model aliases (`litellm_config.yaml.example`)
 | alias | maps to |
 |---|---|
-| `sanadi-small` | `azure/<AZURE_OPENAI_DEPLOYMENT_SMALL>` |
-| `sanadi-large` | `azure/<AZURE_OPENAI_DEPLOYMENT_LARGE>` |
-| `sanadi-embedding` | `azure/<AZURE_OPENAI_DEPLOYMENT_EMBEDDING>` |
-| `sanadi-transcribe` | `azure/<AZURE_OPENAI_DEPLOYMENT_TRANSCRIBE>` |
+| `sanadi-small` | `azure/<deployment name>` (written in `litellm_config.yaml`) |
+| `sanadi-large` | `azure/<deployment name>` (written in `litellm_config.yaml`) |
+| `sanadi-embedding` | `azure/<deployment name>` (written in `litellm_config.yaml`) |
+| `sanadi-transcribe` | `azure/<deployment name>` (written in `litellm_config.yaml`) |
 | `sanadi-groq` | `groq/<model>` (kids) |
 
-Azure entries use `api_base`, `api_key`, `api_version` from `os.environ/...`. This fixes the existing local entry,
+Azure entries take endpoint, key and api version from env (`os.environ/...`). This fixes the existing local entry,
 which uses `openai/gpt-5-mini` against an Azure endpoint. `general_settings.master_key` from env;
 `litellm_settings.drop_params: true` kept.
 

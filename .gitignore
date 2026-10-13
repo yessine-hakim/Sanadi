@@ -19,3 +19,4 @@ backend/fastapi_ai/tmp/
 .deepeval/
 .pytest_cache/
 *.tsbuildinfo
+litellm_config.yaml

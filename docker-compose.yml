@@ -17,6 +17,18 @@ services:
       timeout: 3s
       retries: 10
 
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.103.0
+    container_name: sanadi-litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    env_file:
+      - ./backend/.env
+    ports:
+      - "4000:4000"
+
   django_app:
     build:
       context: ./backend/django_app
@@ -27,6 +39,7 @@ services:
     environment:
       # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
+      LLM_BASE_URL: http://litellm:4000/v1
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
     # Fresh Postgres has no schema: migrate first, then the same gunicorn line as the Dockerfile CMD.
     command: >
@@ -37,6 +50,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      litellm:
+        condition: service_started
     ports:
       - "8000:8000"
 
@@ -49,9 +64,12 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+      LLM_BASE_URL: http://litellm:4000/v1
     depends_on:
       db:
         condition: service_healthy
+      litellm:
+        condition: service_started
     ports:
       - "8001:8001"
 
