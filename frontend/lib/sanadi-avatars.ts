@@ -5,7 +5,7 @@
 
 export const SANADI_AVATAR_PUBLIC_SEGMENT = '/3D%20Avatars'
 
-/** Default companion mesh (full lip-sync visemes when model supports them). */
+/** Default companion mesh. */
 export const SANADI_DEFAULT_AVATAR_PATH = `${SANADI_AVATAR_PUBLIC_SEGMENT}/mpfb.glb`
 
 export type SanadiAvatarChoice = {
@@ -84,12 +84,6 @@ function resolveLegacyFilename(decodedBasename: string): string | null {
   return LEGACY_GLB_FILENAME[decodedBasename]
     ?? LEGACY_GLB_FILENAME[decodedBasename.toLowerCase()]
     ?? null
-}
-
-/** Derive avatar gender from its path — male-*.glb → "male", everything else → "female". */
-export function sanadiAvatarGender(path: string): 'male' | 'female' {
-  const filename = decodeURIComponent(path).split('/').pop() ?? ''
-  return filename.startsWith('male-') ? 'male' : 'female'
 }
 
 export function coerceSanadiAvatarPath(raw: string | null): string {
