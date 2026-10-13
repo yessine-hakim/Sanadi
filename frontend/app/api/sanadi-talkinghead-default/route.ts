@@ -13,7 +13,7 @@ const FALLBACK_MPFB = join(process.cwd(), 'public', '3D Avatars', 'mpfb.glb')
 
 const READY_PLAYER_ME_DEFAULT_GL =
   'https://models.readyplayer.me/64bfa15f0e72c63d7c3934a6.glb?' +
-  'morphTargets=ARKit,Oculus+Visemes,mouthOpen,mouthSmile,eyesClosed,eyesLookUp,eyesLookDown' +
+  'morphTargets=ARKit,mouthOpen,mouthSmile,eyesClosed,eyesLookUp,eyesLookDown' +
   '&textureSizeLimit=1024&textureFormat=png'
 
 async function serveLocalCached(): Promise<NextResponse | null> {

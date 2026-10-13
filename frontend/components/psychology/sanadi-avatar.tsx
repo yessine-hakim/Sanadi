@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils'
 
-export type AvatarPhase = 'idle' | 'listening' | 'thinking' | 'speaking'
+export type AvatarPhase = 'idle' | 'listening' | 'thinking'
 
 export type AvatarEmotion = 'neutral' | 'happy' | 'anxious' | 'distressed' | 'depressed'
 
@@ -36,10 +36,8 @@ export function SanadiAvatar({ phase, emotion, distressScore, variant = 'inline'
   let phaseAnnouncement = ''
   if (phase === 'listening') phaseAnnouncement = 'Sanadi is listening'
   else if (phase === 'thinking') phaseAnnouncement = 'Sanadi is thinking'
-  else if (phase === 'speaking') phaseAnnouncement = 'Sanadi is speaking'
   else phaseAnnouncement = 'Sanadi companion'
 
-  const mouthStretch = phase === 'speaking' ? 'scale-y-[1.85] rounded-md' : 'scale-y-[0.85] rounded-full'
   const listenPulse = phase === 'listening'
   const sizeClass = variant === 'overlay' ? 'w-[min(22rem,88vw)]' : 'w-[min(16rem,70vw)]'
   const breathAnim =
@@ -93,8 +91,7 @@ export function SanadiAvatar({ phase, emotion, distressScore, variant = 'inline'
           <div
             className={cn(
               'mx-auto mt-6 h-[0.52rem] w-[38%] origin-center bg-gradient-to-r from-transparent via-primary/82 to-transparent opacity-95 transition-all duration-150 dark:via-primary-foreground/92',
-              mouthStretch,
-              phase === 'speaking' ? 'animate-[pulse_160ms_ease-in-out_infinite]' : '',
+              'scale-y-[0.85] rounded-full',
             )}
           />
         </div>

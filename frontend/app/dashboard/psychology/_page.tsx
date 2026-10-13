@@ -27,16 +27,10 @@ import {
   psychologyWsBase,
   sendPsychologyMessage,
   startPsychologySession,
-  synthesizePsychologyVoice,
   transcribePsychologyVoice,
   type PsychologyMessageResult,
-  type SynthesizedSpeech,
 } from '@/lib/psychology-api'
 import type { AvatarPhase } from '@/components/psychology/sanadi-avatar'
-import type {
-  PsychologyTtsLang as SanadiPsychologyTtsLang,
-  SanadiTalkingHeadHandle,
-} from '@/components/psychology/sanadi-r3f-avatar'
 
 const SanadiTalkingHead = lazy(() =>
   import('@/components/psychology/sanadi-r3f-avatar').then((m) => ({ default: m.SanadiTalkingHead })),
@@ -50,7 +44,6 @@ import {
   SANADI_AVATAR_CHOICES,
   SANADI_DEFAULT_AVATAR_PATH,
   coerceSanadiAvatarPath,
-  sanadiAvatarGender,
 } from '@/lib/sanadi-avatars'
 import { getApiUrls } from '@/lib/auth'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -294,19 +287,14 @@ export default function PsychologyPage() {
   const voiceRecorderRef = useRef<MediaRecorder | null>(null)
   const discardVoiceRecordingRef = useRef(false)
   const voiceStreamRef = useRef<MediaStream | null>(null)
-  const ttsAudioRef = useRef<HTMLAudioElement | null>(null)
-  const ttsObjectUrlRef = useRef<string | null>(null)
   const latestResultLangRef = useRef<PsychologyMessageResult['language_detected'] | null>(null)
   const voiceAnalyserRef = useRef<AnalyserNode | null>(null)
   const recordingAudioCtxRef = useRef<AudioContext | null>(null)
-  const ttsAudioCtxRef = useRef<AudioContext | null>(null)
-  const talkingHeadRef = useRef<SanadiTalkingHeadHandle | null>(null)
 
   const [visitOrdinal, setVisitOrdinal] = useState(1)
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
   const [preferredSessionLang, setPreferredSessionLang] = useState<PreferredSessionLang>('mixed')
   const [sanadiAvatarPath, setSanadiAvatarPath] = useState<string>(SANADI_DEFAULT_AVATAR_PATH)
-  const sanadiAvatarPathRef = useRef<string>(SANADI_DEFAULT_AVATAR_PATH)
   const [recognitionDebugOpen, setRecognitionDebugOpen] = useState(false)
   const [lastRecognitionSentHints, setLastRecognitionSentHints] = useState<RecognitionSentHints | null>(null)
   const [sessionToolsOpen, setSessionToolsOpen] = useState(false)
@@ -339,20 +327,18 @@ export default function PsychologyPage() {
   const waveSpeaker: WaveformSpeaker = useMemo(() => {
     if (!voiceModeActive) return 'idle'
     if (voiceRecording) return 'patient'
-    if (avatarPhase === 'speaking') return 'assistant'
     return 'idle'
   }, [voiceModeActive, voiceRecording, avatarPhase])
 
   const voicePhaseLine = useMemo(() => {
     if (avatarPhase === 'listening') return t('voicePhaseListening')
     if (avatarPhase === 'thinking') return t('voicePhaseThinking')
-    if (avatarPhase === 'speaking') return t('voicePhaseSpeaking')
     return t('voicePhaseIdle')
   }, [avatarPhase, t])
 
   const showVoiceBreathingCue = useMemo(() => {
     if (!voiceModeActive || breathingCueDismissed) return false
-    if (voiceRecording || avatarPhase === 'speaking' || avatarPhase === 'thinking') return false
+    if (voiceRecording || avatarPhase === 'thinking') return false
     const lr = latestResult
     if (!lr) return false
     const d = lr.fusion?.distress_score ?? lr.distress_score
@@ -606,7 +592,6 @@ export default function PsychologyPage() {
     try {
       const saved = coerceSanadiAvatarPath(sessionStorage.getItem(SANADI_PREF_AVATAR_KEY))
       setSanadiAvatarPath(saved)
-      sanadiAvatarPathRef.current = saved
     } catch {
       /* ignore */
     }
@@ -614,7 +599,6 @@ export default function PsychologyPage() {
 
   const selectSanadiAvatar = useCallback((path: string) => {
     setSanadiAvatarPath(path)
-    sanadiAvatarPathRef.current = path
     if (typeof window === 'undefined') return
     try {
       sessionStorage.setItem(SANADI_PREF_AVATAR_KEY, path)
@@ -704,104 +688,13 @@ export default function PsychologyPage() {
     })()
   }, [micListening, preferredSessionLang])
 
-  const onTalkingHeadAnalyserNode = useCallback((node: AnalyserNode | null) => {
-    voiceAnalyserRef.current = node
-  }, [])
-
-  const stopAssistantTts = useCallback(() => {
-    talkingHeadRef.current?.interruptSpeech()
-    const a = ttsAudioRef.current
-    if (a) {
-      a.pause()
-      a.src = ''
-      ttsAudioRef.current = null
-    }
-    const u = ttsObjectUrlRef.current
-    if (u) {
-      URL.revokeObjectURL(u)
-      ttsObjectUrlRef.current = null
-    }
-    void ttsAudioCtxRef.current?.close()
-    ttsAudioCtxRef.current = null
-    voiceAnalyserRef.current = null
-  }, [])
-
-
-  const speakAssistantReply = useCallback(
-    async (reply: string, lang: PsychologyMessageResult['language_detected']) => {
-      stopAssistantTts()
-      setAvatarPhase('speaking')
-      try {
-        void recordingAudioCtxRef.current?.close()
-        recordingAudioCtxRef.current = null
-        voiceAnalyserRef.current = null
-        const speech: SynthesizedSpeech = await synthesizePsychologyVoice({ text: reply, language: lang, gender: sanadiAvatarGender(sanadiAvatarPathRef.current) })
-
-        if (voiceModeActive) {
-          const deadline = Date.now() + 4000
-          while (Date.now() < deadline && !talkingHeadRef.current?.isAvatarReady?.()) {
-            await new Promise((r) => setTimeout(r, 90))
-          }
-        }
-
-        const th = talkingHeadRef.current
-        if (voiceModeActive && th?.isAvatarReady?.()) {
-          const played = await th.speakFromServiceTts(
-            speech,
-            reply,
-            lang as SanadiPsychologyTtsLang,
-            () => setAvatarPhase('idle'),
-          )
-          if (played) return
-        }
-
-        const url = URL.createObjectURL(speech.blob)
-        ttsObjectUrlRef.current = url
-        const audio = new Audio(url)
-        ttsAudioRef.current = audio
-        audio.onended = () => {
-          stopAssistantTts()
-          setAvatarPhase('idle')
-        }
-        audio.onerror = () => {
-          stopAssistantTts()
-          setAvatarPhase('idle')
-        }
-        try {
-          const AC = typeof window !== 'undefined'
-            ? window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-            : null
-          if (AC) {
-            const ctx = new AC()
-            await ctx.resume().catch(() => {})
-            ttsAudioCtxRef.current = ctx
-            const analyser = ctx.createAnalyser()
-            analyser.fftSize = 256
-            const mes = ctx.createMediaElementSource(audio)
-            mes.connect(analyser)
-            analyser.connect(ctx.destination)
-            voiceAnalyserRef.current = analyser
-          }
-        } catch {
-          /* Web Audio optional; element output still works */
-        }
-        await audio.play()
-      } catch {
-        stopAssistantTts()
-        setAvatarPhase('idle')
-      }
-    },
-    [stopAssistantTts, voiceModeActive],
-  )
-
   useEffect(() => {
     return () => {
-      stopAssistantTts()
       dictationRecorderRef.current?.stop()
       voiceRecorderRef.current?.stop()
       voiceStreamRef.current?.getTracks().forEach((t) => t.stop())
     }
-  }, [stopAssistantTts])
+  }, [])
 
   async function blobToSpeechAudioBase64(blob: Blob): Promise<string | undefined> {
     try {
@@ -878,7 +771,8 @@ export default function PsychologyPage() {
           },
         ])
       }
-      void speakAssistantReply(result.reply, result.language_detected)
+      // The reply is shown as text only; release the 'thinking' phase set when the turn started.
+      setAvatarPhase('idle')
       return
     }
     await streamAssistantMessage(result.reply, result.technique_used)
@@ -982,9 +876,6 @@ export default function PsychologyPage() {
       ])
     } finally {
       setLoading(false)
-      if (args.assistantUi === 'voice') {
-        // Speaking state is handled by audio pipeline; revert if no speech queued (handled in speak*)
-      }
     }
   }
 
@@ -1005,7 +896,6 @@ export default function PsychologyPage() {
   useEffect(() => {
     if (!voiceModeActive) {
       discardVoiceRecordingRef.current = true
-      stopAssistantTts()
       if (voiceRecorderRef.current && voiceRecorderRef.current.state !== 'inactive') {
         voiceRecorderRef.current.stop()
       }
@@ -1015,11 +905,10 @@ export default function PsychologyPage() {
       setAvatarPhase('idle')
       setVoiceAvatarError(null)
     }
-  }, [voiceModeActive, stopAssistantTts])
+  }, [voiceModeActive])
 
   const startVoiceRecordingTurn = useCallback(async () => {
     discardVoiceRecordingRef.current = false
-    stopAssistantTts()
     if (!patientId || !voiceModeActive) return
     if (!navigator.mediaDevices?.getUserMedia) {
       setChatError('Microphone is not available in this browser.')
@@ -1124,7 +1013,7 @@ export default function PsychologyPage() {
       setChatError('Microphone permission is required for Voice mode.')
       setAvatarPhase('idle')
     }
-  }, [patientId, preferredSessionLang, voiceModeActive, stopAssistantTts])
+  }, [patientId, preferredSessionLang, voiceModeActive])
 
   const stopVoiceRecordingTurn = useCallback(() => {
     const rec = voiceRecorderRef.current
@@ -1163,7 +1052,6 @@ export default function PsychologyPage() {
       setChatError('Session closed locally. Remote sync will be retried on next session.')
     } finally {
       stopCamera()
-      stopAssistantTts()
       dictationRecorderRef.current?.stop()
       void recordingAudioCtxRef.current?.close()
       recordingAudioCtxRef.current = null
@@ -1510,14 +1398,12 @@ export default function PsychologyPage() {
                             }
                           >
                             <SanadiTalkingHead
-                              ref={talkingHeadRef}
                               active
                               variant="voiceHero"
                               glbUrl={sanadiAvatarPath}
                               phase={avatarPhase}
                               emotion={displayEmotion?.label ?? null}
                               distressScore={latestResult?.fusion?.distress_score ?? latestResult?.distress_score}
-                              onAssistantAnalyser={onTalkingHeadAnalyserNode}
                             />
                           </Suspense>
                         </VoiceAvatarErrorBoundary>

@@ -19,7 +19,7 @@ const outPath = join(rootDir, 'public', 'sanadi-local-avatar.glb')
 
 const READY_PLAYER_ME_DEFAULT_GL =
   'https://models.readyplayer.me/64bfa15f0e72c63d7c3934a6.glb?' +
-  'morphTargets=ARKit,Oculus+Visemes,mouthOpen,mouthSmile,eyesClosed,eyesLookUp,eyesLookDown' +
+  'morphTargets=ARKit,mouthOpen,mouthSmile,eyesClosed,eyesLookUp,eyesLookDown' +
   '&textureSizeLimit=1024&textureFormat=png'
 
 /** Node/undici often wrap DNS errors on `error.cause`. */
