@@ -81,9 +81,11 @@ def test_unconfigured_raises_runtime_error(monkeypatch):
 
 def _stub_ocr(monkeypatch):
     monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: b)
-    monkeypatch.setattr(
-        orchestrator, "extract_local_ocr_payload", lambda b, m: {"text": "Rx: Metformin", "meta": {}}
-    )
+
+    async def fake_ocr(b, m):
+        return {"text": "Rx: Metformin", "meta": {}}
+
+    monkeypatch.setattr(orchestrator, "extract_azure_ocr_payload", fake_ocr)
 
 
 def test_quota_exceeded_propagates_from_extract_document_payload(monkeypatch):
@@ -95,7 +97,19 @@ def test_quota_exceeded_propagates_from_extract_document_payload(monkeypatch):
     monkeypatch.setattr(llm, "chat", over)
 
     with pytest.raises(llm.AIQuotaExceeded):
-        asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", ocr_backend="local", user_id=1))
+        asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", user_id=1))
+
+
+def test_azure_unavailable_propagates_from_extract_document_payload(monkeypatch):
+    monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: b)
+
+    async def down(b, m):
+        raise llm.AIUnavailable("azure down")
+
+    monkeypatch.setattr(orchestrator, "extract_azure_ocr_payload", down)
+
+    with pytest.raises(llm.AIUnavailable):
+        asyncio.run(orchestrator.extract_document_payload(b"x", "image/png", user_id=1))
 
 
 def test_user_id_is_forwarded_to_the_extractor(monkeypatch):
@@ -113,7 +127,7 @@ def test_user_id_is_forwarded_to_the_extractor(monkeypatch):
     monkeypatch.setattr(orchestrator, "run_groq_structured_extract", fake)
     monkeypatch.setattr(orchestrator, "verify_and_enrich_medications", no_verify)
 
-    asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", ocr_backend="local", user_id=42))
+    asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", user_id=42))
 
     assert seen["user_id"] == 42
     assert seen["verify_user_id"] == 42

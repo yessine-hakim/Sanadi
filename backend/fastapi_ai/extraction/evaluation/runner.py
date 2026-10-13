@@ -51,23 +51,19 @@ def _infer_mime_type(path: Path, configured: str | None) -> str:
     return guessed or "application/octet-stream"
 
 
-async def _run_extraction(file_bytes: bytes, mime_type: str, *, ocr_backend: str) -> dict[str, Any]:
+async def _run_extraction(file_bytes: bytes, mime_type: str) -> dict[str, Any]:
     from extraction.services.orchestrator import extract_document_payload
 
-    return await extract_document_payload(file_bytes, mime_type, ocr_backend=ocr_backend)
+    return await extract_document_payload(file_bytes, mime_type)
 
 
-async def build_runtime_rows(
-    dataset_path: Path,
-    *,
-    ocr_backend: str = "auto",
-) -> list[OcrEvalRuntimeRow]:
+async def build_runtime_rows(dataset_path: Path) -> list[OcrEvalRuntimeRow]:
     rows: list[OcrEvalRuntimeRow] = []
     for sample in load_eval_dataset(dataset_path):
         resolved_path = sample.resolved_path(dataset_path)
         file_bytes = resolved_path.read_bytes()
         mime_type = _infer_mime_type(resolved_path, sample.mime_type)
-        payload = await _run_extraction(file_bytes, mime_type, ocr_backend=ocr_backend)
+        payload = await _run_extraction(file_bytes, mime_type)
         rows.append(
             OcrEvalRuntimeRow(
                 sample_id=sample.sample_id,
@@ -88,9 +84,5 @@ async def build_runtime_rows(
     return rows
 
 
-def build_runtime_rows_sync(
-    dataset_path: Path,
-    *,
-    ocr_backend: str = "auto",
-) -> list[OcrEvalRuntimeRow]:
-    return asyncio.run(build_runtime_rows(dataset_path, ocr_backend=ocr_backend))
+def build_runtime_rows_sync(dataset_path: Path) -> list[OcrEvalRuntimeRow]:
+    return asyncio.run(build_runtime_rows(dataset_path))

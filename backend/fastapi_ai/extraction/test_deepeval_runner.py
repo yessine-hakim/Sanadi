@@ -70,7 +70,7 @@ class ExtractionEvaluationRunnerTests(TestCase):
             encoding="utf-8",
         )
 
-        rows = build_runtime_rows_sync(dataset_path, ocr_backend="local")
+        rows = build_runtime_rows_sync(dataset_path)
 
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].actual_ocr_text, "GLYCEMIE 1.06 g/L")

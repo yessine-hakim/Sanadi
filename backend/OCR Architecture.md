@@ -13,7 +13,7 @@ The pipeline employs a **hybrid architecture** that has been strictly optimized 
 
 ### Key Capabilities
 - **Specialized Classification**: Binary classification (Prescription vs. Lab Report) ensures high-fidelity extraction without the overhead of generic "vitals" logic.
-- **Adaptive OCR Engine**: Prioritizes Azure Document Intelligence with automatic fallback to local Tesseract OCR.
+- **Azure-Only OCR**: Azure Document Intelligence is the single OCR engine. If it is unconfigured or fails, the request fails loudly (HTTP 503) instead of returning empty text.
 - **Multimodal LLM Rescue**: Uses Vision-Language Models (Groq Llama-3.2-Vision) if standard OCR yields low-quality text.
 - **Longitudinal Persistence**: "Update vs. Create" logic (Upsert) ensures that scanned documents update existing medication regimens and lab trends instead of creating duplicates.
 - **Clinical Verification**: Automated lookup via National Library of Medicine (RxNorm) with support for qualitative *Instructions* and *Out-of-range* lab flagging.
@@ -31,11 +31,8 @@ flowchart TD
     B["Preprocessing<br/>Resize · Grayscale · Binarize · Denoise"]
     B --> C
 
-    C{"Azure OCR<br/>available?"}
-    C -- "Yes" --> D["Azure Document Intelligence<br/>prebuilt-layout"]
-    C -- "No / quota" --> E["Fallback: PyTesseract<br/>Local OCR"]
-    D --> F{"OCR quality<br/>acceptable?"}
-    E --> F
+    C["Azure Document Intelligence<br/>prebuilt-layout<br/>(unavailable: HTTP 503)"]
+    C --> F{"OCR quality<br/>acceptable?"}
 
     F -- "Low confidence" --> G["Vision Rescue<br/>Groq Llama-3.2-Vision<br/>image → text"]
     F -- "OK" --> H
@@ -67,10 +64,11 @@ flowchart TD
 ### 1. Preprocessing (`preprocessing.py`)
 - Standardizes incoming file formats and normalizes resolution for optimal OCR performance.
 
-### 2. OCR Strategy (`azure_ocr.py` & `local_ocr.py`)
+### 2. OCR Strategy (`azure_ocr.py`)
 - **Azure Engine**: Primary choice, utilizing `prebuilt-layout` for structural accuracy.
-- **Fallback Engine**: Local Tesseract ensures offline/low-cost availability.
-- **Vision Rescue**: If OCR fails, a multimodal Llama model interprets the image directly.
+- **Failure Semantics**: Missing credentials or an SDK failure raise `AIUnavailable` (mapped to HTTP 503). A page Azure reads successfully but finds empty is not an error.
+- **PDFs**: Sent to Azure directly with their bytes and `application/pdf` content type.
+- **Vision Rescue**: If OCR yields no or low-quality text on an image, a multimodal Llama model interprets the image directly.
 
 ### 3. Dual-Path Extraction
 The pipeline splits into deterministic and probabilistic workflows:

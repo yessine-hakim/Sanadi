@@ -21,12 +21,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run OCR + extraction evaluation with DeepEval / LLM-as-a-Judge.")
     parser.add_argument("--dataset", required=True, help="Path to JSONL evaluation dataset.")
     parser.add_argument(
-        "--ocr-backend",
-        default="auto",
-        choices=["auto", "azure", "local"],
-        help="OCR backend to evaluate.",
-    )
-    parser.add_argument(
         "--output",
         default="tmp/extraction_eval_report.json",
         help="Where to write the machine-readable report.",
@@ -46,12 +40,11 @@ def main() -> None:
 
     dataset_path = Path(args.dataset).resolve()
     output_path = Path(args.output).resolve()
-    rows = build_runtime_rows_sync(dataset_path, ocr_backend=args.ocr_backend)
+    rows = build_runtime_rows_sync(dataset_path)
     report = run_deepeval_eval(rows, judge_provider=args.judge_provider, judge_model=args.judge_model)
     payload = {
         "run_at": datetime.now(timezone.utc).isoformat(),
         "dataset": str(dataset_path),
-        "ocr_backend": args.ocr_backend,
         "judge_provider": args.judge_provider,
         "judge_model": args.judge_model,
         "samples": len(rows),
