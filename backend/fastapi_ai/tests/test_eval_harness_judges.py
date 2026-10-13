@@ -10,15 +10,15 @@ from core.config import settings
 
 @pytest.fixture
 def azure(monkeypatch):
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "https://x.test")
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k")
-    monkeypatch.setattr(settings, "azure_openai_deployment_small", "dep-small")
-    monkeypatch.setattr(settings, "azure_openai_deployment_large", "dep-large")
+    monkeypatch.setattr(settings, "llm_base_url", "https://x.test")
+    monkeypatch.setattr(settings, "llm_api_key", "k")
+    monkeypatch.setattr(settings, "llm_model_small", "dep-small")
+    monkeypatch.setattr(settings, "llm_model_large", "dep-large")
 
 
 @pytest.fixture
 def no_azure(monkeypatch):
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "")
+    monkeypatch.setattr(settings, "llm_base_url", "")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
 
@@ -90,8 +90,8 @@ def test_extraction_auto_judge_prefers_azure_then_openai_then_none(monkeypatch, 
     pytest.importorskip("deepeval")
     from extraction.evaluation import run_deepeval_eval as m
 
-    assert m._build_judge_model("auto", None).get_model_name() == "azure:dep-large"
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "")
+    assert m._build_judge_model("auto", None).get_model_name() == "gateway:dep-large"
+    monkeypatch.setattr(settings, "llm_base_url", "")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert m._build_judge_model("auto", None) is None
 
@@ -107,7 +107,7 @@ def test_wellness_auto_provider_order(monkeypatch, azure):
     from wellness.evaluation import run_deepeval_eval as m
 
     assert m._resolve_judge_provider("auto") == "azure"
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "")
+    monkeypatch.setattr(settings, "llm_base_url", "")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     assert m._resolve_judge_provider("auto") == "openai"
     monkeypatch.delenv("OPENAI_API_KEY")

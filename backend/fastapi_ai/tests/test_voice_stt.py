@@ -54,8 +54,8 @@ def test_route_returns_the_transcript_and_meters_the_caller(api, monkeypatch):
     assert seen["user_id"] == 3
 
 
-def test_route_is_503_when_azure_is_not_configured(api, monkeypatch):
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "")
+def test_route_is_503_when_the_gateway_is_not_configured(api, monkeypatch):
+    monkeypatch.setattr(settings, "llm_base_url", "")
     assert _post(api).status_code == 503
 
 

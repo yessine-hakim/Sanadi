@@ -1,4 +1,4 @@
-"""Tests for the Azure OpenAI gateway (core/llm.py): tiers, retry, errors, embeddings."""
+"""Tests for the LLM gateway (core/llm.py): tiers, retry, errors, embeddings."""
 
 from __future__ import annotations
 
@@ -40,11 +40,11 @@ def _status_error(cls, code):
 
 @pytest.fixture(autouse=True)
 def configured(monkeypatch):
-    monkeypatch.setattr(settings, "azure_openai_endpoint", "https://x.test")
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k")
-    monkeypatch.setattr(settings, "azure_openai_deployment_small", "dep-small")
-    monkeypatch.setattr(settings, "azure_openai_deployment_large", "dep-large")
-    monkeypatch.setattr(settings, "azure_openai_deployment_embedding", "dep-embed")
+    monkeypatch.setattr(settings, "llm_base_url", "https://x.test")
+    monkeypatch.setattr(settings, "llm_api_key", "k")
+    monkeypatch.setattr(settings, "llm_model_small", "dep-small")
+    monkeypatch.setattr(settings, "llm_model_large", "dep-large")
+    monkeypatch.setattr(settings, "llm_model_embedding", "dep-embed")
 
 
 @pytest.fixture(autouse=True)
@@ -138,8 +138,34 @@ def test_non_retryable_error_raises_ai_unavailable_without_retry(client):
     assert client.chat.completions.create.call_count == 1
 
 
-@pytest.mark.parametrize("field", ["azure_openai_endpoint", "azure_openai_api_key",
-                                   "azure_openai_deployment_small", "azure_openai_deployment_large"])
+def test_proxy_unreachable_raises_ai_unavailable(client):
+    client.chat.completions.create.side_effect = openai.APIConnectionError(
+        request=httpx.Request("POST", "http://litellm:4000")
+    )
+    with pytest.raises(llm.AIUnavailable):
+        _chat()
+    assert client.chat.completions.create.call_count == 1
+
+
+def test_unknown_alias_raises_ai_unavailable(client):
+    client.chat.completions.create.side_effect = _status_error(openai.NotFoundError, 404)
+    with pytest.raises(llm.AIUnavailable):
+        _chat()
+
+
+def test_client_is_a_plain_openai_client_on_the_proxy(monkeypatch):
+    monkeypatch.setattr(llm, "_c", None)
+    monkeypatch.setattr(settings, "llm_base_url", "http://litellm:4000/v1")
+    monkeypatch.setattr(settings, "llm_api_key", "mk")
+    try:
+        assert type(llm._client()) is openai.OpenAI
+        assert str(llm._client().base_url).rstrip("/") == "http://litellm:4000/v1"
+    finally:
+        llm._c = None
+
+
+@pytest.mark.parametrize("field", ["llm_base_url", "llm_api_key",
+                                   "llm_model_small", "llm_model_large"])
 def test_unconfigured_raises_ai_unavailable_without_calling_client(monkeypatch, client, field):
     monkeypatch.setattr(settings, field, "")
     assert not llm.is_configured()
@@ -194,7 +220,7 @@ def test_embed_batches_at_64_inputs(client):
 
 
 def test_embed_requires_embedding_deployment(monkeypatch, client):
-    monkeypatch.setattr(settings, "azure_openai_deployment_embedding", "")
+    monkeypatch.setattr(settings, "llm_model_embedding", "")
     with pytest.raises(llm.AIUnavailable):
         llm.embed(["a"], user_id=1, feature="t")
     client.embeddings.create.assert_not_called()
@@ -290,7 +316,7 @@ def test_client_construction_error_raises_ai_unavailable(monkeypatch, exc):
         raise exc
 
     monkeypatch.setattr(llm, "_c", None)
-    monkeypatch.setattr(llm.openai, "AzureOpenAI", boom)
+    monkeypatch.setattr(llm.openai, "OpenAI", boom)
     with pytest.raises(llm.AIUnavailable):
         _chat()
     with pytest.raises(llm.AIUnavailable):
@@ -309,7 +335,7 @@ def _transcription(text="salam", usage=None):
 
 @pytest.fixture
 def stt(monkeypatch, client):
-    monkeypatch.setattr(settings, "azure_openai_deployment_transcribe", "dep-stt")
+    monkeypatch.setattr(settings, "llm_model_transcribe", "dep-stt")
     client.audio.transcriptions.create.return_value = _transcription()
     return client.audio.transcriptions.create
 
@@ -343,7 +369,7 @@ def test_transcribe_records_tokens_when_the_model_reports_them(stt, usage):
 
 
 def test_transcribe_requires_a_transcribe_deployment(monkeypatch, client):
-    monkeypatch.setattr(settings, "azure_openai_deployment_transcribe", "")
+    monkeypatch.setattr(settings, "llm_model_transcribe", "")
     with pytest.raises(llm.AIUnavailable):
         llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt")
     client.audio.transcriptions.create.assert_not_called()

@@ -36,7 +36,7 @@ class _EmptyKB:
 @pytest.fixture
 def over_cap(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: True)
-    monkeypatch.setattr(settings, "azure_openai_deployment_embedding", "dep-embed")
+    monkeypatch.setattr(settings, "llm_model_embedding", "dep-embed")
     monkeypatch.setattr(settings, "ai_daily_token_cap_per_user", 100)
     monkeypatch.setattr(llm, "_tokens_today", lambda uid: 100)
     monkeypatch.setattr(llm, "_client", lambda: pytest.fail("over-cap call must not reach the client"))

@@ -25,15 +25,13 @@ class Settings(BaseSettings):
     # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
     upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
-    # Azure OpenAI gateway (core/llm.py). Deployment names, not model ids; empty = gateway unconfigured.
-    azure_openai_endpoint: str = ""
-    azure_openai_api_key: str = ""
-    azure_openai_api_version: str = "2024-10-21"
-    azure_openai_deployment_small: str = ""
-    azure_openai_deployment_large: str = ""
-    azure_openai_deployment_embedding: str = ""
-    # Speech-to-text (whisper-class deployment) for the companion's voice mode; empty = voice input unavailable.
-    azure_openai_deployment_transcribe: str = ""
+    # LLM gateway (core/llm.py) -> LiteLLM proxy. llm_model_* are proxy aliases; empty = that capability is off.
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model_small: str = "sanadi-small"
+    llm_model_large: str = "sanadi-large"
+    llm_model_embedding: str = "sanadi-embedding"
+    llm_model_transcribe: str = "sanadi-transcribe"
     # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
     ai_daily_token_cap_per_user: int = 200000
     ocr_language: str = "eng+fra+ara"
@@ -41,7 +39,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str = ""
     qdrant_collection_cbt: str = "cbt_knowledge"
     qdrant_collection_memory: str = "patient_memory"
-    # Must match the Azure embedding deployment output (text-embedding-3-small = 1536).
+    # Must match the embedding model output (text-embedding-3-small = 1536).
     qdrant_vector_size: int = 1536
     # Hugging Face repo id for local ViT FER weights (`transformers`); also model id when face HF Inference is enabled.
     psychology_face_emotion_model: str = "mo-thecreator/vit-Facial-Expression-Recognition"
@@ -119,7 +117,7 @@ class Settings(BaseSettings):
     # Mem0 optional spike (off by default)
     mem0_enabled: bool = False
 
-    # Sanadi voice: speech-to-text runs on AZURE_OPENAI_DEPLOYMENT_TRANSCRIBE; synthesis is ElevenLabs only.
+    # Sanadi voice: speech-to-text runs on LLM_MODEL_TRANSCRIBE; synthesis is ElevenLabs only.
     psychology_voice_max_upload_bytes: int = 10 * 1024 * 1024
     # ``none`` disables synthesis; anything else is normalized to elevenlabs.
     psychology_tts_provider: str = "elevenlabs"
