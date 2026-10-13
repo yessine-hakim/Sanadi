@@ -1,0 +1,7 @@
+# Offline evaluation harnesses only (DeepEval / RAGAS runs under */evaluation/).
+# Not needed to run the service, its tests or the Docker image.
+# Install with: pip install -r requirements-eval.txt
+-r requirements.txt
+deepeval>=1.1.4
+ragas>=0.1.21
+datasets>=2.20.0
