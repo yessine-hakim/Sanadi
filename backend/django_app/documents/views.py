@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
-from django.http import FileResponse, HttpResponseRedirect
+from django.http import FileResponse
 from uuid import uuid4
 
 from .models import MedicalDocument
@@ -215,14 +215,11 @@ class DocumentDownloadView(APIView):
 
         try:
             payload = create_download_payload(doc)
-            if payload["type"] == "url":
-                return HttpResponseRedirect(payload["url"])
-            else:
-                return FileResponse(
-                    payload["content"],
-                    as_attachment=True,
-                    filename=payload["filename"],
-                )
+            return FileResponse(
+                payload["content"],
+                as_attachment=True,
+                filename=payload["filename"],
+            )
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -237,8 +234,6 @@ class DocumentPreviewView(APIView):
 
         try:
             payload = create_download_payload(doc)
-            if payload["type"] == "url":
-                return HttpResponseRedirect(payload["url"])
             return FileResponse(
                 payload["content"],
                 as_attachment=False,

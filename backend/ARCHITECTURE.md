@@ -26,7 +26,7 @@ flowchart LR
 
 - **`django_app`** — identity, RBAC, relational data, document/OCR orchestration, admin. The system of record for user-owned data (profiles, links, documents, plans).
 - **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, the care-coordination agent.
-- **PostgreSQL** — one physical database (Supabase in deployed environments). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§4](#4-shared-database--not-a-single-writer)) — there is no ORM or schema boundary between the two services beyond convention.
+- **PostgreSQL** — one physical database (the `db` service in `docker-compose.yml` for local development). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§4](#4-shared-database--not-a-single-writer)) — there is no ORM or schema boundary between the two services beyond convention.
 - Django reaches FastAPI over HTTP via `AI_SERVICE_URL` (defaults to `http://127.0.0.1:8001` locally, `http://fastapi_ai:8001` in Docker Compose). FastAPI never calls back into Django.
 
 ---

@@ -12,7 +12,7 @@ Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_
 
 ## 🐳 Run with Docker
 
-1. Set your database connection in **`backend/.env`** as `DATABASE_URL` (e.g. Supabase).
+1. Set your database connection in **`backend/.env`** as `DATABASE_URL` (the default points at the Compose `db` service; run `docker compose up -d --wait db`).
 2. From the **repository root**:
 
 ```bash
