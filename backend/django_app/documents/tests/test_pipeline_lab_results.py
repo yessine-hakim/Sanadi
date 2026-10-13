@@ -161,3 +161,36 @@ class PipelineLabResultPersistenceTests(TestCase):
         rows = list(PatientLabResult.objects.filter(source_document=self.doc))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].value, "9.4")
+
+    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.httpx.Client")
+    def test_impossible_extracted_date_is_treated_as_no_date(
+        self,
+        mock_client_class: Mock,
+        mock_upload_medical_file: Mock,
+    ) -> None:
+        response = Mock()
+        response.json.return_value = {
+            "raw_ocr_text": "GLYCEMIE 5.83 mmol/L",
+            "extracted_json": {
+                "document_type": "lab_report",
+                "date": "2026-02-30",
+                "labs": [{"name": "Glucose", "value": "5.83", "unit": "mmol/L"}],
+            },
+            "extracted_json_rules": {"document_type": "lab_report"},
+            "field_evidence": {},
+            "status": "ok",
+        }
+        response.raise_for_status.return_value = None
+        mock_client = Mock()
+        mock_client.__enter__ = Mock(return_value=mock_client)
+        mock_client.__exit__ = Mock(return_value=None)
+        mock_client.post.return_value = response
+        mock_client_class.return_value = mock_client
+
+        process_document_upload(self.doc, b"%PDF", "application/pdf")
+
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)
+        lab = PatientLabResult.objects.get(source_document=self.doc)
+        self.assertEqual(lab.observed_at, self.doc.created_at)
