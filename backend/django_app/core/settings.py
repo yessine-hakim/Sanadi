@@ -116,7 +116,16 @@ _ai_url = (os.getenv("AI_SERVICE_URL") or "http://127.0.0.1:8001").strip().rstri
 if "fastapi_ai" in _ai_url and not Path("/.dockerenv").exists():
     _ai_url = "http://127.0.0.1:8001"
 AI_SERVICE_URL = _ai_url
-AZURE_OPENAI_DEPLOYMENT_SMALL = os.getenv("AZURE_OPENAI_DEPLOYMENT_SMALL", "")
+
+
+def _clean_url(value: str | None) -> str:
+    return (value or "").strip().rstrip("/")
+
+
+# LiteLLM proxy (OpenAI-compatible); models are logical aliases, not provider deployments.
+LLM_BASE_URL = _clean_url(os.getenv("LLM_BASE_URL"))
+LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
+LLM_MODEL_SMALL = os.getenv("LLM_MODEL_SMALL", "sanadi-small")
 FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rstrip("/")
 # Shared secret sent as X-Internal-Key on Django -> FastAPI calls that carry no
 # user JWT (monitoring fusion refresh, agent coordination, wellness generation).
