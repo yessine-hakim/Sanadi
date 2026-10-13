@@ -12,7 +12,7 @@ from uuid import uuid4
 from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from .access import can_access_patient_documents, parse_patient_pk, patient_exists
-from .services.pipeline import process_document_upload
+from .services.pipeline import UploadRejected, process_document_upload
 from .services.storage import create_download_payload
 
 logger = logging.getLogger(__name__)
@@ -202,8 +202,8 @@ class DocumentListCreateView(APIView):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except FileExistsError as e:
             return Response({"detail": str(e)}, status=status.HTTP_409_CONFLICT)
-        except ValueError as e:
-            # Raised by the pipeline for a bad type or size; the message is ours and safe to show.
+        except UploadRejected as e:
+            # Bad type or size; the message is ours and safe to show.
             if doc is not None:
                 doc.delete()
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)

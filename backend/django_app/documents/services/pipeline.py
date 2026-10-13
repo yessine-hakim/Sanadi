@@ -32,6 +32,10 @@ _ALLOWED_MIMES = frozenset(
 )
 
 
+class UploadRejected(ValueError):
+    """The upload itself is unacceptable (type or size); the message is safe to show."""
+
+
 def safe_filename(name: str) -> str:
     base = os.path.basename(name).replace("\\", "/")
     base = re.sub(r"[^a-zA-Z0-9._-]+", "_", base).strip("._") or "upload.bin"
@@ -125,7 +129,10 @@ def _coerce_float(value: object) -> float | None:
 def _resolve_observed_at(doc: MedicalDocument, extracted_json: dict) -> datetime:
     raw_date = extracted_json.get("date") or extracted_json.get("document_date")
     if isinstance(raw_date, str):
-        parsed = parse_date(raw_date.strip())
+        try:
+            parsed = parse_date(raw_date.strip())
+        except ValueError:  # well-formed but impossible, e.g. 2026-02-30
+            parsed = None
         if parsed is not None:
             return django_timezone.make_aware(datetime.combine(parsed, time.min), django_timezone.get_current_timezone())
     return doc.created_at
@@ -211,11 +218,11 @@ def _get_service_token(user_id: int) -> str:
 
 def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: str) -> None:
     if mime_type not in _ALLOWED_MIMES:
-        raise ValueError(f"Unsupported MIME type: {mime_type}")
+        raise UploadRejected(f"Unsupported MIME type: {mime_type}")
 
     max_mb = int(getattr(settings, "UPLOAD_MAX_MB", 10))
     if len(file_bytes) > max_mb * 1024 * 1024:
-        raise ValueError(f"File exceeds maximum size of {max_mb} MB")
+        raise UploadRejected(f"File exceeds maximum size of {max_mb} MB")
 
     upload_medical_file(doc.storage_path, file_bytes, mime_type)
 
