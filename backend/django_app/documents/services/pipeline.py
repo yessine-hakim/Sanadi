@@ -143,7 +143,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
     lab_map: dict[tuple[str, str, str], PatientLabResult] = {}
     for el in existing_labs:
         # Key by name, date (as date string), and unit
-        obs_date = el.observed_at.date().isoformat() if el.observed_at else "no-date"
+        obs_date = django_timezone.localtime(el.observed_at).date().isoformat() if el.observed_at else "no-date"
         key = (el.normalized_name, obs_date, (el.unit or "").lower())
         lab_map[key] = el
 
