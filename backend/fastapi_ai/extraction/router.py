@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status
 from typing import Any
 import logging
 
+from core.config import settings
 from core.patient_access import claim_user_id
 from core.rbac import require_roles
 from extraction.schemas import ExtractionResponse, HealthResponse
@@ -19,7 +20,13 @@ async def extract_medical_data(
     file: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> ExtractionResponse:
-    content = await file.read()
+    max_bytes = settings.upload_max_mb * 1024 * 1024
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds maximum size of {settings.upload_max_mb} MB",
+        )
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -43,8 +50,6 @@ async def extract_medical_data(
 
 @router.get("/health", response_model=HealthResponse)
 def extraction_health() -> HealthResponse:
-    from core.config import settings
-    
     azure_configured = bool(settings.azure_document_intelligence_endpoint and 
                            settings.azure_document_intelligence_key and 
                            "your_azure_key_here" not in settings.azure_document_intelligence_key)

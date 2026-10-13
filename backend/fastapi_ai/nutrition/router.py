@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import shutil
 import uuid
@@ -11,6 +12,7 @@ from .pipeline_nutrition import PipelineNutrition
 from .profil_schema import ProfilUtilisateur
 
 router = APIRouter(prefix="/nutrition", tags=["nutrition"])
+logger = logging.getLogger(__name__)
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 # Pipeline instance to be initialized at startup
@@ -59,9 +61,9 @@ async def analyse_meal(
         return rapport
     except (AIQuotaExceeded, AIUnavailable):
         raise
-    except Exception as e:
-        print(f"Pipeline error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Pipeline failure: {str(e)}")
+    except Exception:
+        logger.exception("Meal analysis failed")
+        raise HTTPException(status_code=500, detail="Meal analysis failed.")
     finally:
         # 4. Cleanup
         if os.path.exists(temp_path):

@@ -6,6 +6,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from time import sleep as _sleep
 from typing import Any, Literal
 
 import openai
@@ -20,6 +21,7 @@ Tier = Literal["small", "large"]
 _TIMEOUT_S = 120.0
 _DB_TIMEOUT_S = 2  # a dead DB behind a live pool must not stall every model call for the pool's 30 s default
 _EMBED_BATCH = 64
+_RETRY_DELAY_S = 2.0  # a rate-limited deployment needs a moment; an instant retry just fails again
 # Timeouts and 429s are transient; anything else from the SDK fails fast.
 _RETRYABLE = (openai.APITimeoutError, openai.RateLimitError)
 
@@ -181,6 +183,7 @@ def _with_retry(fn, **kwargs):
             if attempt == 2:
                 raise _unavailable(exc) from exc
             logger.info("Azure OpenAI transient error, retrying once: %s", exc)
+            _sleep(_RETRY_DELAY_S)
         except openai.OpenAIError as exc:
             raise _unavailable(exc) from exc
 
