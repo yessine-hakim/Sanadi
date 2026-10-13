@@ -125,8 +125,9 @@ class SanadiTokenObtainPairView(TokenObtainPairView):
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
         if response.status_code == 200:
-            access_token = response.data.get("access")
-            refresh_token = response.data.get("refresh")
+            # Tokens travel only in httpOnly cookies; a body copy would hand them to any script on the page.
+            access_token = response.data.pop("access", None)
+            refresh_token = response.data.pop("refresh", None)
             
             # Use configurations from settings.SIMPLE_JWT
             jwt_conf = settings.SIMPLE_JWT
@@ -147,9 +148,6 @@ class SanadiTokenObtainPairView(TokenObtainPairView):
                 samesite=jwt_conf.get("REFRESH_COOKIE_SAMESITE", "Lax"),
                 secure=jwt_conf.get("REFRESH_COOKIE_SECURE", False),
             )
-            # Remove tokens from response body for extra security (optional)
-            # response.data.pop("access", None)
-            # response.data.pop("refresh", None)
         return response
 
 from rest_framework_simplejwt.views import TokenRefreshView
@@ -169,12 +167,12 @@ class SanadiTokenRefreshView(TokenRefreshView):
             except Exception as e:
                 return Response({"detail": str(e)}, status=status.HTTP_401_UNAUTHORIZED)
             
-            response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+            response = Response(dict(serializer.validated_data), status=status.HTTP_200_OK)
         else:
             response = super().post(request, *args, **kwargs)
 
         if response.status_code == 200:
-            access_token = response.data.get("access")
+            access_token = response.data.pop("access", None)
             jwt_conf = settings.SIMPLE_JWT
             
             response.set_cookie(
@@ -186,7 +184,7 @@ class SanadiTokenRefreshView(TokenRefreshView):
                 secure=jwt_conf.get("AUTH_COOKIE_SECURE", False),
             )
             # If a new refresh token was returned (optional rotation), set it too
-            new_refresh = response.data.get("refresh")
+            new_refresh = response.data.pop("refresh", None)
             if new_refresh:
                 response.set_cookie(
                     key=jwt_conf.get("REFRESH_COOKIE", "refresh_token"),
