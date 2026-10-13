@@ -106,7 +106,7 @@ def test_user_id_forwarded_from_analyser(monkeypatch, image):
 
 def test_init_raises_environment_error_when_unconfigured(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: False)
-    with pytest.raises(EnvironmentError, match="Azure OpenAI"):
+    with pytest.raises(EnvironmentError, match="LLM gateway is not configured"):
         PipelineNutrition()
 
 

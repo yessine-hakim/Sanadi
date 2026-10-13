@@ -69,7 +69,7 @@ def test_ragas_run_without_azure_reports_why(no_azure):
     rows = [SimpleNamespace(sample_id="s", question="q", answer="a", contexts=["c"], expected_answer="e",
                             recommendation="none")]
     out = m.run_ragas_eval(rows)
-    assert out["engine"] == "fallback" and "Azure OpenAI is not configured" in out["fallback_reason"]
+    assert out["engine"] == "fallback" and "LLM gateway is not configured" in out["fallback_reason"]
 
 
 # ---- psychology: DeepEval harness
@@ -81,7 +81,7 @@ def test_psychology_deepeval_without_azure_reports_why(no_azure):
     rows = [SimpleNamespace(sample_id="s", question="what is a1c", answer="a1c is average glucose",
                             expected_answer="e", recommendation="none")]
     out = m.run_deepeval_eval(rows)
-    assert out["engine"] == "fallback" and "Azure OpenAI is not configured" in out["fallback_reason"]
+    assert out["engine"] == "fallback" and "LLM gateway is not configured" in out["fallback_reason"]
 
 
 # ---- extraction / wellness judge selection

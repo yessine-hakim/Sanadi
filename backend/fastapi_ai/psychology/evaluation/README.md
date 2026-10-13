@@ -13,8 +13,8 @@ From `backend/fastapi_ai`:
 ### Setup and judge model
 
 - Install the evaluation packages: `pip install -r requirements-eval.txt` (they are not in `requirements.txt`).
-- Set the `AZURE_OPENAI_*` values in `backend/.env`. Both the RAGAS and DeepEval judges use the
-  `AZURE_OPENAI_DEPLOYMENT_LARGE` deployment; without them the run falls back to lexical scoring and says why.
+- Set `LLM_BASE_URL` and `LLM_API_KEY` in `backend/.env` and run the LiteLLM proxy (`docker compose up litellm`). Both the RAGAS and DeepEval judges use the
+  `large` alias (`LLM_MODEL_LARGE`); without them the run falls back to lexical scoring and says why.
 
 Optional flags:
 - `--dataset <path>` custom JSONL dataset
