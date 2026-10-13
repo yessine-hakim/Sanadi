@@ -1,4 +1,5 @@
 import logging
+import os
 
 from rest_framework import status, serializers
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -78,6 +79,8 @@ class MeView(APIView):
                 # DRF's ImageField lets Django's ValidationError through unconverted.
                 detail = exc.detail if isinstance(exc, serializers.ValidationError) else exc.messages
                 return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
+            # /media/ is login-only, not per-owner: the stored name must not be guessable.
+            picture.name = f"{uuid4().hex}{os.path.splitext(picture.name)[1].lower()}"
             if u.profile_picture:
                 u.profile_picture.delete(save=False)
             u.profile_picture = picture

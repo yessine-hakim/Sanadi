@@ -60,3 +60,15 @@ class UploadValidationTests(TestCase):
         self.assertEqual(MeView.as_view()(request).status_code, 400)
         self.child.refresh_from_db()
         self.assertFalse(self.child.profile_picture)
+
+    def test_profile_picture_is_stored_under_a_random_name(self) -> None:
+        request = self.factory.patch(
+            "/users/me",
+            {"profile_picture": SimpleUploadedFile("me.png", _png(), content_type="image/png")},
+            format="multipart",
+        )
+        force_authenticate(request, user=self.child)
+        self.assertEqual(MeView.as_view()(request).status_code, 200)
+        self.child.refresh_from_db()
+        self.assertTrue(self.child.profile_picture.name.endswith(".png"))
+        self.assertNotIn("me", self.child.profile_picture.name.rsplit("/", 1)[-1])

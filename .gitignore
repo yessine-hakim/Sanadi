@@ -5,7 +5,7 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 **/models/
-backend/django_app/media/kids/
+backend/django_app/media/
 /psychology data
 psychology_todo.md
 /.claude
