@@ -31,14 +31,14 @@ class Command(BaseCommand):
 
         doctor, _ = User.objects.get_or_create(
             username="doctor.synthetic",
-            defaults={"email": "doctor.synthetic@glunova.local", "role": "doctor"},
+            defaults={"email": "doctor.synthetic@sanadi.local", "role": "doctor"},
         )
         doctor.set_password("doctor.synthetic")
         doctor.save(update_fields=["password"])
 
         caregiver, _ = User.objects.get_or_create(
             username="caregiver.synthetic",
-            defaults={"email": "caregiver.synthetic@glunova.local", "role": "caregiver"},
+            defaults={"email": "caregiver.synthetic@sanadi.local", "role": "caregiver"},
         )
         caregiver.set_password("caregiver.synthetic")
         caregiver.save(update_fields=["password"])
@@ -48,7 +48,7 @@ class Command(BaseCommand):
             patient, _ = User.objects.get_or_create(
                 username=f"patient.synthetic.{index}",
                 defaults={
-                    "email": f"patient.synthetic.{index}@glunova.local",
+                    "email": f"patient.synthetic.{index}@sanadi.local",
                     "role": "patient",
                     "first_name": f"Patient{index}",
                     "last_name": "Synthetic",

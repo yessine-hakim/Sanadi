@@ -2,8 +2,8 @@
 # Run this ONCE from your local machine (needs Azure CLI installed + logged in).
 # az login   <-- run this first if not logged in
 
-RESOURCE_GROUP="glunova-rg"
-VM_NAME="glunova-vm"
+RESOURCE_GROUP="sanadi-rg"
+VM_NAME="sanadi-vm"
 LOCATION="francecentral"
 
 # 1. Resource group

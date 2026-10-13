@@ -26,8 +26,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     applyTheme(initialTheme)
 
     // Restore typography settings
-    const savedFontSize = localStorage.getItem('glunova-font-size')
-    const savedLineHeight = localStorage.getItem('glunova-line-height')
+    const savedFontSize = localStorage.getItem('sanadi-font-size')
+    const savedLineHeight = localStorage.getItem('sanadi-line-height')
     const fontSizeMap: Record<string, string> = { small: '14px', normal: '16px', large: '18px', xlarge: '20px' }
     const lineHeightMap: Record<string, string> = { compact: '1.4', normal: '1.6', relaxed: '1.8', spacious: '2.0' }
     if (savedFontSize && fontSizeMap[savedFontSize]) {

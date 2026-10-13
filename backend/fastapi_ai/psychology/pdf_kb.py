@@ -22,7 +22,7 @@ SANADI_KB_MARKDOWN = "sanadi_knowledge_base.md"
 
 
 def repo_root() -> Path:
-    """`backend/fastapi_ai/psychology/pdf_kb.py` → Glunova repo root."""
+    """`backend/fastapi_ai/psychology/pdf_kb.py` → Sanadi repo root."""
     return Path(__file__).resolve().parents[3]
 
 

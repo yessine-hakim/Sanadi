@@ -1,4 +1,4 @@
-# Glunova Care Coordination Agent — Architecture
+# Sanadi Care Coordination Agent — Architecture
 
 This document describes the **care coordination agent** under `backend/fastapi_ai/agent/`. It is a **multi-agent, single-orchestrator** pipeline, all running in-process: a **ContextAgent** reads allowed patient data directly from the shared DB pool, a **RiskReasoner** Groq LLM (**`llama-3.3-70b-versatile`** by default) produces structured coordination output, and a **DispatchAgent** deterministically routes the pre-drafted messages to the right recipients and writes them.
 

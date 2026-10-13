@@ -37,7 +37,7 @@ async function saveFromMirror(url, label) {
     redirect: 'follow',
     headers: {
       Accept: 'model/gltf-binary,*/*',
-      'User-Agent': 'GlunovaSanadiFetcher/1.0',
+      'User-Agent': 'SanadiFetcher/1.0',
     },
   })
   if (!res.ok) {

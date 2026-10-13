@@ -1,6 +1,6 @@
 """Remove the MODERATE tier from RiskAssessment.
 
-Glunova fusion v11 (late_fusion_robust) only emits LOW / HIGH / CRITICAL.
+Sanadi fusion v11 (late_fusion_robust) only emits LOW / HIGH / CRITICAL.
 The MODERATE tier was a leftover from an earlier 4-tier design and was never
 produced by the predictor. We:
   1. Migrate any legacy 'moderate' rows to 'high' (conservative: do not silently

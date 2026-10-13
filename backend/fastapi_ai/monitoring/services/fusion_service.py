@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 from threading import Lock
 
-from monitoring.fusion_v11 import glunova_predictor as gp
+from monitoring.fusion_v11 import sanadi_predictor as gp
 from monitoring.services.persistence import (
     fetch_latest_screening_scores,
     fetch_patient_health_data,
@@ -27,14 +27,14 @@ from monitoring.services.persistence import (
 logger = logging.getLogger(__name__)
 
 
-# ─── Local model paths (override the Colab paths in glunova_config.json) ─────
+# ─── Local model paths (override the Colab paths in sanadi_config.json) ─────
 _FASTAPI_ROOT = Path(__file__).resolve().parents[2]  # backend/fastapi_ai/
 TABULAR_MODEL_PATH = _FASTAPI_ROOT / "clinic" / "models" / "tabular" / "tabular_diabetes_lgb.joblib"
 TABULAR_FEATURES_PATH = _FASTAPI_ROOT / "clinic" / "models" / "tabular" / "tabular_feature_columns.json"
 
 # Config JSON ships clinical_weights + confidence_factors; we apply them as module
-# globals on glunova_predictor before any call to late_fusion_robust.
-CONFIG_PATH = Path(__file__).resolve().parent.parent / "fusion_v11" / "glunova_config.json"
+# globals on sanadi_predictor before any call to late_fusion_robust.
+CONFIG_PATH = Path(__file__).resolve().parent.parent / "fusion_v11" / "sanadi_config.json"
 
 
 class MonitoringFusionService:
@@ -50,7 +50,7 @@ class MonitoringFusionService:
     def is_loaded(self) -> bool:
         return self._tabular is not None and self._config_loaded
 
-    # JSON config key  ->  glunova_predictor module-level global it overrides.
+    # JSON config key  ->  sanadi_predictor module-level global it overrides.
     _THRESHOLD_GLOBAL_MAP = {
         "tier_critical":          "TIER_CRITICAL_THRESHOLD",
         "tier_high":               "TIER_HIGH_THRESHOLD",
@@ -62,16 +62,16 @@ class MonitoringFusionService:
     }
 
     def _apply_config(self) -> None:
-        """Load CLINICAL_WEIGHTS / CONFIDENCE_FACTORS / thresholds into glunova_predictor globals.
+        """Load CLINICAL_WEIGHTS / CONFIDENCE_FACTORS / thresholds into sanadi_predictor globals.
 
         Without this, late_fusion_robust raises NameError on CLINICAL_WEIGHTS
-        (only defined inside GlunovaSystem.__init__). The thresholds override lets
+        (only defined inside SanadiSystem.__init__). The thresholds override lets
         clinicians tune cut-offs (e.g. CRITICAL >= 0.95) by editing JSON only.
         """
         if self._config_loaded:
             return
         if not CONFIG_PATH.exists():
-            raise FileNotFoundError(f"glunova_config.json not found at {CONFIG_PATH}")
+            raise FileNotFoundError(f"sanadi_config.json not found at {CONFIG_PATH}")
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             config = json.load(f)
         if "clinical_weights" in config:
@@ -83,7 +83,7 @@ class MonitoringFusionService:
             if json_key in thresholds:
                 value = float(thresholds[json_key])
                 setattr(gp, python_global, value)
-                logger.info("Override %s = %s (from glunova_config.json)", python_global, value)
+                logger.info("Override %s = %s (from sanadi_config.json)", python_global, value)
         self._config_loaded = True
 
     def ensure_loaded(self) -> None:
@@ -174,7 +174,7 @@ class MonitoringFusionService:
             cataract_confidence=cataract_confidence,
         )
 
-        # Augment with the same fields GlunovaSystem.predict adds, for downstream
+        # Augment with the same fields SanadiSystem.predict adds, for downstream
         # consumers / persistence / debugging.
         result["features"] = features
         result["dr_grade"] = dr_grade

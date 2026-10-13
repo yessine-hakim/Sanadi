@@ -91,7 +91,7 @@ def resolve_retinopathy_torch_device() -> torch.device:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Shared preprocessing — verbatim from glunova_*_inference.py
+# Shared preprocessing — verbatim from sanadi_*_inference.py
 # ═══════════════════════════════════════════════════════════════════
 
 def _decode_image_bytes(image_bytes: bytes) -> np.ndarray:
@@ -200,7 +200,7 @@ class DRBinaryResult:
 
 
 class DRBinaryService:
-    """Glunova V5.1 — fundus binary classifier (No DR vs DR) + EigenCAM."""
+    """Sanadi V5.1 — fundus binary classifier (No DR vs DR) + EigenCAM."""
 
     def __init__(
         self,
@@ -371,7 +371,7 @@ class DRSeverityResult:
 
 
 class DRSeverityService:
-    """Glunova V8 — fundus 4-class severity + Multi-Scale HiResCAM."""
+    """Sanadi V8 — fundus 4-class severity + Multi-Scale HiResCAM."""
 
     def __init__(self, model_path: Path | None = None, use_tta: bool = False):
         self._model_path_override = model_path

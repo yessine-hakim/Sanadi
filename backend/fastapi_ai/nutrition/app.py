@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI):
     # Cleanup if needed
     pipeline = None
 
-app = FastAPI(title="Glunova Nutrition AI API", lifespan=lifespan)
+app = FastAPI(title="Sanadi Nutrition AI API", lifespan=lifespan)
 
 # CORS Middleware
 app.add_middleware(

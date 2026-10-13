@@ -49,7 +49,7 @@ function resolveEffectiveEmotion(
 export function SanadiMoodRing({ emotion, distressScore, confidence, className }: Props) {
   const effective = resolveEffectiveEmotion(emotion, distressScore)
 
-  /* Hues from Glunova tokens: primary/secondary/accent/chart/health/psychology */
+  /* Hues from Sanadi tokens: primary/secondary/accent/chart/health/psychology */
   const gradient: Record<AvatarEmotion, string> = {
     neutral: 'conic-gradient(from 210deg, #6fafb7 0%, #d9eef1 38%, #1f6f78 72%, #6fafb7 100%)',
     happy: 'conic-gradient(from 40deg, #e8d4bc 0%, #f4f7f8 42%, #d4a373 76%, #e8d4bc 100%)',

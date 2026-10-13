@@ -56,7 +56,7 @@ export default function Sidebar() {
     <aside className="hidden w-64 border-e border-border bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
       <Link prefetch={false} href="/" className="flex items-center gap-3 border-b border-sidebar-border px-6 py-6 hover:opacity-80 transition-opacity">
         <img
-          src={isDark ? '/glunova_dark_logo.png' : '/glunova_logo.png'}
+          src={isDark ? '/sanadi_dark_logo.png' : '/sanadi_logo.png'}
           alt="Sanadi Logo"
           className="h-10 w-10 object-contain shrink-0"
         />

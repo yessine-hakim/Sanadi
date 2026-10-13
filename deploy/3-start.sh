@@ -11,17 +11,17 @@ if [ -z "$VM_IP" ]; then
 fi
 
 echo "==> Copying files to VM ($VM_IP)..."
-ssh azureuser@"$VM_IP" "mkdir -p ~/glunova/backend"
-scp docker-compose.prod.yml azureuser@"$VM_IP":~/glunova/
-scp backend/.env azureuser@"$VM_IP":~/glunova/backend/.env
+ssh azureuser@"$VM_IP" "mkdir -p ~/sanadi/backend"
+scp docker-compose.prod.yml azureuser@"$VM_IP":~/sanadi/
+scp backend/.env azureuser@"$VM_IP":~/sanadi/backend/.env
 
 echo "==> Pulling images and starting containers..."
-ssh azureuser@"$VM_IP" "cd ~/glunova && docker compose -f docker-compose.prod.yml pull"
-ssh azureuser@"$VM_IP" "cd ~/glunova && docker compose -f docker-compose.prod.yml up -d"
+ssh azureuser@"$VM_IP" "cd ~/sanadi && docker compose -f docker-compose.prod.yml pull"
+ssh azureuser@"$VM_IP" "cd ~/sanadi && docker compose -f docker-compose.prod.yml up -d"
 
 echo ""
-echo "=== Glunova is live ==="
+echo "=== Sanadi is live ==="
 echo "Django API:  http://$VM_IP:8000"
 echo "FastAPI AI:  http://$VM_IP:8001 (internal only)"
 echo ""
-echo "Logs: ssh azureuser@$VM_IP 'cd ~/glunova && docker compose -f docker-compose.prod.yml logs -f'"
+echo "Logs: ssh azureuser@$VM_IP 'cd ~/sanadi && docker compose -f docker-compose.prod.yml logs -f'"

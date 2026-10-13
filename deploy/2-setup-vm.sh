@@ -10,7 +10,7 @@ sudo usermod -aG docker azureuser
 newgrp docker
 
 # 2. Create project directory
-mkdir -p ~/glunova/backend
+mkdir -p ~/sanadi/backend
 
 # 3. Login to GHCR (GitHub Container Registry)
 # Generate a PAT at: GitHub → Settings → Developer settings → Personal access tokens

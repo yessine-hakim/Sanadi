@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- ADA-2024 thresholds (must match `backend/fastapi_ai/monitoring/fusion_v11/glunova_predictor.py` exactly): HbA1c ≥ 6.5 % **or** glucose ≥ 126 mg/dL → `diabetes`; HbA1c ≥ 5.7 % **or** glucose ≥ 100 mg/dL → `prediabetes`; else `normal`.
+- ADA-2024 thresholds (must match `backend/fastapi_ai/monitoring/fusion_v11/sanadi_predictor.py` exactly): HbA1c ≥ 6.5 % **or** glucose ≥ 126 mg/dL → `diabetes`; HbA1c ≥ 5.7 % **or** glucose ≥ 100 mg/dL → `prediabetes`; else `normal`.
 - Valid input ranges: HbA1c 3–20 %, glucose 40–600 mg/dL (reject outside this before calling anything else).
 - Glucose unit conversion: mmol/L → mg/dL is `value * 18.016`.
 - The internal fusion endpoint's raw JSON response uses **uppercase** tier (`"LOW"|"HIGH"|"CRITICAL"`) and the score field is **`p_finale`**, not `"score"` — copy this correctly (an existing view, `RefreshRiskView` in `monitoring/views.py`, has a pre-existing bug reading `data.get("score")`, which is always `None`; do not repeat it).
@@ -209,7 +209,7 @@ Create `backend/django_app/monitoring/lab_prediction.py`:
 ```python
 """Pure functions for the lab-results diabetes prediction feature.
 
-ADA-2024 thresholds match backend/fastapi_ai/monitoring/fusion_v11/glunova_predictor.py
+ADA-2024 thresholds match backend/fastapi_ai/monitoring/fusion_v11/sanadi_predictor.py
 (ADA_HBA1C_DIAB_LOW=6.5, ADA_GLUCOSE_DIAB_LOW=126, ADA_HBA1C_PREDIAB_LOW=5.7,
 ADA_GLUCOSE_PREDIAB_LOW=100) so the on-screen classification always agrees with the
 tier the fusion engine will compute from the same values.

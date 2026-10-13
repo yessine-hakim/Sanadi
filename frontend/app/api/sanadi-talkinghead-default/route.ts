@@ -56,7 +56,7 @@ export async function GET() {
     const upstream = await fetch(READY_PLAYER_ME_DEFAULT_GL, {
       headers: {
         Accept: 'model/gltf-binary,*/*',
-        'User-Agent': 'GlunovaSanadiTalkingHeadProxy/1.0',
+        'User-Agent': 'SanadiTalkingHeadProxy/1.0',
       },
       next: { revalidate: 86_400 },
     })

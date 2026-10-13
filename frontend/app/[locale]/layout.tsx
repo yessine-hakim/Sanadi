@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t('title'),
     description: t('description'),
-    icons: { icon: '/glunova_logo.png' },
+    icons: { icon: '/sanadi_logo.png' },
     alternates: {
       languages: localeAlternates,
     },

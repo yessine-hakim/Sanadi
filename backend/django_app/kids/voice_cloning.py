@@ -275,8 +275,8 @@ def ensure_fish_parent_voice_clone(profile: KidsProfile) -> str:
     sample_path = _local_media_path_from_url(profile.parent_voice_sample_url)
     headers = {"Authorization": f"Bearer {api_key}"}
     data = {
-        "title": f"Glunova parent voice {profile.patient_id}",
-        "description": "Parent voice clone for the Glunova kids assistant.",
+        "title": f"Sanadi parent voice {profile.patient_id}",
+        "description": "Parent voice clone for the Sanadi kids assistant.",
         "visibility": "private",
         "type": "tts",
         "train_mode": "fast",
@@ -378,8 +378,8 @@ def ensure_parent_voice_clone(profile: KidsProfile) -> str:
     sample_path = _local_media_path_from_url(profile.parent_voice_sample_url)
     headers = {"xi-api-key": api_key}
     data = {
-        "name": f"Glunova parent voice {profile.patient_id}",
-        "description": "Parent voice clone for the Glunova kids assistant.",
+        "name": f"Sanadi parent voice {profile.patient_id}",
+        "description": "Parent voice clone for the Sanadi kids assistant.",
     }
     with sample_path.open("rb") as sample_file:
         files = {"files": (sample_path.name, sample_file, "audio/webm")}

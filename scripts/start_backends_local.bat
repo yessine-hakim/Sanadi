@@ -30,8 +30,8 @@ echo [2/3] Running Django migrations...
 if errorlevel 1 goto :fail
 
 echo [3/3] Starting Django and FastAPI in separate windows...
-start "Glunova Django" /D "%ROOT%" "%PY%" backend\django_app\manage.py runserver 0.0.0.0:8000
-start "Glunova FastAPI" /D "%ROOT%" "%PY%" -m uvicorn --app-dir backend/fastapi_ai main:app --host 0.0.0.0 --port 8001 --reload
+start "Sanadi Django" /D "%ROOT%" "%PY%" backend\django_app\manage.py runserver 0.0.0.0:8000
+start "Sanadi FastAPI" /D "%ROOT%" "%PY%" -m uvicorn --app-dir backend/fastapi_ai main:app --host 0.0.0.0 --port 8001 --reload
 
 echo Backends started:
 echo - Django: http://localhost:8000

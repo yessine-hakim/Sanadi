@@ -1,4 +1,4 @@
-# ⚙️ Glunova Backend (Hybrid)
+# ⚙️ Sanadi Backend (Hybrid)
 
 [![Django](https://img.shields.io/badge/django_app-Django-092e20)](https://www.djangoproject.com/)
 [![FastAPI](https://img.shields.io/badge/fastapi_ai-FastAPI-009688)](https://fastapi.tiangolo.com/)

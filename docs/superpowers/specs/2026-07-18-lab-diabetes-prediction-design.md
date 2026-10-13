@@ -10,7 +10,7 @@
 Sanadi can already predict diabetes from clinical values — the v8 LightGBM tabular model
 (`fastapi_ai/clinic/models/tabular/`, AUC 0.997) reads `age, bmi, HbA1c_level,
 blood_glucose_level, hypertension, heart_disease, gender_enc, smoking_enc` and is wrapped in
-ADA-2024 guardrails inside `fastapi_ai/monitoring/fusion_v11/glunova_predictor.py`
+ADA-2024 guardrails inside `fastapi_ai/monitoring/fusion_v11/sanadi_predictor.py`
 (HbA1c ≥ 6.5 % or glucose ≥ 126 mg/dL → diabetes; 5.7–6.4 % / 100–125 → prediabetes bracket;
 HbA1c + glucose mandatory). But today it is fed only from `PatientProfile.hba1c_level` /
 `blood_glucose_level`, typed in once at signup.

@@ -82,7 +82,7 @@ TEMPLATES = [
 
 DATABASES = {
     "default": dj_database_url.parse(
-        os.getenv("DATABASE_URL", "postgresql://glunova:glunova@localhost:5432/glunova"),
+        os.getenv("DATABASE_URL", "postgresql://sanadi:sanadi@localhost:5432/sanadi"),
         conn_max_age=600,
     )
 }

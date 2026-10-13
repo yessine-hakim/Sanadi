@@ -1,6 +1,6 @@
 # Weekly Wellness Plan — Architecture
 
-This document describes how the **weekly wellness plan** feature is structured across Glunova: data model, HTTP APIs, AI generation pipeline, cross-cutting integrations (care agent, psychology), and the frontend surface.
+This document describes how the **weekly wellness plan** feature is structured across Sanadi: data model, HTTP APIs, AI generation pipeline, cross-cutting integrations (care agent, psychology), and the frontend surface.
 
 ---
 
@@ -197,4 +197,4 @@ Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`Welln
 
 ---
 
-*Document aligned with the Glunova codebase layout (Django + FastAPI + Next.js). Update this file when adding async plan generation, webhooks, or multi-week history UX.*
+*Document aligned with the Sanadi codebase layout (Django + FastAPI + Next.js). Update this file when adding async plan generation, webhooks, or multi-week history UX.*

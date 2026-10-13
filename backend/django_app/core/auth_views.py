@@ -134,7 +134,7 @@ class RegisterView(APIView):
         )
 
 
-class GlunovaTokenObtainPairSerializer(TokenObtainPairSerializer):
+class SanadiTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
@@ -146,8 +146,8 @@ class GlunovaTokenObtainPairSerializer(TokenObtainPairSerializer):
 from django.conf import settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
-class GlunovaTokenObtainPairView(TokenObtainPairView):
-    serializer_class = GlunovaTokenObtainPairSerializer
+class SanadiTokenObtainPairView(TokenObtainPairView):
+    serializer_class = SanadiTokenObtainPairSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
 
@@ -181,7 +181,7 @@ class GlunovaTokenObtainPairView(TokenObtainPairView):
 
 from rest_framework_simplejwt.views import TokenRefreshView
 
-class GlunovaTokenRefreshView(TokenRefreshView):
+class SanadiTokenRefreshView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
         # If the 'refresh' token is not in the request body, try to get it from the cookie
         refresh_cookie_name = settings.SIMPLE_JWT.get("REFRESH_COOKIE", "refresh_token")

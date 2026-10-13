@@ -51,8 +51,8 @@ export default function SettingsPage() {
   useEffect(() => {
     setMounted(true)
     // Load persisted typography settings
-    const savedFontSize = localStorage.getItem('glunova-font-size') as FontSize | null
-    const savedLineHeight = localStorage.getItem('glunova-line-height') as LineHeight | null
+    const savedFontSize = localStorage.getItem('sanadi-font-size') as FontSize | null
+    const savedLineHeight = localStorage.getItem('sanadi-line-height') as LineHeight | null
     if (savedFontSize && FONT_SIZE_MAP[savedFontSize]) {
       setFontSizeState(savedFontSize)
       applyFontSize(savedFontSize)
@@ -74,13 +74,13 @@ export default function SettingsPage() {
   function handleFontSizeChange(size: FontSize) {
     setFontSizeState(size)
     applyFontSize(size)
-    localStorage.setItem('glunova-font-size', size)
+    localStorage.setItem('sanadi-font-size', size)
   }
 
   function handleLineHeightChange(height: LineHeight) {
     setLineHeightState(height)
     applyLineHeight(height)
-    localStorage.setItem('glunova-line-height', height)
+    localStorage.setItem('sanadi-line-height', height)
   }
 
   function handleLocaleChange(next: string) {

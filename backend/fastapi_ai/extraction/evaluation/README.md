@@ -1,6 +1,6 @@
 # OCR Evaluation With DeepEval
 
-This package lets you evaluate the full Glunova OCR + structured extraction pipeline with an LLM judge instead of only checking string equality.
+This package lets you evaluate the full Sanadi OCR + structured extraction pipeline with an LLM judge instead of only checking string equality.
 
 It is not limited to lab reports. The same evaluation flow is meant for:
 

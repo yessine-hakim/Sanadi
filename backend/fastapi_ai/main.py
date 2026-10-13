@@ -88,7 +88,7 @@ async def lifespan(_app: FastAPI):
     close_shared_pool()
 
 
-app = FastAPI(title="Glunova AI Engine", lifespan=lifespan)
+app = FastAPI(title="Sanadi AI Engine", lifespan=lifespan)
 
 from core.llm_http import register_ai_error_handlers
 

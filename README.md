@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/public/glunova_logo.png" alt="Sanadi — AI-assisted diabetes care platform logo" width="280">
+  <img src="frontend/public/sanadi_logo.png" alt="Sanadi — AI-assisted diabetes care platform logo" width="280">
 </p>
 
 <h1 align="center">Sanadi</h1>

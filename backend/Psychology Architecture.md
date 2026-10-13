@@ -1,4 +1,4 @@
-# Glunova AI Platform — Psychology Module
+# Sanadi AI Platform — Psychology Module
 **Architecture and Implementation Guide (code-aligned)**
 
 *Innova Team • ESPRIT • Class 3IA3 • 2026*
@@ -7,7 +7,7 @@
 
 ## Executive Summary
 
-**Sanadi (سنَدي)** is Glunova’s multimodal psychology assistant for diabetic patients.  
+**Sanadi (سنَدي)** is Sanadi’s multimodal psychology assistant for diabetic patients.  
 It runs in the **`backend/fastapi_ai`** service (FastAPI) with:
 
 - real-time emotion inference (face, speech, text), using Hugging Face Inference where configured or local pipelines,
@@ -333,4 +333,4 @@ Entry scripts include **`backend/fastapi_ai/scripts/run_sanadi_evaluation.py`**.
 
 ---
 
-*Confidential — Glunova AI Platform — Psychology module architecture (aligned with current implementation)*
+*Confidential — Sanadi AI Platform — Psychology module architecture (aligned with current implementation)*

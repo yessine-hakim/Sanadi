@@ -16,7 +16,7 @@ from core import llm
 logger = logging.getLogger(__name__)
 
 _SYSTEM = """\
-You are a proactive clinical care coordinator for Glunova, a diabetes management platform.
+You are a proactive clinical care coordinator for Sanadi, a diabetes management platform.
 You receive structured data for a patient and must produce a JSON response.
 
 Data scope (strict):

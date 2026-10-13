@@ -1,4 +1,4 @@
-# Glunova AI Platform - OCR & Extraction Module
+# Sanadi AI Platform - OCR & Extraction Module
 **Current Architecture and Implementation Guide (Code-Aligned)**
 
 *Innova Team • ESPRIT • Class 3IA3 • 2026*
@@ -7,7 +7,7 @@
 
 ## Executive Summary
 
-The **OCR & Extraction Module** in Glunova is a specialized, multi-layered service designed to process clinical documents and transform them into verified, longitudinal patient data. It is implemented in `backend/fastapi_ai/extraction/`.
+The **OCR & Extraction Module** in Sanadi is a specialized, multi-layered service designed to process clinical documents and transform them into verified, longitudinal patient data. It is implemented in `backend/fastapi_ai/extraction/`.
 
 The pipeline employs a **hybrid architecture** that has been strictly optimized for two primary document classes: **Prescriptions** and **Lab Reports**. It combines state-of-the-art cloud OCR, deterministic rule-based engines, LLM-based structured extraction, and clinical database verification (RxNorm).
 

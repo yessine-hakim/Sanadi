@@ -1,7 +1,7 @@
 services:
   caddy:
     image: caddy:2-alpine
-    container_name: glunova-caddy
+    container_name: sanadi-caddy
     restart: unless-stopped
     ports:
       - "80:80"
@@ -15,8 +15,8 @@ services:
       - django_app
 
   django_app:
-    image: ghcr.io/edamhakim/glunova-django:latest
-    container_name: glunova-django
+    image: ghcr.io/edamhakim/sanadi-django:latest
+    container_name: sanadi-django
     restart: unless-stopped
     env_file: ./backend/.env
     environment:
@@ -29,8 +29,8 @@ services:
       - fastapi_ai
 
   fastapi_ai:
-    image: ghcr.io/edamhakim/glunova-fastapi:latest
-    container_name: glunova-fastapi
+    image: ghcr.io/edamhakim/sanadi-fastapi:latest
+    container_name: sanadi-fastapi
     restart: unless-stopped
     env_file: ./backend/.env
     environment:

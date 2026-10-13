@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Glunova FastAPI AI"
+    app_name: str = "Sanadi FastAPI AI"
     jwt_shared_secret: str = "dev-secret"
     jwt_algorithm: str = "HS256"
     # Shared secret for Django -> FastAPI service calls that carry no user JWT
@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     internal_api_key: str = "dev-internal-key"
     # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
     upload_max_mb: int = 10
-    database_url: str = "postgresql+psycopg://glunova:glunova@localhost:5432/glunova"
+    database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
     # Speech (voice_service) only; all chat/vision/embedding calls go through core/llm.py.
     groq_api_key: str = ""
     # Azure OpenAI gateway (core/llm.py). Deployment names, not model ids; empty = gateway unconfigured.

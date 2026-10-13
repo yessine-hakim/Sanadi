@@ -1,4 +1,4 @@
-glunova.duckdns.org {
+sanadi.duckdns.org {
 
     handle /screening/* {
         reverse_proxy fastapi_ai:8001

@@ -1,4 +1,4 @@
-# Glunova v11 - Deployment Package
+# Sanadi v11 - Deployment Package
 
 Genere automatiquement par le notebook v11 le 2026-05-01.
 
@@ -6,9 +6,9 @@ Genere automatiquement par le notebook v11 le 2026-05-01.
 
 | Fichier | Description |
 |---------|-------------|
-| glunova_predictor.py | Module Python autonome avec les 7 modeles + late fusion |
-| glunova_config.json | Poids cliniques, seuils, metriques (editable) |
-| glunova_api_schema.json | Contrat API (input/output JSON Schema) |
+| sanadi_predictor.py | Module Python autonome avec les 7 modeles + late fusion |
+| sanadi_config.json | Poids cliniques, seuils, metriques (editable) |
+| sanadi_api_schema.json | Contrat API (input/output JSON Schema) |
 | requirements.txt | Dependances Python a installer |
 | README_DEPLOYMENT.md | Ce fichier |
 
@@ -23,9 +23,9 @@ pip install -r requirements.txt
 ## Utilisation Python (backend)
 
 ```python
-from glunova_predictor import GlunovaSystem
+from sanadi_predictor import SanadiSystem
 
-system = GlunovaSystem(config_path='glunova_config.json')
+system = SanadiSystem(config_path='sanadi_config.json')
 
 result = system.predict(
     patient_data={
@@ -42,7 +42,7 @@ print(result['tier'], '|', result['recommendation'])
 
 ## Pour le frontend
 
-Voir `glunova_api_schema.json` pour le contrat complet.
+Voir `sanadi_api_schema.json` pour le contrat complet.
 - Champs obligatoires: age, HbA1c_level, blood_glucose_level
 - Toutes les images sont OPTIONNELLES
 - Plus le patient ajoute d'images, plus confidence_factor monte (50% -> 100%)
@@ -56,7 +56,7 @@ Voir `glunova_api_schema.json` pour le contrat complet.
 
 ## Modifier les poids
 
-Editer `glunova_config.json` -> section `clinical_weights`. Pas besoin de toucher au code.
+Editer `sanadi_config.json` -> section `clinical_weights`. Pas besoin de toucher au code.
 
 ## Limitations connues
 

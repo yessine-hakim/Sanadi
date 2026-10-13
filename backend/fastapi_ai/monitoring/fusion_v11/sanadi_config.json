@@ -1,7 +1,7 @@
 {
   "version": "v11",
   "generated_at": "2026-05-01T12:57:27.759446+00:00",
-  "description": "Glunova Late Fusion v11 - 7 modeles + override clinique",
+  "description": "Sanadi Late Fusion v11 - 7 modeles + override clinique",
   "clinical_weights": {
     "p_tabular": 0.28,
     "p_dr_v51": 0.21,
@@ -30,14 +30,14 @@
     "dfu_override": 0.5
   },
   "model_paths": {
-    "tabular_model": "/content/drive/MyDrive/Glunova/monitoring/risk_v8/tabular_diabetes_lgb.joblib",
-    "tabular_features": "/content/drive/MyDrive/Glunova/monitoring/risk_v8/tabular_feature_columns.json",
-    "dr_v51": "/content/drive/MyDrive/Glunova/binary_phase_v5_1/best_v5_1.pt",
-    "dr_v8": "/content/drive/MyDrive/Glunova/final_v8/best_v8.pt",
-    "thermal": "/content/drive/MyDrive/Glunova/models/thermalFoot/best_model_resnet50.pt",
-    "dfu": "/content/drive/MyDrive/Glunova/models/DFUSegmentation/resnet34_unet_weights.pth",
-    "tongue": "/content/drive/MyDrive/Glunova/models/tongue/resnet50_best.pt",
-    "cataract": "/content/drive/MyDrive/Glunova/models/cataract/BEST_mobilenet_final.pth"
+    "tabular_model": "/content/drive/MyDrive/Sanadi/monitoring/risk_v8/tabular_diabetes_lgb.joblib",
+    "tabular_features": "/content/drive/MyDrive/Sanadi/monitoring/risk_v8/tabular_feature_columns.json",
+    "dr_v51": "/content/drive/MyDrive/Sanadi/binary_phase_v5_1/best_v5_1.pt",
+    "dr_v8": "/content/drive/MyDrive/Sanadi/final_v8/best_v8.pt",
+    "thermal": "/content/drive/MyDrive/Sanadi/models/thermalFoot/best_model_resnet50.pt",
+    "dfu": "/content/drive/MyDrive/Sanadi/models/DFUSegmentation/resnet34_unet_weights.pth",
+    "tongue": "/content/drive/MyDrive/Sanadi/models/tongue/resnet50_best.pt",
+    "cataract": "/content/drive/MyDrive/Sanadi/models/cataract/BEST_mobilenet_final.pth"
   },
   "metrics": {
     "tabular": {

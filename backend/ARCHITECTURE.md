@@ -108,7 +108,7 @@ Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR
 
 ## 6. Monitoring: risk fusion & alerts
 
-`fastapi_ai/monitoring/services/fusion_service.py` loads `monitoring/fusion_v11/glunova_predictor.py` (a multi-model late-fusion predictor: 7 underlying models, configured via `glunova_config.json`, contract in `glunova_api_schema.json` — see [fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md)) to combine screening + clinical signals into a risk tier.
+`fastapi_ai/monitoring/services/fusion_service.py` loads `monitoring/fusion_v11/sanadi_predictor.py` (a multi-model late-fusion predictor: 7 underlying models, configured via `sanadi_config.json`, contract in `sanadi_api_schema.json` — see [fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md)) to combine screening + clinical signals into a risk tier.
 
 `monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but it means Django migrations touching these tables can silently break FastAPI's raw SQL, since nothing validates the two sides agree on schema.
 

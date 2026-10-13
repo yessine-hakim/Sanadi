@@ -29,7 +29,7 @@ V51_NUM_CLASSES = 2
 V51_IN_CHANS = 3
 V51_NORM_MEAN = (0.485, 0.456, 0.406)
 V51_NORM_STD = (0.229, 0.224, 0.225)
-# Youden J threshold from validation set (glunova_binary_inference.py).
+# Youden J threshold from validation set (sanadi_binary_inference.py).
 V51_DEFAULT_THRESHOLD = float(os.environ.get("DR_V51_THRESHOLD", "0.546"))
 V51_CLASS_NAMES = ("No DR", "DR")
 V51_MODEL_NAME = "efficientnetv2s_dr_binary"

@@ -52,7 +52,7 @@ GENDER_ENCODING = {"Male": 0, "Female": 1}
 
 # ─── Modality ↔ fusion-feature key mapping ───────────────────────────────────
 # Maps screening_screeningresult.modality (Django enum) to the dict key
-# expected by glunova_predictor.late_fusion_robust().
+# expected by sanadi_predictor.late_fusion_robust().
 MODALITY_TO_FEATURE = {
     "retinopathy": "p_dr_v51",
     "infrared":    "p_thermal",

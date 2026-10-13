@@ -145,7 +145,7 @@ export default function SignupPage() {
       <div className="hidden w-[45%] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0a2528] via-[#0f3035] to-[#143a40] p-10 text-white lg:flex xl:w-[42%]">
         <div>
           <Link href="/" className="inline-flex items-center gap-3 transition-opacity hover:opacity-90">
-            <img src="/glunova_dark_logo.png" alt="Sanadi" className="h-10 w-auto" />
+            <img src="/sanadi_dark_logo.png" alt="Sanadi" className="h-10 w-auto" />
             <span className="text-lg font-bold tracking-tight">Sanadi</span>
           </Link>
         </div>
@@ -180,7 +180,7 @@ export default function SignupPage() {
         <div className="relative z-20 flex items-center justify-between px-4 pt-4 sm:px-6 sm:pt-6">
           <Link href="/" className="lg:hidden">
             <img
-              src={isDark ? '/glunova_dark_logo.png' : '/glunova_logo.png'}
+              src={isDark ? '/sanadi_dark_logo.png' : '/sanadi_logo.png'}
               alt="Sanadi"
               className="h-9 w-auto"
             />

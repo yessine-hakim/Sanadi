@@ -152,7 +152,7 @@ export default function Navbar() {
             <DropdownMenuContent align="end" className="w-56" sideOffset={8}>
               <DropdownMenuLabel>
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium">{user?.username ?? t('nav.glunovaUser')}</p>
+                  <p className="text-sm font-medium">{user?.username ?? t('nav.sanadiUser')}</p>
                   <p className="text-xs capitalize text-muted-foreground">{user?.role ?? t('nav.guest')}</p>
                 </div>
               </DropdownMenuLabel>

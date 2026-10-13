@@ -1,11 +1,11 @@
-"""Glunova Predictor v11 - production module
+"""Sanadi Predictor v11 - production module
 Auto-generated from notebook v11. Self-contained Python module.
 
 USAGE
 -----
-    from glunova_predictor import GlunovaSystem
+    from sanadi_predictor import SanadiSystem
 
-    system = GlunovaSystem(config_path='glunova_config.json')
+    system = SanadiSystem(config_path='sanadi_config.json')
     result = system.predict(
         patient_data={
             'age': 52, 'bmi': 30.5,
@@ -32,7 +32,7 @@ from torch.cuda.amp import autocast
 
 # === MODELE 1 : TABULAR ===
 # Sources :
-#   - Notebook training : Glunova_Tabular_v8_LateFusion (1).ipynb
+#   - Notebook training : Sanadi_Tabular_v8_LateFusion (1).ipynb
 #   - Test AUC = 0.9974 | F1 = 0.9784 | overfit gap = 0.64% (excellent)
 #   - 33,715 patients test, BorderlineSMOTE-1 50/50, Optuna 30 trials
 #
@@ -777,13 +777,13 @@ def late_fusion_robust(features_dict, dr_grade=0, dr_grade_confidence=0.0,
     #  - ADA 2024 Section 2 : "second test for confirmation" sauf urgence evidente
     #  - HbA1c isolee peut etre faussement elevee (anemie, IRC, transfusion -> Cohen 2003)
     #  - Asymetrie cout : faux-positif CRITICAL > faux-positif HIGH (consultation 3-6 mois)
-    #  - Valeur ajoutee Glunova = multimodalite : sans 2+ signaux concordants -> cap HIGH.
+    #  - Valeur ajoutee Sanadi = multimodalite : sans 2+ signaux concordants -> cap HIGH.
     n_models_active = len(available)
     if n_models_active <= 1 and final_tier == 'CRITICAL':
         boost_reasons.append(
             'Clinical cap: only 1 contributing signal -> tier capped at HIGH. '
             'CRITICAL requires >= 2 concordant signals '
-            '(ADA 2024 confirmation rule + Glunova multimodality).'
+            '(ADA 2024 confirmation rule + Sanadi multimodality).'
         )
         final_tier = 'HIGH'
 
@@ -832,10 +832,10 @@ def late_fusion_robust(features_dict, dr_grade=0, dr_grade_confidence=0.0,
 
 
 # ============================================================================
-# GlunovaSystem - Production entry point
+# SanadiSystem - Production entry point
 # ============================================================================
-class GlunovaSystem:
-    """Production-ready Glunova v11 predictor.
+class SanadiSystem:
+    """Production-ready Sanadi v11 predictor.
 
     Charge les 7 modeles ML une seule fois (init), expose .predict() pour les
     requetes HTTP. Utilise par le backend FastAPI.
@@ -860,7 +860,7 @@ class GlunovaSystem:
             CONFIDENCE_FACTORS = {int(k): v for k, v in self.config['confidence_factors'].items()}
 
         paths = self.config['model_paths']
-        print(f'[GlunovaSystem] Loading 7 models on {self.device}...')
+        print(f'[SanadiSystem] Loading 7 models on {self.device}...')
         self.tabular  = TabularPredictor(paths['tabular_model'], paths['tabular_features'])
         self.dr_v51   = DRBinaryPredictor(paths['dr_v51'], device=self.device)
         self.dr_v8    = DRSeverityPredictor(paths['dr_v8'], device=self.device)
@@ -868,7 +868,7 @@ class GlunovaSystem:
         self.dfu      = DFUSegmentationPredictor(paths['dfu'], device=self.device)
         self.tongue   = TonguePredictor(paths['tongue'], device=self.device)
         self.cataract = CataractPredictor(paths['cataract'], device=self.device)
-        print(f'[GlunovaSystem] Ready (v{self.config.get("version", "11")})')
+        print(f'[SanadiSystem] Ready (v{self.config.get("version", "11")})')
 
     def predict(self, patient_data,
                 fundus_image_path=None, foot_image_path=None,
