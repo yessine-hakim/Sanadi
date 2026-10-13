@@ -14,3 +14,8 @@ node_modules/
 .superpowers/
 
 backend/django_app/private_media/
+backend/medicalprescription.jpeg
+backend/fastapi_ai/tmp/
+.deepeval/
+.pytest_cache/
+*.tsbuildinfo

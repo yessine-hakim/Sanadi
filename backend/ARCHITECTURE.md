@@ -42,9 +42,15 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | Refresh token lifetime | 7 days, rotated + blacklisted after use (`ROTATE_REFRESH_TOKENS`, `BLACKLIST_AFTER_ROTATION`) |
 | Default DRF permission | `IsAuthenticated` on every view unless explicitly overridden |
 
-**FastAPI does not verify these tokens.** `fastapi_ai/core/config.py` defines `jwt_shared_secret`/`jwt_algorithm` (same `HS256` + shared secret), but the AI-tier endpoints are reachable directly on `:8001` and rely on network placement (private Docker network / Caddy routing) rather than a JWKS-style per-request verification. This is the same shared-HS256-secret shape called out as a design tradeoff in the sibling Mira spec (`Desktop/Mira/architecture.md` §03) — workable here, but means any FastAPI route exposed outside the trusted network needs auth added explicitly, not inherited.
+**FastAPI verifies the same tokens.** `fastapi_ai/core/security.py` decodes the access token (header or `access_token` cookie) with the shared `HS256` secret; `core/rbac.py` checks the role; `core/patient_access.py` checks the patient link (and, for doctors, `DoctorProfile.is_verified`). Service-to-service routes carry no user token and are gated by `X-Internal-Key` (`core/internal_auth.py`).
 
 **RBAC** is a single `role` field on `User` (`users/models.py`): `UserRole.PATIENT | DOCTOR | CAREGIVER`. Relationships, not a permissions matrix, carry most of the access logic — `PatientDoctorLink` and `PatientCaregiverLink` (with an `accepted`/pending status) gate who can see a given patient's data, checked per-view rather than through a shared ability/policy layer.
+
+**Doctor verification.** A doctor account is created unverified. An admin sets `DoctorProfile.is_verified` in the Django admin. Until then the doctor is not listed to patients, cannot be linked, and every patient-scoped read returns nothing.
+
+**Cookies.** Auth cookies are `httpOnly`, `Secure`, `SameSite=Lax`. The frontend must reach the API through same-origin rewrites; a cross-site frontend origin is not supported.
+
+**Files.** Medical documents are stored under `private_media/` and streamed only by the document views after an access check. `/media/` (profile pictures, kids assets) requires a session.
 
 ---
 
@@ -115,7 +121,6 @@ A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-co
 | Simplification | Why it's fine today | What a hardening pass would touch |
 |---|---|---|
 | FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API, or add a schema-contract check in CI so a migration can't silently break FastAPI's SQL |
-| Shared `HS256` JWT secret between Django and FastAPI, and FastAPI doesn't verify tokens on its own routes | FastAPI isn't exposed directly outside the trusted network in the current deployment (Caddy fronts it) | Verify JWT on any FastAPI route reachable from outside that network; consider RS256 + a JWKS endpoint so no second service holds signing material |
 | RBAC is a single `role` field plus per-view relationship checks, no shared policy/ability layer | Three roles, checks are still simple enough to read at a glance | A CASL-style shared ability definition once role/permission combinations grow past a handful of views |
 | No event/audit log — state changes are point-in-time DB rows | No compliance requirement forcing it yet for a hackathon build | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
 
