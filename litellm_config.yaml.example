@@ -1,6 +1,6 @@
 # LiteLLM proxy config. Copy to litellm_config.yaml (gitignored) and replace each
 # <your-deployment-name> with your Azure deployment. This file is the only place provider
-# and model names live; secrets come from the proxy's environment (backend/.env).
+# and model names live; secrets come from the proxy's environment (backend/litellm.env).
 # sanadi-small and sanadi-large must be non-reasoning chat models (gpt-4o / gpt-4.1 class).
 
 model_list:

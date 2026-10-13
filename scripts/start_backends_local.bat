@@ -21,7 +21,7 @@ if errorlevel 1 goto :fail
 
 set "PY=%ROOT%\.venv\Scripts\python.exe"
 
-docker compose up -d --wait db
+docker compose up -d --wait db litellm
 if errorlevel 1 goto :fail
 
 echo [2/3] Running Django migrations...

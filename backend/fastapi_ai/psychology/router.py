@@ -266,7 +266,7 @@ async def voice_transcribe(
     language_hint: str | None = Form(default=None),
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> VoiceTranscribeResponse:
-    """Azure speech-to-text for Sanadi voice mode (multipart `audio`)."""
+    """Speech-to-text via the LLM gateway for Sanadi voice mode (multipart `audio`)."""
     data = await audio.read()
     max_b = settings.psychology_voice_max_upload_bytes
     if len(data) > max_b:

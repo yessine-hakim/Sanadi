@@ -159,8 +159,8 @@
 
 ## Owner checklist (needs live Azure; the agent cannot do this)
 
-1. `cp litellm_config.yaml.example litellm_config.yaml`; set the real Azure deployment names in it (or fold them into your existing live file, replacing the `openai/gpt-5-mini` entry with `azure/<deployment>`).
-2. In `backend/.env`: set `LITELLM_MASTER_KEY`, `LLM_API_KEY` (same value), keep the `AZURE_OPENAI_*` endpoint/key/version, add `GROQ_API_KEY` if kids is enabled.
+1. Copy `litellm_config.yaml.example` to `litellm_config.yaml`; set the real Azure deployment names in it (or fold them into your existing live file, replacing the `openai/gpt-5-mini` entry with `azure/<deployment>`).
+2. Create `backend/litellm.env` from `backend/litellm.env.example`: provider keys (`AZURE_OPENAI_*`, `GROQ_API_KEY` if kids is enabled) and `LITELLM_MASTER_KEY` live ONLY there. Put the same master key in `backend/.env` as `LLM_API_KEY`.
 3. `docker compose up -d litellm`, then one chat, one embedding and one transcription via the app. Confirm embedding `dimensions=1536` is honoured and a `monitoring_aiusage` row appears with the alias in `deployment`.
 4. If `small`/`large` are gpt-5 or o-series deployments, confirm `max_tokens`/`temperature` are accepted through the proxy (`drop_params: true` is set); the old `.env.example` warned these deployments return 400 when called directly.
 

@@ -35,7 +35,7 @@ def main() -> None:
         "--judge-provider",
         default="auto",
         choices=["auto", "azure", "openai", "litellm"],
-        help="Which judge backend DeepEval should use. auto prefers the Azure deployment, then OpenAI.",
+        help="Which judge backend DeepEval should use. auto prefers the LLM gateway (alias), then OpenAI.",
     )
     parser.add_argument(
         "--judge-model",

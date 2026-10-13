@@ -53,3 +53,45 @@ def test_prod_litellm_is_not_published_and_both_apps_wait_for_it():
     assert "ports" not in services["litellm"]
     for svc in ("django_app", "fastapi_ai"):
         assert "litellm" in services[svc]["depends_on"], f"{svc} does not depend on litellm"
+
+
+def _litellm(name: str) -> dict:
+    return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))["services"]["litellm"]
+
+
+def test_litellm_uses_its_own_env_file_not_the_app_env():
+    for name in COMPOSE_FILES:
+        env_file = _litellm(name)["env_file"]
+        assert env_file in ("./backend/litellm.env", ["./backend/litellm.env"]), f"{name}: {env_file}"
+
+
+def test_litellm_env_example_holds_only_proxy_vars():
+    keys = {
+        line.split("=", 1)[0].strip()
+        for line in (ROOT / "backend" / "litellm.env.example").read_text(encoding="utf-8").splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    }
+    assert {"LITELLM_MASTER_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "GROQ_API_KEY"} <= keys
+    assert not any(k == "DATABASE_URL" or k.startswith(("DJANGO", "JWT", "INTERNAL")) for k in keys)
+
+
+def test_app_env_example_holds_no_provider_keys():
+    text = (ROOT / "backend" / ".env.example").read_text(encoding="utf-8")
+    for key in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "GROQ_API_KEY", "LITELLM_MASTER_KEY"):
+        assert not any(line.startswith(key + "=") for line in text.splitlines()), key
+
+
+def test_live_litellm_env_is_gitignored():
+    lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "backend/litellm.env" in [line.strip() for line in lines]
+
+
+def test_litellm_config_mount_is_read_only():
+    for name in COMPOSE_FILES:
+        mounts = [v for v in _litellm(name)["volumes"] if "litellm_config.yaml" in v]
+        assert mounts and all(v.endswith(":ro") for v in mounts), name
+
+
+def test_dev_litellm_port_is_loopback_only():
+    ports = _litellm("docker-compose.yml")["ports"]
+    assert ports == ["127.0.0.1:4000:4000"]

@@ -1,4 +1,4 @@
-"""Sanadi voice: speech-to-text on the Azure gateway; TTS exclusively via ElevenLabs (with timestamps for clients)."""
+"""Sanadi voice: speech-to-text via the LLM gateway; TTS exclusively via ElevenLabs (with timestamps for clients)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def transcribe_audio_bytes(
     Return (transcript, language_echo). Whisper language is hinted when possible (darija→ar).
 
     Raises:
-        AIUnavailable: Azure OpenAI or its transcription deployment is not configured, or the call failed.
+        AIUnavailable: The LLM gateway or its transcription alias is not configured, or the call failed.
         AIQuotaExceeded: The caller's daily AI cap is reached.
     """
     lang = _whisper_language(language_hint)

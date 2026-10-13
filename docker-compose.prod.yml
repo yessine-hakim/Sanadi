@@ -22,7 +22,7 @@ services:
     volumes:
       - ./litellm_config.yaml:/app/config.yaml:ro
     env_file:
-      - ./backend/.env
+      - ./backend/litellm.env
 
   django_app:
     image: ghcr.io/edamhakim/sanadi-django:latest

@@ -16,7 +16,7 @@ backend-local:
 	scripts\\start_backends_local.bat
 
 db-up:
-	docker compose up -d --wait db
+	docker compose up -d --wait db litellm
 
 test:
 	cd backend/django_app && ../../.venv/Scripts/python.exe manage.py test

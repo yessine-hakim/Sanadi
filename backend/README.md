@@ -13,7 +13,8 @@ Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_
 ## 🐳 Run with Docker
 
 1. Set your database connection in **`backend/.env`** as `DATABASE_URL` (the default points at the Compose `db` service; run `docker compose up -d --wait db`).
-2. From the **repository root**:
+2. Set up the LLM proxy config first (compose fails without it): from the repository root run `cp litellm_config.yaml.example litellm_config.yaml` and `cp backend/litellm.env.example backend/litellm.env`, and edit both. Details in [LLM proxy](#-llm-proxy).
+3. From the **repository root**:
 
 ```bash
 docker compose up --build
@@ -26,7 +27,7 @@ docker compose up --build
 All model calls (FastAPI, Django, kids chat) go through one **LiteLLM proxy** by alias (`sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`, `sanadi-groq`). Provider and deployment names live only in the proxy config.
 
 1. From the repository root: `cp litellm_config.yaml.example litellm_config.yaml` (gitignored) and set your real provider/deployment names in it.
-2. In **`backend/.env`** set `LITELLM_MASTER_KEY` and `LLM_API_KEY` to the **same value**, plus the provider keys the config reads (e.g. the `AZURE_OPENAI_*` endpoint/key/version, `GROQ_API_KEY`).
+2. `cp backend/litellm.env.example backend/litellm.env` (gitignored) and fill in `LITELLM_MASTER_KEY` (must start with `sk-`) plus the provider keys the config reads (`AZURE_OPENAI_*`, `GROQ_API_KEY`). Provider keys live only in this file, which is the only env file the proxy container sees. In **`backend/.env`** set `LLM_API_KEY` to the **same value** as `LITELLM_MASTER_KEY`.
 3. Start it: `docker compose up -d litellm`. The apps reach it at `LLM_BASE_URL` (`http://litellm:4000/v1` in Compose).
 4. To swap provider, edit the `model:` line of the alias in `litellm_config.yaml` and restart the `litellm` service. No application code or alias change is needed.
 
