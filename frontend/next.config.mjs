@@ -36,7 +36,6 @@ const nextConfig = {
         { source: '/monitoring/:path*', destination: `${FASTAPI_URL}/monitoring/:path*` },
         { source: '/extraction/:path*', destination: `${FASTAPI_URL}/extraction/:path*` },
         { source: '/wellness/:path*',   destination: `${FASTAPI_URL}/wellness/:path*` },
-        { source: '/kids/:path*',       destination: `${FASTAPI_URL}/kids/:path*` },
         { source: '/agent/:path*',      destination: `${FASTAPI_URL}/agent/:path*` },
         { source: '/health',            destination: `${FASTAPI_URL}/health` },
       ],
