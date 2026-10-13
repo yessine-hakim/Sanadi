@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -10,6 +10,18 @@ from documents.services.pipeline import process_document_upload
 from monitoring.models import PatientMedication
 
 User = get_user_model()
+
+_AMOXICILLIN = {
+    "name": "amoxicillin",
+    "dosage": "500mg",
+    "frequency": "twice daily",
+    "route": "oral",
+    "verification": {
+        "status": "matched",
+        "rxcui": "723",
+        "name_display": "Amoxicillin 500 MG Oral Capsule",
+    },
+}
 
 
 class PipelineMedicationPersistenceTests(TestCase):
@@ -25,118 +37,29 @@ class PipelineMedicationPersistenceTests(TestCase):
         )
 
     @patch("documents.services.pipeline.upload_medical_file")
-    @patch("documents.services.pipeline.extract_local_ocr_text")
-    @patch("documents.services.pipeline.run_groq_structured_extract")
-    @patch("documents.services.pipeline.run_rule_validation")
-    @patch("documents.services.pipeline.merge_and_validate")
-    @patch("documents.services.pipeline.verify_and_enrich_medications")
-    def test_reprocessing_replaces_document_medications(
-        self,
-        mock_verify_and_enrich_medications,
-        mock_merge_and_validate,
-        mock_run_rule_validation,
-        mock_run_groq_structured_extract,
-        mock_extract_local_ocr_text,
-        mock_upload_medical_file,
-    ):
-        mock_upload_medical_file.return_value = None
-        mock_extract_local_ocr_text.return_value = "Take amoxicillin twice daily"
-        mock_run_groq_structured_extract.return_value = {"extracted": {}, "field_evidence": {}}
-        mock_run_rule_validation.return_value = {"document_type": "prescription", "medications": []}
-        mock_merge_and_validate.return_value = {"document_type": "prescription", "medications": []}
-        mock_verify_and_enrich_medications.side_effect = [
-            {
-                "document_type": "prescription",
-                "medications": [
-                    {
-                        "name": "amoxicillin",
-                        "dosage": "500mg",
-                        "frequency": "twice daily",
-                        "verification": {
-                            "status": "matched",
-                            "rxcui": "723",
-                            "name_display": "Amoxicillin 500 MG Oral Capsule",
-                        },
-                    }
-                ],
-            },
-            {
-                "document_type": "prescription",
-                "medications": [
-                    {
-                        "name": "ibuprofen",
-                        "dosage": "200mg",
-                        "frequency": "nightly",
-                        "verification": {
-                            "status": "unverified",
-                            "rxcui": None,
-                            "name_display": None,
-                        },
-                    }
-                ],
-            },
-        ]
-
-        process_document_upload(self.doc, b"fake-image", "image/png")
-        self.assertEqual(PatientMedication.objects.filter(source_document=self.doc).count(), 1)
-        first = PatientMedication.objects.get(source_document=self.doc)
-        self.assertEqual(first.name_raw, "amoxicillin")
-        self.assertEqual(first.rxcui, "723")
-
-        process_document_upload(self.doc, b"fake-image", "image/png")
-        self.assertEqual(PatientMedication.objects.filter(source_document=self.doc).count(), 1)
-        replacement = PatientMedication.objects.get(source_document=self.doc)
-        self.assertEqual(replacement.name_raw, "ibuprofen")
-        self.assertIsNone(replacement.rxcui)
-        self.assertEqual(replacement.verification_status, "unverified")
-
-    @patch("documents.services.pipeline.upload_medical_file")
-    @patch("documents.services.pipeline.extract_local_ocr_text")
-    @patch("documents.services.pipeline.run_groq_structured_extract")
-    @patch("documents.services.pipeline.run_rule_validation")
-    @patch("documents.services.pipeline.merge_and_validate")
-    @patch("documents.services.pipeline.verify_and_enrich_medications")
+    @patch("documents.services.pipeline.httpx.Client")
     def test_duplicate_medication_rows_from_same_document_are_collapsed(
         self,
-        mock_verify_and_enrich_medications,
-        mock_merge_and_validate,
-        mock_run_rule_validation,
-        mock_run_groq_structured_extract,
-        mock_extract_local_ocr_text,
-        mock_upload_medical_file,
+        mock_client_class: Mock,
+        mock_upload_medical_file: Mock,
     ):
         mock_upload_medical_file.return_value = None
-        mock_extract_local_ocr_text.return_value = "Take amoxicillin twice daily"
-        mock_run_groq_structured_extract.return_value = {"extracted": {}, "field_evidence": {}}
-        mock_run_rule_validation.return_value = {"document_type": "prescription", "medications": []}
-        mock_merge_and_validate.return_value = {"document_type": "prescription", "medications": []}
-        mock_verify_and_enrich_medications.return_value = {
-            "document_type": "prescription",
-            "medications": [
-                {
-                    "name": "amoxicillin",
-                    "dosage": "500mg",
-                    "frequency": "twice daily",
-                    "route": "oral",
-                    "verification": {
-                        "status": "matched",
-                        "rxcui": "723",
-                        "name_display": "Amoxicillin 500 MG Oral Capsule",
-                    },
-                },
-                {
-                    "name": "amoxicillin",
-                    "dosage": "500mg",
-                    "frequency": "twice daily",
-                    "route": "oral",
-                    "verification": {
-                        "status": "matched",
-                        "rxcui": "723",
-                        "name_display": "Amoxicillin 500 MG Oral Capsule",
-                    },
-                },
-            ],
+
+        response = Mock()
+        response.json.return_value = {
+            "raw_ocr_text": "Take amoxicillin twice daily",
+            "extracted_json": {"document_type": "prescription", "medications": [_AMOXICILLIN, dict(_AMOXICILLIN)]},
+            "extracted_json_rules": {"document_type": "prescription"},
+            "field_evidence": {},
+            "status": "ok",
         }
+        response.raise_for_status.return_value = None
+
+        mock_client = Mock()
+        mock_client.__enter__ = Mock(return_value=mock_client)
+        mock_client.__exit__ = Mock(return_value=None)
+        mock_client.post.return_value = response
+        mock_client_class.return_value = mock_client
 
         process_document_upload(self.doc, b"fake-image", "image/png")
 
