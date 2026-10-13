@@ -35,7 +35,7 @@ This document matches the code under **`backend/fastapi_ai/psychology/`** and Dj
 | Session consolidation | `psychology/memory_consolidation.py` (Groq); model **`psychology_consolidation_model`** (default `llama-3.1-8b-instant`). When **`psychology_consolidation_defer`** is true and Postgres is used, consolidation runs after the HTTP response (background) for snappier session end. |
 | Persistence | PostgreSQL via `psychology/repositories.py` → Django tables (`psychology_*`); in-memory stores if the pool is unavailable |
 | Safety | Crisis probability + triggers + logging + **`physician_review_required`** on profile |
-| Voice | `psychology/voice_service.py` — speech-to-text through the LLM gateway (`core.llm.transcribe`, LiteLLM proxy); ElevenLabs TTS with word-level timestamps (JSON to clients) |
+| Voice | `psychology/voice_service.py` — speech-to-text through the LLM gateway (`core.llm.transcribe`, LiteLLM proxy) |
 
 ### Request path (chat turn)
 
@@ -73,7 +73,6 @@ Browser capture calls the same RBAC as **`POST /psychology/message`**: roles **`
 | Endpoint | Role | Description |
 |---|---|---|
 | **`POST /psychology/voice/transcribe`** | patient, doctor | Multipart field **`audio`**; optional form **`language_hint`** (`en`, `fr`, `ar`, `darija`, `mixed`). Speech-to-text via the **`LLM_MODEL_TRANSCRIBE`** alias (503 when the gateway is not configured; 429 when the caller's daily AI cap is reached). Max size **`psychology_voice_max_upload_bytes`** (default 10 MiB). Returns JSON with **`text`** and optional **`language_guess`** (`VoiceTranscribeResponse`; 422 if no speech detected). |
-| **`POST /psychology/voice/synthesize`** | patient, doctor | JSON **`VoiceSynthesizeRequest`**: **`text`** (1–4000 chars), **`language`**, optional **`gender`** (`female` \| `male`, default `female`). **ElevenLabs only** via **`/v1/text-to-speech/{voice_id}/with-timestamps`**. Response body is **`application/json`** (not raw MP3): **`audio_b64`**, **`content_type`**, **`words`**, **`wtimes`** (ms), **`wdurations`** (ms). Requires **`ELEVENLABS_API_KEY`**. Model **`psychology_elevenlabs_model`** (default `eleven_multilingual_v2`); voices per language/gender: **`psychology_elevenlabs_voice_en`**, **`psychology_elevenlabs_voice_ar`**, **`psychology_elevenlabs_voice_en_male`**, **`psychology_elevenlabs_voice_ar_male`**. Set **`psychology_tts_provider=none`** to disable TTS (returns 501 / `VoiceConfigurationError`). Any other TTS provider value in env is **normalized to `elevenlabs`** with a warning (`core/config.py`). |
 
 ---
 
@@ -279,18 +278,6 @@ WebSocket **`/psychology/ws/emotion/{patient_id}`**: token via query **`token`**
 }
 ```
 
-### 8.4 Voice synthesize (request)
-
-```json
-{
-  "text": "Short supportive reply text.",
-  "language": "en",
-  "gender": "female"
-}
-```
-
-Response: JSON with **`audio_b64`**, **`words`**, **`wtimes`**, **`wdurations`** — decode **`audio_b64`** client-side to MP3 bytes.
-
 ---
 
 ## 9) Evaluation architecture
@@ -310,7 +297,7 @@ Entry scripts include **`backend/fastapi_ai/scripts/run_sanadi_evaluation.py`**.
 
 - First run may download local **`transformers`** / ModelScope weights when **`psychology_emotion_inference_mode=local`** or when remote paths fail.
 - Align **`qdrant_vector_size`** with the embedding model and existing Qdrant collection.
-- ElevenLabs and LLM provider rate limits and quotas affect voice and therapy latency; disable TTS with **`psychology_tts_provider=none`** if keys are absent.
+- LLM provider rate limits and quotas affect voice and therapy latency.
 - For Qdrant filtered search (`language`, **`source_version`**, **`ingested_at`**), ensure payload indexes exist on the cluster or expect automatic retry without language filter when indexes are missing.
 
 ---
@@ -324,7 +311,6 @@ Entry scripts include **`backend/fastapi_ai/scripts/run_sanadi_evaluation.py`**.
 | Therapy LLM | AI gateway, `large` tier (**`LLM_MODEL_LARGE`** alias, default `sanadi-large`) |
 | Consolidation LLM | AI gateway, `small` tier (**`LLM_MODEL_SMALL`** alias, default `sanadi-small`) |
 | STT | **`LLM_MODEL_TRANSCRIBE`** alias (default `sanadi-transcribe`), routed by the LiteLLM proxy |
-| TTS | ElevenLabs multilingual + timestamps — **`psychology_elevenlabs_model`**, voice ID settings |
 | Face / speech / text emotion | HF Inference +/or local pipelines per **`core/config`** |
 | Embeddings | **`qdrant_embedding_model`**; optional HF Inference for KB indexing/search when token + mode allow |
 | Vector DB | Qdrant (**`qdrant_collection_cbt`**, **`qdrant_collection_memory`**) |

@@ -116,20 +116,8 @@ class Settings(BaseSettings):
     # Mem0 optional spike (off by default)
     mem0_enabled: bool = False
 
-    # Sanadi voice: speech-to-text runs on LLM_MODEL_TRANSCRIBE; synthesis is ElevenLabs only.
+    # Sanadi voice: speech-to-text runs on LLM_MODEL_TRANSCRIBE.
     psychology_voice_max_upload_bytes: int = 10 * 1024 * 1024
-    # ``none`` disables synthesis; anything else is normalized to elevenlabs.
-    psychology_tts_provider: str = "elevenlabs"
-
-    elevenlabs_api_key: str = ""
-    # eleven_multilingual_v2 handles EN/FR/AR; override per language via the voice IDs below.
-    psychology_elevenlabs_model: str = "eleven_multilingual_v2"
-    # Female voices (default)
-    psychology_elevenlabs_voice_en: str = "EXAVITQu4vr4xnSDxMaL"
-    psychology_elevenlabs_voice_ar: str = "EXAVITQu4vr4xnSDxMaL"
-    # Male voices
-    psychology_elevenlabs_voice_en_male: str = "pNInz6obpgDQGcFmaJgB"
-    psychology_elevenlabs_voice_ar_male: str = "pNInz6obpgDQGcFmaJgB"
 
     # Azure Document Intelligence (OCR)
     azure_document_intelligence_endpoint: str = ""
@@ -150,20 +138,6 @@ class Settings(BaseSettings):
             if raw:
                 object.__setattr__(self, "psychology_hf_api_token", raw)
                 break
-        return self
-
-    @model_validator(mode="after")
-    def _sanadi_tts_provider(self) -> Any:
-        """Sanadi synthesis is ElevenLabs only; ``none`` disables TTS."""
-        raw = (self.psychology_tts_provider or "").strip().lower()
-        if raw == "none":
-            return self
-        if raw != "elevenlabs":
-            warnings.warn(
-                f"Psychology TTS is ElevenLabs only; overriding psychology_tts_provider={raw!r} → elevenlabs.",
-                stacklevel=2,
-            )
-            object.__setattr__(self, "psychology_tts_provider", "elevenlabs")
         return self
 
     @model_validator(mode="after")
