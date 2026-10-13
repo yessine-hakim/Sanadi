@@ -85,3 +85,18 @@ def test_route_is_422_when_no_speech_is_detected(api, monkeypatch):
 def test_route_rejects_oversized_audio(api, monkeypatch):
     monkeypatch.setattr(settings, "psychology_voice_max_upload_bytes", 2)
     assert _post(api, data=b"abc").status_code == 413
+
+
+def test_synthesize_route_is_gone(api):
+    r = api.post("/psychology/voice/synthesize", json={"text": "hello", "language": "en"})
+    assert r.status_code in (404, 405)
+
+
+def test_transcribe_route_still_works(api, monkeypatch):
+    monkeypatch.setattr(llm, "transcribe", lambda audio, **kw: "salam")
+    assert _post(api).status_code == 200
+
+
+def test_config_has_no_tts_settings():
+    names = [n for n in dir(settings) if "eleven" in n.lower() or "tts" in n.lower()]
+    assert names == []

@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 
 from core.config import settings
 from core.internal_auth import require_internal_key
@@ -28,16 +28,10 @@ from psychology.schemas import (
     SessionStartRequest,
     SessionStartResponse,
     TrendResponse,
-    VoiceSynthesizeRequest,
     VoiceTranscribeResponse,
 )
 from psychology.knowledge_ingestion import build_ingestion_manifest, get_knowledge_base
-from psychology.voice_service import (
-    ElevenLabsSpeechError,
-    VoiceConfigurationError,
-    synthesize_speech_mp3,
-    transcribe_audio_bytes,
-)
+from psychology.voice_service import transcribe_audio_bytes
 from psychology.service import create_psychology_service
 
 router = APIRouter(prefix="/psychology", tags=["psychology"])
@@ -291,26 +285,6 @@ async def voice_transcribe(
     if not text.strip():
         raise HTTPException(status_code=422, detail="no speech detected in audio")
     return VoiceTranscribeResponse(text=text, language_guess=guessed)
-
-
-@router.post("/voice/synthesize")
-def voice_synthesize(
-    payload: VoiceSynthesizeRequest,
-    _claims: dict = Depends(require_roles("patient", "doctor")),
-) -> Response:
-    """TTS (ElevenLabs, with timestamps) for Sanadi replies."""
-    try:
-        blob, ctype = synthesize_speech_mp3(payload.text, language=payload.language, gender=payload.gender)
-    except VoiceConfigurationError as exc:
-        raise HTTPException(status_code=501, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except ElevenLabsSpeechError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    except Exception as exc:
-        logger.warning("voice_synthesize failed: %s", exc)
-        raise HTTPException(status_code=502, detail="speech synthesis upstream failed") from exc
-    return Response(content=blob, media_type=ctype)
 
 
 @router.get("/knowledge/search")
