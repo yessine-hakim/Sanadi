@@ -206,7 +206,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
 
 def _get_service_token(user_id: int) -> str:
     """Generate a short-lived JWT for service-to-service communication."""
-    secret = getattr(settings, "JWT_SHARED_SECRET", settings.SECRET_KEY)
+    secret = settings.SIMPLE_JWT["SIGNING_KEY"]
     payload = {
         "user_id": user_id,
         "role": "patient", # Elevation for processing
@@ -227,8 +227,7 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
     upload_medical_file(doc.storage_path, file_bytes, mime_type)
 
     # Delegate to FastAPI AI Engine
-    ai_service_url = os.getenv("AI_SERVICE_URL", "http://localhost:8001").rstrip("/")
-    extraction_url = f"{ai_service_url}/extraction/extract"
+    extraction_url = f"{settings.AI_SERVICE_URL}/extraction/extract"
     token = _get_service_token(doc.patient.id)
 
     llm_status = MedicalDocument.LlmRefinementStatus.SKIPPED
