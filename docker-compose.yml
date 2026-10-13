@@ -28,6 +28,12 @@ services:
       # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+    # Fresh Postgres has no schema: migrate first, then the same gunicorn line as the Dockerfile CMD.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 8 --timeout 600 --graceful-timeout 620"
+    volumes:
+      - django_private_media:/app/private_media
     depends_on:
       db:
         condition: service_healthy
@@ -51,3 +57,4 @@ services:
 
 volumes:
   pgdata:
+  django_private_media:

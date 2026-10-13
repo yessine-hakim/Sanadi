@@ -1,0 +1,4 @@
+private_media/
+media/
+__pycache__/
+*.pyc
