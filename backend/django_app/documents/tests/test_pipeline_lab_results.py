@@ -71,7 +71,7 @@ class PipelineLabResultPersistenceTests(TestCase):
 
     @patch("documents.services.pipeline.upload_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
-    def test_reprocessing_replaces_document_lab_results(
+    def test_reprocessing_updates_matching_lab_result_in_place(
         self,
         mock_client_class: Mock,
         mock_upload_medical_file: Mock,
@@ -94,11 +94,11 @@ class PipelineLabResultPersistenceTests(TestCase):
 
         second_response = Mock()
         second_response.json.return_value = {
-            "raw_ocr_text": "CREATININE 8.1 mg/L",
+            "raw_ocr_text": "CREATININE 80.2 µmol/L",
             "extracted_json": {
                 "document_type": "lab_report",
                 "date": "2026-03-31",
-                "labs": [{"name": "Creatinine", "value": "8.1", "unit": "mg/L"}],
+                "labs": [{"name": "Creatinine", "value": "80.2", "unit": "µmol/L"}],
             },
             "extracted_json_rules": {"document_type": "lab_report"},
             "field_evidence": {},
@@ -117,5 +117,5 @@ class PipelineLabResultPersistenceTests(TestCase):
 
         rows = list(PatientLabResult.objects.filter(source_document=self.doc))
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0].value, "8.1")
-        self.assertEqual(rows[0].unit, "mg/L")
+        self.assertEqual(rows[0].value, "80.2")
+        self.assertEqual(rows[0].unit, "µmol/L")
