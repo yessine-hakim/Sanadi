@@ -34,13 +34,13 @@ def main() -> None:
     parser.add_argument(
         "--judge-provider",
         default="auto",
-        choices=["auto", "gemini", "openai", "litellm"],
-        help="Which judge backend DeepEval should use.",
+        choices=["auto", "azure", "openai", "litellm"],
+        help="Which judge backend DeepEval should use. auto prefers the Azure deployment, then OpenAI.",
     )
     parser.add_argument(
         "--judge-model",
         default=None,
-        help="Optional judge model name override, for example gemini-1.5-pro.",
+        help="Optional judge model name override (not used with the azure provider, which uses the large deployment).",
     )
     args = parser.parse_args()
 

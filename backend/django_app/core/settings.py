@@ -108,7 +108,7 @@ MEDIA_URL = "/media/"
 UPLOAD_MAX_MB = int(os.getenv("UPLOAD_MAX_MB", "10"))
 # Medical documents: outside MEDIA_ROOT so no URL serves them.
 DOCUMENTS_ROOT = BASE_DIR / "private_media"
-# AI Service Integration — URL Django uses to call FastAPI (Groq, wellness plan, etc.)
+# AI Service Integration — URL Django uses to call FastAPI (AI gateway, wellness plan, etc.)
 _ai_url = (os.getenv("AI_SERVICE_URL") or "http://127.0.0.1:8001").strip().rstrip("/")
 # backend/.env often uses http://fastapi_ai:8001 for Docker; that host does not resolve
 # when Django runs on your machine (e.g. runserver + uvicorn). Inside a container,

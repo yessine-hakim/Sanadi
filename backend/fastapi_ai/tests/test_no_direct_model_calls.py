@@ -11,7 +11,6 @@ FORBIDDEN = re.compile(r"\b(import groq|from groq|import openai|from openai)\b|a
 # (path substring, reason) - matched against the posix-style path relative to backend/.
 ALLOWLIST = [
     ("fastapi_ai/core/llm.py", "the gateway itself"),
-    ("fastapi_ai/psychology/voice_service.py", "speech: replaced in weeks 7-8"),
     ("django_app/kids/views.py", "flagged-off module, left as is"),
     ("/evaluation/", "offline evaluation harness"),
     ("/scripts/", "one-off developer scripts"),

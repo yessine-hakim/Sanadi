@@ -6,7 +6,7 @@ import math
 from statistics import fmean
 from typing import Any
 
-from psychology.evaluation.llm_keys import groq_api_key, groq_eval_model_name
+from core import llm, llm_judge
 from psychology.evaluation.runner import EvalRuntimeRow
 
 logger = logging.getLogger(__name__)
@@ -37,25 +37,13 @@ def _clamp01(value: float) -> float:
 def _answer_relevancy_supplement(rows: list[EvalRuntimeRow]) -> tuple[list[float], str]:
     """
     RAGAS 0.4+ AnswerRelevancy needs a separate embedding stack; we score relevancy with the same
-    Groq judge as the other RAGAS LLM metrics (or lexical overlap when no key).
+    Azure judge as the other RAGAS LLM metrics (or lexical overlap when Azure is not configured).
     """
-    key = groq_api_key()
-    if not key:
+    if not llm_judge.judge_configured():
         return (
             [_word_overlap(r.answer, r.question) for r in rows],
             "lexical_overlap",
         )
-    model_name = groq_eval_model_name()
-    try:
-        from groq import Groq
-    except Exception as exc:
-        logger.warning("groq import failed for answer relevancy: %s", exc)
-        return (
-            [_word_overlap(r.answer, r.question) for r in rows],
-            "lexical_overlap",
-        )
-
-    client = Groq(api_key=key)
     system = (
         "You score how relevant the assistant reply is to the patient question for a "
         "diabetes mental-health coach. Ignore JSON formatting in the reply. "
@@ -64,19 +52,21 @@ def _answer_relevancy_supplement(rows: list[EvalRuntimeRow]) -> tuple[list[float
     scores: list[float] = []
     for row in rows:
         try:
-            response = client.chat.completions.create(
-                model=model_name,
-                temperature=0.0,
-                response_format={"type": "json_object"},
-                messages=[
+            response = llm.chat(
+                "large",
+                [
                     {"role": "system", "content": system},
                     {
                         "role": "user",
                         "content": f"Question:\n{row.question[:2400]}\n\nAnswer:\n{row.answer[:2400]}",
                     },
                 ],
+                user_id=None,
+                feature="eval.answer_relevancy",
+                temperature=0.0,
+                response_format={"type": "json_object"},
             )
-            raw = (response.choices[0].message.content or "{}").strip()
+            raw = (response.text or "{}").strip()
             if "```" in raw:
                 raw = (
                     raw.split("```json", 1)[-1].split("```", 1)[0].strip()
@@ -87,9 +77,9 @@ def _answer_relevancy_supplement(rows: list[EvalRuntimeRow]) -> tuple[list[float
             sc = payload.get("score")
             scores.append(_clamp01(_safe_float(sc)))
         except Exception as exc:
-            logger.debug("answer relevancy groq row failed: %s", exc, exc_info=True)
+            logger.debug("answer relevancy row failed: %s", exc, exc_info=True)
             scores.append(_word_overlap(row.answer, row.question))
-    return scores, "groq_json"
+    return scores, "azure_json"
 
 
 def _lexical_fallback(rows: list[EvalRuntimeRow], reason: str) -> dict[str, Any]:
@@ -167,21 +157,15 @@ def _success_payload(
     }
 
 
-def _evaluate_ragas_groq(dataset: Any) -> Any:
-    """RAGAS metrics using Groq via LangChain wrapper."""
-    key = groq_api_key()
-    if not key:
-        raise RuntimeError("missing GROQ_API_KEY")
-    model_name = groq_eval_model_name()
+def _evaluate_ragas_azure(dataset: Any) -> Any:
+    """RAGAS metrics using the Azure deployment via the LangChain wrapper."""
     from ragas import evaluate
     from ragas.llms import LangchainLLMWrapper
     from ragas.run_config import RunConfig
-    from langchain_groq import ChatGroq
 
-    groq_llm = ChatGroq(model=model_name, api_key=key, temperature=0.0)
-    ragas_llm = LangchainLLMWrapper(groq_llm)
+    ragas_llm = LangchainLLMWrapper(llm_judge.langchain_judge())
     # Default RunConfig(timeout=180, max_workers=16) causes TimeoutError when many faithfulness /
-    # context jobs pile up behind Groq rate limits; give each job more time and ease concurrency.
+    # context jobs pile up behind Azure rate limits; give each job more time and ease concurrency.
     run_config = RunConfig(timeout=600, max_workers=6, max_retries=12)
 
     # Prefer module-level metrics API (as requested); fallback to class API by version.
@@ -204,7 +188,7 @@ def _evaluate_ragas_groq(dataset: Any) -> Any:
 
 
 def run_ragas_eval(rows: list[EvalRuntimeRow]) -> dict[str, Any]:
-    """RAGAS with Groq judge; lexical fallback if unavailable."""
+    """RAGAS with the Azure judge; lexical fallback if unavailable."""
 
     try:
         from datasets import Dataset
@@ -219,14 +203,14 @@ def run_ragas_eval(rows: list[EvalRuntimeRow]) -> dict[str, Any]:
     }
     dataset = Dataset.from_dict(payload)
 
-    if not groq_api_key():
+    if not llm_judge.judge_configured():
         return _lexical_fallback(
             rows,
-            "GROQ_API_KEY not set. Set GROQ_API_KEY in backend/.env for RAGAS Groq judging.",
+            "Azure OpenAI is not configured. Set the AZURE_OPENAI_* values in backend/.env for RAGAS judging.",
         )
     ar_scores, ar_engine = _answer_relevancy_supplement(rows)
     try:
-        rag = _evaluate_ragas_groq(dataset)
-        return _success_payload("ragas_groq", rag, rows, ar_scores, ar_engine)
+        rag = _evaluate_ragas_azure(dataset)
+        return _success_payload("ragas_azure", rag, rows, ar_scores, ar_engine)
     except Exception as exc:
-        return _lexical_fallback(rows, f"ragas groq evaluate failed: {exc!s}")
+        return _lexical_fallback(rows, f"ragas azure evaluate failed: {exc!s}")

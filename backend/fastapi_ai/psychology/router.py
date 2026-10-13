@@ -8,7 +8,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 
 from core.config import settings
 from core.internal_auth import require_internal_key
-from core.patient_access import assert_patient_access
+from core.llm import AIQuotaExceeded, AIUnavailable
+from core.patient_access import assert_patient_access, claim_user_id
 from core.rbac import require_roles
 from core.security import decode_access_token
 from psychology.schemas import (
@@ -263,9 +264,9 @@ def physician_clear_gate(
 async def voice_transcribe(
     audio: UploadFile = File(...),
     language_hint: str | None = Form(default=None),
-    _claims: dict = Depends(require_roles("patient", "doctor")),
+    claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> VoiceTranscribeResponse:
-    """Groq Whisper STT for Sanadi voice mode (multipart `audio`)."""
+    """Azure speech-to-text for Sanadi voice mode (multipart `audio`)."""
     data = await audio.read()
     max_b = settings.psychology_voice_max_upload_bytes
     if len(data) > max_b:
@@ -274,9 +275,16 @@ async def voice_transcribe(
         raise HTTPException(status_code=400, detail="empty audio file")
     name = audio.filename or "recording.webm"
     try:
-        text, guessed = transcribe_audio_bytes(data, filename=name, language_hint=language_hint)
-    except VoiceConfigurationError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        # The gateway call is blocking (and may pause before a retry), so keep it off the event loop.
+        text, guessed = await asyncio.to_thread(
+            transcribe_audio_bytes,
+            data,
+            filename=name,
+            language_hint=language_hint,
+            user_id=claim_user_id(claims) or None,
+        )
+    except (AIQuotaExceeded, AIUnavailable):
+        raise
     except Exception as exc:
         logger.warning("voice_transcribe failed: %s", exc)
         raise HTTPException(status_code=502, detail="transcription upstream failed") from exc

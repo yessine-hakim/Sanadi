@@ -26,8 +26,8 @@ def main() -> None:
     parser.add_argument(
         "--judge-provider",
         default="auto",
-        choices=("auto", "groq", "openai"),
-        help="GEval judge LLM: auto prefers GROQ_API_KEY then OPENAI_API_KEY",
+        choices=("auto", "azure", "openai"),
+        help="GEval judge LLM: auto prefers the Azure deployment, then OPENAI_API_KEY",
     )
     args = parser.parse_args()
     report = run_full_evaluation(

@@ -5,6 +5,7 @@ from difflib import SequenceMatcher
 from statistics import fmean
 from typing import Any
 
+from core import llm_judge
 from wellness.evaluation.runner import WellnessEvalRuntimeRow
 
 PASS_THRESHOLD = 0.75   # a case passes if its overall score >= this
@@ -31,68 +32,26 @@ def _fallback_case(row: WellnessEvalRuntimeRow) -> dict[str, Any]:
     }
 
 
-def _groq_api_key() -> str:
-    k = (os.getenv("GROQ_API_KEY") or "").strip()
-    if k:
-        return k
-    try:
-        from core.config import settings
-
-        return (settings.groq_api_key or "").strip()
-    except Exception:
-        return ""
-
-
 def _resolve_judge_provider(provider: str) -> str | None:
-    """Pick groq first, then openai, when provider is 'auto'."""
+    """Pick azure first, then openai, when provider is 'auto'."""
     p = (provider or "auto").strip().lower()
     if p != "auto":
         return p
-    if _groq_api_key():
-        return "groq"
+    if llm_judge.judge_configured():
+        return "azure"
     if os.getenv("OPENAI_API_KEY"):
         return "openai"
     return None
 
 
 def _build_judge_model(provider: str = "auto"):
-    """Return a DeepEval-compatible judge (Groq or OpenAI-compatible / Navy client)."""
+    """Return a DeepEval-compatible judge (Azure deployment or OpenAI-compatible client)."""
     resolved = _resolve_judge_provider(provider)
     if resolved is None:
         return None
 
-    if resolved == "groq":
-        if not _groq_api_key():
-            return None
-        from deepeval.models import DeepEvalBaseLLM
-        from groq import Groq
-
-        class GroqJudgeModel(DeepEvalBaseLLM):
-            def __init__(self) -> None:
-                self._model_name = os.getenv(
-                    "WELLNESS_EVAL_GROQ_MODEL",
-                    "llama-3.3-70b-versatile",
-                ).strip()
-                self._client = Groq(api_key=_groq_api_key())
-
-            def load_model(self):
-                return self._model_name
-
-            def generate(self, prompt: str, **kwargs) -> str:
-                res = self._client.chat.completions.create(
-                    model=self._model_name,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0,
-                )
-                return res.choices[0].message.content or ""
-
-            async def a_generate(self, prompt: str, **kwargs) -> str:
-                return self.generate(prompt)
-
-            def get_model_name(self) -> str:
-                return self._model_name
-
-        return GroqJudgeModel()
+    if resolved == "azure":
+        return llm_judge.deepeval_judge() if llm_judge.judge_configured() else None
 
     if resolved == "openai":
         from deepeval.models import DeepEvalBaseLLM
@@ -138,7 +97,7 @@ def run_deepeval_eval(
     *,
     judge_provider: str = "auto",
 ) -> dict[str, Any]:
-    """Run GEval metrics. *judge_provider*: ``auto`` prefers Groq (``GROQ_API_KEY``), then OpenAI."""
+    """Run GEval metrics. *judge_provider*: ``auto`` prefers the Azure deployment, then OpenAI."""
     try:
         from deepeval.metrics import GEval
         from deepeval.test_case import SingleTurnParams

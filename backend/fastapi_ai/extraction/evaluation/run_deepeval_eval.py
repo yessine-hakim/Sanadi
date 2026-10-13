@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 from statistics import fmean
 from typing import Any
 
+from core import llm_judge
 from extraction.evaluation.runner import OcrEvalRuntimeRow
 
 
@@ -53,51 +54,16 @@ def _measure_geval(metric, *, input_text: str, expected_text: str, actual_text: 
 def _build_judge_model(provider: str, model_name: str | None):
     provider = (provider or "auto").strip().lower()
     if provider == "auto":
-        if os.getenv("GROQ_API_KEY"):
-            provider = "groq"
+        if llm_judge.judge_configured():
+            provider = "azure"
         elif os.getenv("OPENAI_API_KEY"):
             provider = "openai"
         else:
             return None
 
-    if provider == "groq":
-        from deepeval.models import DeepEvalBaseLLM
-        import groq
-
-        class GroqModel(DeepEvalBaseLLM):
-            def __init__(self, model_name="llama-3.3-70b-versatile"):
-                # Map decommissioned or older model names to the current versatile model
-                if model_name in ("llama3-70b-8192", "llama3-70b-versatile", "llama-3.1-70b-versatile"):
-                    model_name = "llama-3.3-70b-versatile"
-                self.model_name = model_name
-                self.sync_client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"))
-                self.async_client = groq.AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
-
-            def load_model(self):
-                return self.model_name
-
-            def generate(self, prompt: str, **kwargs) -> str:
-                res = self.sync_client.chat.completions.create(
-                    messages=[{"role": "user", "content": prompt}],
-                    model=self.model_name,
-                    temperature=0
-                )
-                return res.choices[0].message.content or ""
-
-            async def a_generate(self, prompt: str, **kwargs) -> str:
-                res = await self.async_client.chat.completions.create(
-                    messages=[{"role": "user", "content": prompt}],
-                    model=self.model_name,
-                    temperature=0
-                )
-                return res.choices[0].message.content or ""
-
-            def get_model_name(self):
-                return self.model_name
-
-        model_name_to_use = model_name or os.getenv("DEEPEVAL_GROQ_MODEL") or "llama-3.3-70b-versatile"
-        return GroqModel(model_name=model_name_to_use)
-
+    if provider == "azure":
+        # The judge is the configured "large" deployment; judge_model does not apply to it.
+        return llm_judge.deepeval_judge()
 
     if provider == "openai":
         from deepeval.models import GPTModel
@@ -118,7 +84,7 @@ def _build_judge_model(provider: str, model_name: str | None):
             temperature=0,
         )
 
-    raise ValueError("judge provider must be one of: auto, groq, openai, litellm")
+    raise ValueError("judge provider must be one of: auto, azure, openai, litellm")
 
 
 def run_deepeval_eval(
