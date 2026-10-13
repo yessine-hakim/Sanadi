@@ -66,7 +66,7 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | FastAPI service (`fastapi_ai/`) | Owns |
 |---|---|
 | `extraction` | OCR + structured extraction pipeline — see [OCR Architecture.md](OCR%20Architecture.md) |
-| `screening` | Voice (SVM), tongue, and cataract inference models |
+| `screening` | Tongue and cataract inference models |
 | `monitoring` | Multi-model risk fusion (`fusion_v11`) → `RiskAssessment`/`HealthAlert` writes |
 | `psychology` | Chat, emotion assessment, knowledge base (Qdrant) — see [Psychology Architecture.md](Psychology%20Architecture.md) |
 | `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
@@ -96,7 +96,7 @@ Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR
 
 ## 5. Screening models
 
-`fastapi_ai/screening/` runs three independent, non-invasive screening models, each behind its own service module: `voice_svm_service.py` (SVM on voice features), `tongue_pt_service.py` and `cataract_pt_service.py` (PyTorch vision models). Django's `screening` app only persists requests/results — inference always happens in FastAPI. Results feed into the monitoring fusion layer (§6) as one of several signal sources.
+`fastapi_ai/screening/` runs two independent, non-invasive screening models, each behind its own service module: `tongue_pt_service.py` and `cataract_pt_service.py` (PyTorch vision models). Django's `screening` app only persists requests/results — inference always happens in FastAPI. Results feed into the monitoring fusion layer (§6) as one of several signal sources.
 
 ---
 
