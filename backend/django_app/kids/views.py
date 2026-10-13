@@ -15,10 +15,13 @@ from django.utils import timezone
 import httpx
 from pypdf import PdfReader
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from documents.access import can_access_patient_documents, parse_patient_pk
 
 from .models import KidsAssistantTurn, KidsDailyCheckin, KidsInstructionDocument, KidsProfile, KidsStorySession
 from .serializers import (
@@ -110,10 +113,12 @@ from .voice_cloning import (
 def _resolve_patient_id(request) -> int:
     if getattr(request.user, "role", None) == "patient":
         return int(request.user.id)
-    raw = request.query_params.get("patient_id") or request.data.get("patient_id")
-    if not raw:
-        raise ValueError("patient_id is required for non-patient users")
-    return int(raw)
+    patient_id = parse_patient_pk(request.query_params.get("patient_id") or request.data.get("patient_id"))
+    if patient_id is None:
+        raise ValidationError({"detail": "patient_id is required for non-patient users"})
+    if not can_access_patient_documents(request.user, patient_id):
+        raise PermissionDenied("Permission denied")
+    return patient_id
 
 
 def _media_url(request, path: str) -> str:
