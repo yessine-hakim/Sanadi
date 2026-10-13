@@ -19,7 +19,12 @@ def _doctor_linked_to_patient(doctor_id: int, patient_id: int) -> bool:
     with pool.connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT 1 FROM users_patientdoctorlink WHERE doctor_id = %s AND patient_id = %s LIMIT 1",
+                """
+                SELECT 1 FROM users_patientdoctorlink l
+                JOIN users_doctorprofile d ON d.user_id = l.doctor_id AND d.is_verified
+                WHERE l.doctor_id = %s AND l.patient_id = %s
+                LIMIT 1
+                """,
                 (doctor_id, patient_id),
             )
             return cur.fetchone() is not None

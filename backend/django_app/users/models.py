@@ -98,6 +98,8 @@ class DoctorProfile(models.Model):
     specialization       = models.CharField(max_length=100, blank=True)
     license_number       = models.CharField(max_length=64, blank=True)
     hospital_affiliation = models.CharField(max_length=200, blank=True)
+    # Set by an admin after checking the licence; unverified doctors see no patient data.
+    is_verified          = models.BooleanField(default=False)
 
     def __str__(self):
         return f"DoctorProfile(user={self.user_id})"

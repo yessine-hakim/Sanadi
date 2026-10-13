@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from documents.access import can_access_patient_documents, parse_patient_pk
+from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink, PatientDoctorLink, User, UserRole
 
 from .models import Appointment, AppointmentSlot, DoctorAvailability, FamilyUpdate
@@ -33,8 +34,7 @@ def _resolve_patient_scope(user, raw_patient_id: str | None) -> tuple[list[int] 
     if role == UserRole.PATIENT:
         return [int(user.pk)], None
     if role == UserRole.DOCTOR:
-        ids = set(PatientDoctorLink.objects.filter(doctor=user).values_list("patient_id", flat=True))
-        return list(ids), None
+        return patient_ids_for_doctor(user), None
     if role == UserRole.CAREGIVER:
         ids = list(
             PatientCaregiverLink.objects.filter(caregiver=user, status="accepted")
@@ -229,7 +229,7 @@ class AvailableDoctorsView(APIView):
 
         linked_ids = set(PatientDoctorLink.objects.filter(patient=request.user).values_list("doctor_id", flat=True))
         doctors = (
-            User.objects.filter(role=UserRole.DOCTOR)
+            User.objects.filter(role=UserRole.DOCTOR, doctor_profile__is_verified=True)
             .exclude(pk__in=linked_ids)
             .select_related("doctor_profile")
         )
@@ -299,7 +299,7 @@ class MyDoctorView(APIView):
             return Response({"detail": "doctor_id is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            doctor = User.objects.get(pk=doctor_id, role=UserRole.DOCTOR)
+            doctor = User.objects.get(pk=doctor_id, role=UserRole.DOCTOR, doctor_profile__is_verified=True)
         except User.DoesNotExist:
             return Response({"detail": "Doctor not found."}, status=status.HTTP_404_NOT_FOUND)
 

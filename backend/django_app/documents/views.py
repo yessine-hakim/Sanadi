@@ -48,6 +48,10 @@ class MeView(APIView):
                     "carb_limit_per_meal_g": 60,
                 })
 
+        if getattr(u, "role", None) == "doctor":
+            doctor_profile = getattr(u, "doctor_profile", None)
+            data["is_verified"] = bool(doctor_profile and doctor_profile.is_verified)
+
         profile_picture_url = None
         if u.profile_picture:
             profile_picture_url = request.build_absolute_uri(u.profile_picture.url)
