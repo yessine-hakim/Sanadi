@@ -13,6 +13,7 @@ from django.core.files.storage import default_storage
 from django.http import HttpResponse
 from django.utils import timezone
 import httpx
+from PIL import Image
 from pypdf import PdfReader
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -127,11 +128,28 @@ def _media_url(request, path: str) -> str:
     return f"{settings.MEDIA_URL}{path}"
 
 
+_UPLOAD_EXTENSIONS = {
+    "image": {".jpg", ".jpeg", ".png", ".webp", ".gif"},
+    "audio": {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm"},
+    "video": {".mp4", ".webm", ".mov"},
+}
+
+
 def _save_upload(request, upload, folder: str, allowed_prefixes: tuple[str, ...]) -> str:
     content_type = (getattr(upload, "content_type", "") or "").lower()
-    if allowed_prefixes and not any(content_type.startswith(prefix) for prefix in allowed_prefixes):
+    if not any(content_type.startswith(prefix) for prefix in allowed_prefixes):
         raise ValueError(f"Unsupported file type: {content_type or 'unknown'}")
-    extension = os.path.splitext(upload.name or "")[1] or ""
+    family = content_type.split("/")[0]
+    # The stored extension decides how a browser treats the file, so it never comes unchecked from the client.
+    extension = os.path.splitext(upload.name or "")[1].lower()
+    if extension not in _UPLOAD_EXTENSIONS.get(family, set()):
+        raise ValueError(f"Unsupported file extension: {extension or 'none'}")
+    if family == "image":
+        try:
+            Image.open(upload).verify()
+        except Exception as exc:
+            raise ValueError("File is not a valid image") from exc
+        upload.seek(0)
     path = default_storage.save(f"kids/{folder}/{uuid4().hex}{extension}", upload)
     return _media_url(request, path)
 
