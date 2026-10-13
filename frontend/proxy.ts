@@ -9,7 +9,7 @@ const intlMiddleware = createMiddleware(routing)
 const backendPrefixes = [
   '/api/', '/admin/', '/media/',
   '/screening/', '/nutrition/', '/psychology/', '/clinic/',
-  '/monitoring/', '/extraction/', '/wellness/', '/kids/',
+  '/monitoring/', '/extraction/', '/wellness/',
   '/agent/', '/health',
 ]
 
@@ -30,6 +30,6 @@ export default function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    '/((?!_next|api|screening|nutrition|psychology|clinic|monitoring|extraction|wellness|kids|agent|health|admin|media|.*\\..*).*)',
+    '/((?!_next|api|screening|nutrition|psychology|clinic|monitoring|extraction|wellness|agent|health|admin|media|.*\\..*).*)',
   ],
 }

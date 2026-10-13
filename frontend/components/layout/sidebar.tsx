@@ -10,7 +10,6 @@ import {
   Apple,
   Brain,
   Users,
-  Baby,
   Stethoscope as Clinic,
   Settings,
   User,
@@ -37,7 +36,6 @@ const menuItems: MenuItem[] = [
   { labelKey: 'nav.careCircle',       href: '/dashboard/care-circle',  icon: Users,           allowedRoles: ['patient', 'caregiver'] },
   { labelKey: 'nav.bookVisit',        href: '/dashboard/appointments', icon: CalendarPlus,    allowedRoles: ['patient', 'caregiver'] },
   { labelKey: 'nav.availability',     href: '/dashboard/schedule',     icon: CalendarClock,   allowedRoles: ['doctor'] },
-  { labelKey: 'nav.kids',             href: '/dashboard/kids',         icon: Baby,            allowedRoles: ['patient'] },
   { labelKey: 'nav.clinicalSupport',  href: '/dashboard/clinical',     icon: Clinic,          allowedRoles: ['doctor'] },
 ]
 
