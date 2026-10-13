@@ -107,7 +107,7 @@ class MessageResponse(BaseModel):
 
 class CrisisAckRequest(BaseModel):
     event_id: str
-    patient_id: int | None = Field(default=None, gt=0)
+    patient_id: int = Field(gt=0)
 
 
 class PhysicianClearGateRequest(BaseModel):

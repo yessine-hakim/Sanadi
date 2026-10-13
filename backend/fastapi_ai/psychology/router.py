@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
 
 from core.config import settings
+from core.internal_auth import require_internal_key
 from core.patient_access import assert_patient_access
 from core.rbac import require_roles
 from core.security import decode_access_token
@@ -230,10 +231,8 @@ def knowledge_sources(
     return {"items": build_ingestion_manifest()}
 
 
-@router.post("/knowledge/reindex")
-def knowledge_reindex(
-    _claims: dict = Depends(require_roles("doctor")),
-) -> dict:
+@router.post("/knowledge/reindex", dependencies=[Depends(require_internal_key)])
+def knowledge_reindex() -> dict:
     stats = knowledge_base.reindex_sources()
     return {"qdrant_enabled": knowledge_base.enabled, **stats}
 
@@ -243,12 +242,8 @@ def crisis_acknowledge(
     payload: CrisisAckRequest,
     claims: dict = Depends(require_roles("doctor", "caregiver")),
 ) -> dict:
-    patient_filter: int | None = payload.patient_id
-    if claims.get("role") == "caregiver" and patient_filter is None:
-        raise HTTPException(status_code=400, detail="patient_id required for caregiver acknowledgement")
-    if patient_filter is not None:
-        assert_patient_access(claims, patient_filter)
-    ok = service.acknowledge_crisis(payload.event_id, patient_filter)
+    assert_patient_access(claims, payload.patient_id)
+    ok = service.acknowledge_crisis(payload.event_id, payload.patient_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Crisis event not found or already acknowledged")
     return {"ok": True}

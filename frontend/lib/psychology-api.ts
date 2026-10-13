@@ -198,7 +198,7 @@ export async function listCrisisEvents(patientId: number) {
   return payload.items
 }
 
-export async function acknowledgeCrisisEvent(eventId: string, patientId?: number) {
+export async function acknowledgeCrisisEvent(eventId: string, patientId: number) {
   const response = await fetchWithFallback(`${base()}${psychologyPrefix()}/crisis/ack`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
