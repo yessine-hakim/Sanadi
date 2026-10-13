@@ -46,7 +46,6 @@ INSTALLED_APPS = [
     "psychology",
     "screening",
     "nutrition",
-    "kids",
     "carecircle",
 ]
 

@@ -12,7 +12,6 @@ from carecircle.models import Appointment, AppointmentSlot, FamilyUpdate
 from clinical.models import ClinicalCaseReview, CrisisEscalation, ImagingAnalysis
 from documents.models import MedicalDocument
 from users.models import PatientCaregiverLink, PatientDoctorLink
-from kids.models import KidsInteraction
 from monitoring.models import DiseaseProgression, HealthAlert, MonitoringLog, PatientMedication, RiskAssessment
 from nutrition.models import ExerciseSession, NutritionGoal, RecoveryPlan
 from psychology.models import EmotionAssessment, TherapySession
@@ -193,12 +192,6 @@ class Command(BaseCommand):
                 physician=doctor,
                 status=CrisisEscalation.Status.IN_REVIEW if idx % 2 == 0 else CrisisEscalation.Status.OPEN,
                 summary="Synthetic physician escalation packet.",
-            )
-
-            KidsInteraction.objects.create(
-                patient=patient,
-                feature=KidsInteraction.Feature.STORYMAKER if idx % 2 == 0 else KidsInteraction.Feature.QUIZ,
-                interaction_payload={"engagement_score": round(rnd.uniform(0.5, 0.98), 2)},
             )
 
             FamilyUpdate.objects.create(

@@ -50,7 +50,7 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 
 **Cookies.** Auth cookies are `httpOnly`, `Secure`, `SameSite=Lax`. The frontend must reach the API through same-origin rewrites; a cross-site frontend origin is not supported.
 
-**Files.** Medical documents are stored under `private_media/` and streamed only by the document views after an access check. `/media/` (profile pictures, kids assets) requires a session.
+**Files.** Medical documents are stored under `private_media/` and streamed only by the document views after an access check. `/media/` (profile pictures) requires a session.
 
 ---
 
@@ -65,7 +65,6 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `screening` | Screening request/result persistence (models run in FastAPI) |
 | `nutrition` | Meal/exercise plans, adherence tracking |
 | `psychology` | Session/assessment persistence (chat + inference run in FastAPI) |
-| `kids` | Pediatric engagement features |
 | `carecircle` | Caregiver/family updates and coordination |
 | `core` | Settings, JWT/auth wiring, URL root |
 
@@ -78,7 +77,6 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
 | `clinic` | Retinopathy and other clinic-facing inference |
 | `agent` | Multi-agent care-coordination pipeline — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
-| `kids` | Pediatric-facing AI routes |
 | `core` | Settings, shared DB pool, CORS |
 
 ---

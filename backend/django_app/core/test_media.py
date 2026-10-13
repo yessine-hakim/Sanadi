@@ -13,10 +13,10 @@ class ProtectedMediaTests(TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         root = Path(self._tmp.name)
-        (root / "kids").mkdir()
-        (root / "kids" / "a.png").write_bytes(b"\x89PNG\r\n")
-        (root / "kids" / "page.html").write_text("<script>alert(1)</script>")
-        (root / "kids" / "scene.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+        (root / "uploads").mkdir()
+        (root / "uploads" / "a.png").write_bytes(b"\x89PNG\r\n")
+        (root / "uploads" / "page.html").write_text("<script>alert(1)</script>")
+        (root / "uploads" / "scene.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
         (root.parent / "outside.txt").write_text("secret")
         self.addCleanup((root.parent / "outside.txt").unlink)
         self._settings = override_settings(MEDIA_ROOT=root)
@@ -33,11 +33,11 @@ class ProtectedMediaTests(TestCase):
         return response
 
     def test_anonymous_is_refused(self) -> None:
-        self.assertIn(self._get("/media/kids/a.png").status_code, (401, 403))
+        self.assertIn(self._get("/media/uploads/a.png").status_code, (401, 403))
 
     def test_signed_in_user_gets_the_file(self) -> None:
         self.client.force_authenticate(self.user)
-        response = self._get("/media/kids/a.png")
+        response = self._get("/media/uploads/a.png")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         # FileResponse sends "inline; filename=..." on its own; what matters is that it is not forced to download.
@@ -46,15 +46,15 @@ class ProtectedMediaTests(TestCase):
     def test_html_and_svg_are_forced_to_download(self) -> None:
         self.client.force_authenticate(self.user)
         for name in ("page.html", "scene.svg"):
-            self.assertEqual(self._get(f"/media/kids/{name}")["Content-Disposition"], "attachment")
+            self.assertEqual(self._get(f"/media/uploads/{name}")["Content-Disposition"], "attachment")
 
     def test_path_cannot_climb_out_of_media_root(self) -> None:
         self.client.force_authenticate(self.user)
-        for path in ("/media/../outside.txt", "/media/kids/../../outside.txt", "/media/%2e%2e/outside.txt"):
+        for path in ("/media/../outside.txt", "/media/uploads/../../outside.txt", "/media/%2e%2e/outside.txt"):
             response = self._get(path)
             self.assertIn(response.status_code, (400, 404), path)
             self.assertNotIn(b"secret", response.body)
 
     def test_missing_file_is_404(self) -> None:
         self.client.force_authenticate(self.user)
-        self.assertEqual(self._get("/media/kids/nope.png").status_code, 404)
+        self.assertEqual(self._get("/media/uploads/nope.png").status_code, 404)
