@@ -408,21 +408,17 @@ def _story_visual_prompt(mood: str, child_direction: str = "") -> str:
 
 
 def _kids_llm_model() -> str:
-    configured = os.getenv("KIDS_MAIN_ASSISTANT_MODEL", "").strip()
-    if configured and "/" not in configured:
-        return configured
-    return os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile"
+    return os.getenv("KIDS_MAIN_ASSISTANT_MODEL", "").strip() or "sanadi-groq"
 
 
-def _call_groq_chat(messages: list[dict[str, str]], max_tokens: int = 220) -> tuple[str, str]:
-    api_key = os.getenv("GROQ_API_KEY", "").strip()
+def _call_kids_llm(messages: list[dict[str, str]], max_tokens: int = 220) -> tuple[str, str]:
     model = _kids_llm_model()
-    if not api_key:
+    if not settings.LLM_BASE_URL or not settings.LLM_API_KEY:
         return "", model
     with httpx.Client(timeout=45.0) as client:
         response = client.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            f"{settings.LLM_BASE_URL}/chat/completions",
+            headers={"Authorization": f"Bearer {settings.LLM_API_KEY}", "Content-Type": "application/json"},
             json={
                 "model": model,
                 "messages": messages,
@@ -430,19 +426,6 @@ def _call_groq_chat(messages: list[dict[str, str]], max_tokens: int = 220) -> tu
                 "max_tokens": max_tokens,
             },
         )
-    if response.status_code >= 400 and model != "llama-3.3-70b-versatile":
-        model = "llama-3.3-70b-versatile"
-        with httpx.Client(timeout=45.0) as client:
-            response = client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={
-                    "model": model,
-                    "messages": messages,
-                    "temperature": 0.55,
-                    "max_tokens": max_tokens,
-                },
-            )
     response.raise_for_status()
     data = response.json()
     return data["choices"][0]["message"]["content"].strip(), model
@@ -1053,7 +1036,7 @@ class KidsAssistantMessageView(APIView):
         provider = "fallback"
         model = _kids_llm_model()
         try:
-            reply, model = _call_groq_chat(messages)
+            reply, model = _call_kids_llm(messages)
             provider = "groq"
             if next_question and not _items_mentioned_in_text(reply, checklist):
                 reply = f"Thanks for telling me. {next_question}"
@@ -1220,7 +1203,7 @@ class KidsStoryGenerateView(APIView):
             },
         ]
         try:
-            llm_narrative, story_model = _call_groq_chat(story_messages, max_tokens=360)
+            llm_narrative, story_model = _call_kids_llm(story_messages, max_tokens=360)
             if llm_narrative:
                 narrative = llm_narrative
                 story_provider = "groq"
