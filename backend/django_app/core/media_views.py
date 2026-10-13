@@ -1,4 +1,4 @@
-"""MEDIA_ROOT holds child photos and voice samples, so it is served only to signed-in users."""
+"""MEDIA_ROOT holds uploaded media (e.g. profile pictures), so it is served only to signed-in users."""
 
 import mimetypes
 
@@ -13,7 +13,7 @@ _SCRIPTABLE = {"image/svg+xml"}
 
 class ProtectedMediaView(APIView):
     # shortcut: any signed-in user with the URL can fetch a file (names are random UUIDs);
-    # upgrade to per-owner paths when the kids module is brought to launch quality.
+    # upgrade to per-owner paths before storing anything more sensitive than profile pictures.
     permission_classes = [IsAuthenticated]
 
     def get(self, request, path):

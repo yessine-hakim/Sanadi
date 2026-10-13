@@ -13,7 +13,6 @@ AZURE = re.compile(r"azure_openai|AZURE_OPENAI|AzureOpenAI|AzureChatOpenAI")
 # (path substring, reason) - matched against the posix-style path relative to backend/.
 ALLOWLIST = [
     ("fastapi_ai/core/llm.py", "the gateway itself"),
-    ("django_app/kids/views.py", "talks to the LiteLLM proxy over HTTP"),
     ("/evaluation/", "offline evaluation harness"),
     ("/scripts/", "one-off developer scripts"),
     ("/tests/", "tests may mock/reference SDKs"),

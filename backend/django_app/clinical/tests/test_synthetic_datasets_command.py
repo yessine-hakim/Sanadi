@@ -4,7 +4,6 @@ from django.test import TestCase
 from carecircle.models import Appointment, FamilyUpdate
 from users.models import PatientDoctorLink
 from clinical.models import ClinicalCaseReview, CrisisEscalation, ImagingAnalysis
-from kids.models import KidsInteraction
 from monitoring.models import DiseaseProgression, HealthAlert, PatientMedication, RiskAssessment
 from nutrition.models import ExerciseSession, NutritionGoal, RecoveryPlan
 from psychology.models import EmotionAssessment, TherapySession
@@ -25,7 +24,6 @@ class SyntheticDatasetCommandTests(TestCase):
         self.assertEqual(EmotionAssessment.objects.count(), 5)
         self.assertEqual(TherapySession.objects.count(), 5)
         self.assertEqual(CrisisEscalation.objects.count(), 5)
-        self.assertEqual(KidsInteraction.objects.count(), 5)
         self.assertEqual(FamilyUpdate.objects.count(), 5)
         self.assertEqual(Appointment.objects.count(), 5)
         self.assertEqual(PatientDoctorLink.objects.count(), 5)
