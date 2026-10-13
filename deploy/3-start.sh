@@ -1,4 +1,9 @@
 #!/bin/bash
+# WARNING: do not run this script until the production pass is done.
+#  - backend/.env now targets the local Docker database, and this script copies it to the server.
+#  - docker-compose.prod.yml has no database service, and nothing runs migrations.
+#  - These must exist first: the domain sanadi.duckdns.org, the ghcr.io/edamhakim/sanadi-* images,
+#    and the Azure resources sanadi-rg and sanadi-vm.
 # Run this from your LOCAL machine to copy files and start the stack.
 # Usage: bash deploy/3-start.sh 4.211.172.223
 
