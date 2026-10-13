@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from psychology.chunking import (
     chunk_sanadi_kb_markdown,
     pack_markdown_kb_body,
@@ -71,7 +73,7 @@ def test_pack_markdown_kb_body_multi_paragraph_pack() -> None:
 def test_chunk_sanadi_kb_real_file_sections() -> None:
     root = Path(__file__).resolve().parents[3] / "psychology data" / "sanadi_knowledge_base.md"
     if not root.is_file():
-        raise AssertionError(f"fixture missing: {root}")
+        pytest.skip(f"private KB fixture not present: {root}")
     raw = root.read_text(encoding="utf-8")
     chunks = chunk_sanadi_kb_markdown(raw)
     by_id = {str(c["chunk_id"]): c for c in chunks}

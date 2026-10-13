@@ -13,9 +13,6 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', 'date-fns'],
   },
   allowedDevOrigins: ['172.19.32.1'],
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },
