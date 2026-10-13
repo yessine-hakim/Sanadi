@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 import json
@@ -10,6 +11,8 @@ from PIL import Image as PILImage
 from dotenv import load_dotenv
 
 from core import llm
+
+logger = logging.getLogger(__name__)
 
 # Load environment variables
 load_dotenv()
@@ -82,12 +85,12 @@ def _resolve_yolo_weights_path() -> str:
     next_to_pkg = (_models_dir / candidate.name)
     if next_to_pkg.is_file():
         if raw != str(next_to_pkg.resolve()):
-            print(
+            logger.info(
                 f"  ℹ️  YOLO_MODEL={raw!r} is not a file on disk; using bundled weights at {next_to_pkg}"
             )
         return str(next_to_pkg.resolve())
     if _default.is_file():
-        print(
+        logger.info(
             f"  ⚠️  YOLO_MODEL={raw!r} not found; using default {_default}. "
             "Unset YOLO_MODEL or set it to an absolute path to avoid duplicate downloads."
         )
@@ -159,18 +162,18 @@ class PipelineNutrition:
                 )
             api_url = (os.environ.get("ROBOFLOW_SERVERLESS_URL") or "https://serverless.roboflow.com").strip().rstrip("/")
             self._rf_client = InferenceHTTPClient(api_url=api_url, api_key=rf_key)
-            print(f"✅ YOLO-World via Roboflow serverless ({api_url}, model={self._rf_yolo_version!r}) — no local CLIP download.")
+            logger.info(f"✅ YOLO-World via Roboflow serverless ({api_url}, model={self._rf_yolo_version!r}) — no local CLIP download.")
         elif self._yolo_backend == "groq_only":
-            print("✅ Nutrition YOLO: groq_only (no local YOLO/CLIP).")
+            logger.info("✅ Nutrition YOLO: groq_only (no local YOLO/CLIP).")
         else:
             from ultralytics import YOLOWorld
 
-            print("Chargement de YOLO-World (Ultralytics)…")
-            print("  ℹ️  First detection will download CLIP ViT-B/32 (~338MB) once; use NUTRITION_YOLO_BACKEND=roboflow or groq_only to skip.")
+            logger.info("Chargement de YOLO-World (Ultralytics)…")
+            logger.info("  ℹ️  First detection will download CLIP ViT-B/32 (~338MB) once; use NUTRITION_YOLO_BACKEND=roboflow or groq_only to skip.")
             yolo_model_path = _resolve_yolo_weights_path()
             self.yolo_model = YOLOWorld(yolo_model_path)
             self.yolo_model.to("cpu")
-            print("✅ YOLO-World chargé (local weights + CLIP on first set_classes).")
+            logger.info("✅ YOLO-World chargé (local weights + CLIP on first set_classes).")
 
     def _charger_image_base64(self, image_path: str) -> tuple:
         if image_path.startswith("http"):
@@ -406,17 +409,17 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
         start_time = time.time()
         
         # 1. Groq Vision
-        print(f"Step 1/4: Groq Vision...")
+        logger.info(f"Step 1/4: Groq Vision...")
         vision_res = self.identifier_ingredients_groq(image_path, user_id=user_id)
         
         # 2. YOLO-World
-        print(f"Step 2/4: YOLO-World...")
+        logger.info(f"Step 2/4: YOLO-World...")
         detections = self.detecter_ingredients_yolo(image_path, vision_res["ingredients"])
 
         detections_final = self.segmenter_ingredients_sam(image_path, detections)
         
         # 3. Nutrition Analysis
-        print(f"Step 3/3: Nutrition Analysis...")
+        logger.info(f"Step 3/3: Nutrition Analysis...")
         nutrition_res = self.analyser_nutrition_groq(vision_res["dish"], detections_final, profil, user_id=user_id)
         
         # Clean results for serialisation

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # Matches Django's INTERNAL_API_KEY default so existing .env files without
     # this var keep working locally; override both in production.
     internal_api_key: str = "dev-internal-key"
+    # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
+    upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
     # Speech (voice_service) only; all chat/vision/embedding calls go through core/llm.py.
     groq_api_key: str = ""
