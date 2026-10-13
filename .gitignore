@@ -12,3 +12,5 @@ psychology_todo.md
 node_modules/
 .next/
 .superpowers/
+
+backend/django_app/private_media/

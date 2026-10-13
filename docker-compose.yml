@@ -1,4 +1,22 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: sanadi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sanadi
+      POSTGRES_PASSWORD: sanadi
+      POSTGRES_DB: sanadi
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanadi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   django_app:
     build:
       context: ./backend/django_app
@@ -7,8 +25,12 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      # Django in Docker must use the compose service name, not localhost.
+      # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
+      DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8000:8000"
 
@@ -19,5 +41,13 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8001:8001"
+
+volumes:
+  pgdata:
