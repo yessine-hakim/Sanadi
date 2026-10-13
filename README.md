@@ -37,7 +37,7 @@ For a detailed feature matrix and team ownership, see [Features](https://citrine
 
 ## Features
 
-- **Non-invasive screening** — multimodal signals (e.g. voice, tongue, eye) and fusion pipelines for risk insight without routine blood tests where the stack supports it.
+- **Non-invasive screening** — multimodal signals (e.g. tongue, eye) and fusion pipelines for risk insight without routine blood tests where the stack supports it.
 - **Monitoring and alerts** — longitudinal history, risk tiers, health alerts, and progression-oriented views.
 - **Nutrition and activity** — glycemic-index–aware weekly **wellness** planning (meals + exercise), exercise scheduling, and agentic nutrition guidance; ingredient and portion cues via **computer vision** (e.g. **YOLO-World** / **Ultralytics** in the nutrition pipeline).
 - **Psychology and engagement** — multimodal emotional support, therapeutic modes, pediatric engagement, and accessible UX patterns.
