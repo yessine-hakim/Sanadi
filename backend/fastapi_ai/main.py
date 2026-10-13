@@ -57,7 +57,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from agent.router import router as agent_router
 from clinic.router import router as clinic_router
-from kids.router import router as kids_router
 from monitoring.router import router as monitoring_router
 from nutrition.router import router as nutrition_router
 from psychology.router import router as psychology_router
@@ -120,7 +119,6 @@ app.include_router(clinic_router)
 app.include_router(psychology_router)
 app.include_router(nutrition_router)
 app.include_router(wellness_router)
-app.include_router(kids_router)
 app.include_router(monitoring_router)
 
 
