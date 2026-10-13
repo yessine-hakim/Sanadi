@@ -68,9 +68,15 @@ class MeView(APIView):
 
         # Handle profile picture upload
         if "profile_picture" in request.FILES:
+            try:
+                picture = serializers.ImageField().run_validation(request.FILES["profile_picture"])
+            except (serializers.ValidationError, DjangoValidationError) as exc:
+                # DRF's ImageField lets Django's ValidationError through unconverted.
+                detail = exc.detail if isinstance(exc, serializers.ValidationError) else exc.messages
+                return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
             if u.profile_picture:
                 u.profile_picture.delete(save=False)
-            u.profile_picture = request.FILES["profile_picture"]
+            u.profile_picture = picture
             u.save(update_fields=["profile_picture"])
 
         # User-table fields

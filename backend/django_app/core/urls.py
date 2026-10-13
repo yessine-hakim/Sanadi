@@ -1,8 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
-from django.conf import settings
-from django.conf.urls.static import static
 from core.auth_views import GlunovaTokenObtainPairView, RegisterView, LogoutView, GlunovaTokenRefreshView
+from core.media_views import ProtectedMediaView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -16,8 +15,5 @@ urlpatterns = [
     path("api/v1/", include("nutrition.urls")),
     path("api/v1/", include("carecircle.urls")),
     path("api/v1/", include("kids.urls")),
+    path("media/<path:path>", ProtectedMediaView.as_view(), name="media"),
 ]
-
-# Always serve media — in production gunicorn serves these directly
-# (no external storage backend / nginx in this stack).
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

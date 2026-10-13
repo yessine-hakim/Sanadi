@@ -1,10 +1,5 @@
 glunova.duckdns.org {
 
-    handle /media/* {
-        root * /
-        file_server
-    }
-
     handle /screening/* {
         reverse_proxy fastapi_ai:8001
     }
