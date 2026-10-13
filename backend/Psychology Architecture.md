@@ -130,12 +130,12 @@ Orchestrated in **`_therapy_reply_multimodal()`**:
 2. **`QdrantKnowledgeBase.search(..., mental_state=mental_state)`** — vector recall (**`psychology_kb_recall_limit`**, default 16), then hybrid rerank including **mental-state preferred `sanadi_topic` boost** (**`psychology_kb_mental_state_topic_boost`**).
 3. **`_retrieval_quality`**: **`empty`** if no chunks; **`low_score`** if best hybrid score **< `MIN_RETRIEVAL_SCORE` (0.16)**; else **`ok`**.
 4. Prompt build **`llm_therapy.py`**: user text + language + fusion + **`semantic_profile_compact`** + health JSON + up to **5** episodic lines + up to **4** KB snippets.
-5. **`run_therapy_llm()`** → Groq **`settings.groq_model`** (default **`llama-3.3-70b-versatile`**), **`response_format: json_object`**.
+5. **`run_therapy_llm()`** → the LLM gateway, alias **`settings.llm_model_large`** (default **`sanadi-large`**), **`response_format: json_object`**.
 6. Strict JSON validation; template / **`llm_low_context_fallback`** when retrieval is weak.
 
 ### LLM choice (production default)
 
-- **Therapy:** **`groq_model`** — default **`llama-3.3-70b-versatile`** (latency + cost vs. closed APIs; JSON mode for structured replies).
+- **Therapy:** **`llm_model_large`** — alias **`sanadi-large`**, resolved by the LiteLLM proxy (JSON mode for structured replies).
 - **Consolidation:** **`psychology_consolidation_model`** — default **`llama-3.1-8b-instant`**.
 - **Platform vision (other modules):** **`groq_vision_model`** — default **`llama-3.2-11b-vision-preview`**. Sanadi chat uses text + optional face-derived signals from **`/psychology/emotion/frame`** and fusion, not this vision endpoint in **`llm_therapy.py`**.
 

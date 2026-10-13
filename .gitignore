@@ -20,3 +20,4 @@ backend/fastapi_ai/tmp/
 .pytest_cache/
 *.tsbuildinfo
 litellm_config.yaml
+backend/litellm.env

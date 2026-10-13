@@ -158,7 +158,7 @@ def _success_payload(
 
 
 def _evaluate_ragas_azure(dataset: Any) -> Any:
-    """RAGAS metrics using the Azure deployment via the LangChain wrapper."""
+    """RAGAS metrics using the LLM gateway alias via the LangChain wrapper."""
     from ragas import evaluate
     from ragas.llms import LangchainLLMWrapper
     from ragas.run_config import RunConfig

@@ -25,9 +25,9 @@ services:
     volumes:
       - ./litellm_config.yaml:/app/config.yaml:ro
     env_file:
-      - ./backend/.env
+      - ./backend/litellm.env
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
 
   django_app:
     build:

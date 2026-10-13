@@ -25,7 +25,7 @@ It does **not** consume formal **screening outputs** or **risk-assessment** feed
 | **`agent/data_access.py`** | Plain functions against the shared `core.db` connection pool: `get_nutrition_summary`, `get_psychology_state`, `get_care_team`, `dispatch_update` | — |
 | **`agent/cooldown.py`** | `monitoring_agentcoordinationrun`-backed cooldown read + atomic claim | — |
 | **ContextAgent** (`agents/context_agent.py`) | `asyncio.gather` of three `asyncio.to_thread`-wrapped DB reads → `PatientContext` | **None** |
-| **RiskReasonerAgent** (`agents/risk_reasoner_agent.py`) | Groq chat completion (`response_format: json_object`) → `ReasoningOutput` | **Groq** · default **`llama-3.3-70b-versatile`** · `settings.groq_model` · env **`GROQ_MODEL`** |
+| **RiskReasonerAgent** (`agents/risk_reasoner_agent.py`) | LLM gateway chat completion (`response_format: json_object`) → `ReasoningOutput` | **LLM gateway** · alias **`sanadi-large`** (`settings.llm_model_large`) |
 | **DispatchAgent** (`agents/dispatch_agent.py`) | Deterministic recipient routing (no LLM) → one `data_access.dispatch_update` call per recipient → `DispatchResult` | **None** |
 
 **Authentication:** RiskReasoner calls the LLM gateway (`core/llm.py`, `large` tier, via the LiteLLM proxy). Only one LLM call per run now (DispatchAgent makes no LLM call — see §9).
@@ -231,7 +231,7 @@ Relevant FastAPI / agent settings:
 | `fastapi_ai/agent/data_access.py` | DB reads/writes against the shared pool (no subprocess) |
 | `fastapi_ai/agent/cooldown.py` | Cooldown read + atomic claim, backed by `monitoring_agentcoordinationrun` |
 | `fastapi_ai/agent/agents/context_agent.py` | Parallel DB reads → `PatientContext` |
-| `fastapi_ai/agent/agents/risk_reasoner_agent.py` | Groq JSON reasoning (`groq_model` → default `llama-3.3-70b-versatile`) |
+| `fastapi_ai/agent/agents/risk_reasoner_agent.py` | JSON reasoning via the LLM gateway (alias `sanadi-large`) |
 | `fastapi_ai/agent/agents/dispatch_agent.py` | Deterministic recipient routing → `data_access.dispatch_update` |
 | `fastapi_ai/main.py` | `include_router(..., prefix="/agent")` |
 | `django_app/monitoring/models.py` | `AgentCoordinationRun` (Django owns the migration; FastAPI writes it directly) |

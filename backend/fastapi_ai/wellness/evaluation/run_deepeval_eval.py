@@ -45,7 +45,7 @@ def _resolve_judge_provider(provider: str) -> str | None:
 
 
 def _build_judge_model(provider: str = "auto"):
-    """Return a DeepEval-compatible judge (Azure deployment or OpenAI-compatible client)."""
+    """Return a DeepEval-compatible judge (LLM gateway alias or OpenAI-compatible client)."""
     resolved = _resolve_judge_provider(provider)
     if resolved is None:
         return None
@@ -97,7 +97,7 @@ def run_deepeval_eval(
     *,
     judge_provider: str = "auto",
 ) -> dict[str, Any]:
-    """Run GEval metrics. *judge_provider*: ``auto`` prefers the Azure deployment, then OpenAI."""
+    """Run GEval metrics. *judge_provider*: ``auto`` prefers the LLM gateway (alias), then OpenAI."""
     try:
         from deepeval.metrics import GEval
         from deepeval.test_case import SingleTurnParams

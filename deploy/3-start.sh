@@ -20,6 +20,7 @@ ssh azureuser@"$VM_IP" "mkdir -p ~/sanadi/backend"
 scp docker-compose.prod.yml azureuser@"$VM_IP":~/sanadi/
 scp backend/.env azureuser@"$VM_IP":~/sanadi/backend/.env
 scp litellm_config.yaml azureuser@"$VM_IP":~/sanadi/litellm_config.yaml
+scp backend/litellm.env azureuser@"$VM_IP":~/sanadi/backend/litellm.env
 
 echo "==> Pulling images and starting containers..."
 ssh azureuser@"$VM_IP" "cd ~/sanadi && docker compose -f docker-compose.prod.yml pull"

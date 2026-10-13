@@ -27,7 +27,7 @@ def main() -> None:
         "--judge-provider",
         default="auto",
         choices=("auto", "azure", "openai"),
-        help="GEval judge LLM: auto prefers the Azure deployment, then OPENAI_API_KEY",
+        help="GEval judge LLM: auto prefers the LLM gateway (alias), then OPENAI_API_KEY",
     )
     args = parser.parse_args()
     report = run_full_evaluation(
