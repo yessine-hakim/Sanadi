@@ -126,7 +126,7 @@ Mounted in `backend/fastapi_ai/main.py` with `app.include_router(wellness_router
 
 **LLM client**
 
-- Calls go through the AI gateway (`core/llm.py`, `llm.chat("large", ..., feature="wellness_plan")`), configured by the `AZURE_OPENAI_*` settings.
+- Calls go through the AI gateway (`core/llm.py`, `llm.chat("large", ..., feature="wellness_plan")`), configured by the `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL_*` settings (LiteLLM proxy aliases).
 
 **Errors**
 

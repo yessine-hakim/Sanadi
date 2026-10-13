@@ -28,7 +28,7 @@ It does **not** consume formal **screening outputs** or **risk-assessment** feed
 | **RiskReasonerAgent** (`agents/risk_reasoner_agent.py`) | Groq chat completion (`response_format: json_object`) → `ReasoningOutput` | **Groq** · default **`llama-3.3-70b-versatile`** · `settings.groq_model` · env **`GROQ_MODEL`** |
 | **DispatchAgent** (`agents/dispatch_agent.py`) | Deterministic recipient routing (no LLM) → one `data_access.dispatch_update` call per recipient → `DispatchResult` | **None** |
 
-**Authentication:** RiskReasoner calls the Azure AI gateway (`core/llm.py`, `large` tier). Only one LLM call per run now (DispatchAgent makes no LLM call — see §9).
+**Authentication:** RiskReasoner calls the LLM gateway (`core/llm.py`, `large` tier, via the LiteLLM proxy). Only one LLM call per run now (DispatchAgent makes no LLM call — see §9).
 
 There is no subprocess, MCP session, or JSON-RPC boundary anywhere in this pipeline: `data_access.py` and `cooldown.py` call the same shared `psycopg_pool.ConnectionPool` (`core.db.get_connection_pool()`) that the rest of `fastapi_ai` already uses, via `asyncio.to_thread` since that pool is synchronous.
 
@@ -163,8 +163,8 @@ Cooldown stamping is **not** done here anymore (see §6) — it's a separate, ex
 
 ## 8. RiskReasonerAgent (`agents/risk_reasoner_agent.py`)
 
-- **Provider:** Azure OpenAI through the AI gateway (`llm.achat`, `large` tier).
-- **Model:** the **`AZURE_OPENAI_DEPLOYMENT_LARGE`** deployment.
+- **Provider:** the LiteLLM proxy through the AI gateway (`llm.achat`, `large` tier); the real provider is set in `litellm_config.yaml`.
+- **Model:** the **`LLM_MODEL_LARGE`** alias (default `sanadi-large`).
 - **Output:** JSON object parsed into `ReasoningOutput`; malformed JSON falls back to safe defaults (`should_dispatch` inferred from tier if missing).
 
 The **user prompt** includes:
@@ -214,7 +214,7 @@ Per-agent defaults are summarized in **§2**. Source of truth for defaults: `bac
 
 Relevant FastAPI / agent settings:
 
-- **`AZURE_OPENAI_*`** — the AI gateway settings (endpoint, key, deployments); RiskReasonerAgent uses the `large` deployment.
+- **`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL_*`** — the AI gateway settings (proxy URL, key, aliases); RiskReasonerAgent uses the `large` alias.
 - **`database_url`** — `agent/data_access.py`, `agent/cooldown.py`, `/coordinate/all` patient discovery; Django ORM.
 - **`AI_SERVICE_URL`** — used by Django to reach FastAPI.
 - **`INTERNAL_API_KEY`** — shared secret Django sends as `X-Internal-Key` on every call into this router (see `core/internal_auth.py`).

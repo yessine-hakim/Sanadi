@@ -143,8 +143,8 @@ class PipelineNutrition:
     def __init__(self):
         if not llm.is_configured():
             raise EnvironmentError(
-                "Azure OpenAI is not configured. Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and the "
-                "AZURE_OPENAI_DEPLOYMENT_SMALL / AZURE_OPENAI_DEPLOYMENT_LARGE settings in your .env file."
+                "LLM gateway is not configured. Set LLM_BASE_URL and LLM_API_KEY, and run the LiteLLM proxy "
+                "(docker compose up litellm)."
             )
 
         self._yolo_backend = _nutrition_yolo_backend()

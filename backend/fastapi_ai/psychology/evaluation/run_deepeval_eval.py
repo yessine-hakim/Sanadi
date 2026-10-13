@@ -50,7 +50,7 @@ def run_deepeval_eval(rows: list[EvalRuntimeRow]) -> dict[str, Any]:
     if not llm_judge.judge_configured():
         return _lexical_fallback(
             rows,
-            "Azure OpenAI is not configured. Set the AZURE_OPENAI_* values in backend/.env for DeepEval judging.",
+            "LLM gateway is not configured. Set LLM_BASE_URL and LLM_API_KEY, and run the LiteLLM proxy (docker compose up litellm).",
         )
 
     deepeval_engine = "deepeval_azure"
