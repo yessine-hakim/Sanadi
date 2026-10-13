@@ -120,7 +120,8 @@ AZURE_OPENAI_DEPLOYMENT_SMALL = os.getenv("AZURE_OPENAI_DEPLOYMENT_SMALL", "")
 FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rstrip("/")
 # Shared secret sent as X-Internal-Key on Django -> FastAPI calls that carry no
 # user JWT (monitoring fusion refresh, agent coordination, wellness generation).
-INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "dev-internal-key")
+# No default: unset means FastAPI rejects these calls (it fails closed).
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "core.auth_authenticator.JWTCookieAuthentication",
