@@ -25,6 +25,7 @@ services:
       DJANGO_DEBUG: "false"
     volumes:
       - django_media:/app/media
+      - django_private_media:/app/private_media
     depends_on:
       - fastapi_ai
 
@@ -43,3 +44,4 @@ volumes:
   caddy_data:
   caddy_config:
   django_media:
+  django_private_media:
