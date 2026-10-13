@@ -14,6 +14,16 @@ services:
     depends_on:
       - django_app
 
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.103.0
+    container_name: sanadi-litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    env_file:
+      - ./backend/.env
+
   django_app:
     image: ghcr.io/edamhakim/sanadi-django:latest
     container_name: sanadi-django
@@ -22,12 +32,14 @@ services:
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
+      LLM_BASE_URL: http://litellm:4000/v1
       DJANGO_DEBUG: "false"
     volumes:
       - django_media:/app/media
       - django_private_media:/app/private_media
     depends_on:
       - fastapi_ai
+      - litellm
 
   fastapi_ai:
     image: ghcr.io/edamhakim/sanadi-fastapi:latest
@@ -36,9 +48,12 @@ services:
     env_file: ./backend/.env
     environment:
       FASTAPI_SKIP_STARTUP_WARMUP: "false"
+      LLM_BASE_URL: http://litellm:4000/v1
     volumes:
       - ./models/screening:/app/screening/models
       - ./models/clinic:/app/clinic/models
+    depends_on:
+      - litellm
 
 volumes:
   caddy_data:
