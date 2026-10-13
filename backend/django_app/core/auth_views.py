@@ -1,11 +1,13 @@
 import logging
-import os
 
 import httpx
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -33,8 +35,7 @@ def _trigger_fusion_refresh(patient_id: int) -> None:
     are logged so they show up in the Django terminal (silent failures hid an
     earlier schema-split bug where the new RiskAssessment was never created).
     """
-    base = os.environ.get("FASTAPI_INTERNAL_URL", "http://127.0.0.1:8001")
-    url = f"{base.rstrip('/')}/monitoring/internal/refresh-tier/{patient_id}"
+    url = f"{settings.AI_SERVICE_URL}/monitoring/internal/refresh-tier/{patient_id}"
     try:
         response = httpx.post(url, headers={"X-Internal-Key": settings.INTERNAL_API_KEY}, timeout=20.0)
     except Exception as exc:
@@ -64,6 +65,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = ("username", "email", "password", "first_name", "last_name", "role")
 
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
     def create(self, validated_data):
         password = validated_data.pop("password")
         user = User(**validated_data)
@@ -72,37 +77,59 @@ class RegisterSerializer(serializers.ModelSerializer):
         return user
 
 
+class _PatientProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PatientProfile
+        fields = _PATIENT_PROFILE_FIELDS
+
+
+class _DoctorProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DoctorProfile
+        fields = _DOCTOR_PROFILE_FIELDS
+
+
+class _CaregiverProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CaregiverProfile
+        fields = _CAREGIVER_PROFILE_FIELDS
+
+
+_PROFILE_SERIALIZERS = {
+    "patient": _PatientProfileSerializer,
+    "doctor": _DoctorProfileSerializer,
+    "caregiver": _CaregiverProfileSerializer,
+}
+
+
 class RegisterView(APIView):
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        role = serializer.validated_data.get("role", "patient")
 
-        role = user.role
+        profile_cls = _PROFILE_SERIALIZERS[role]
+        # Optional signup fields: omit empties so model defaults apply (e.g. diabetes_type -> Type 2).
+        profile_data = {
+            k: request.data[k] for k in profile_cls.Meta.fields if request.data.get(k) not in (None, "")
+        }
+        profile = profile_cls(data=profile_data)
+        profile.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            user = serializer.save()
+            profile.save(user=user)
+
         if role == "patient":
-            profile_data = {k: request.data[k] for k in _PATIENT_PROFILE_FIELDS if k in request.data}
-            # Optional signup fields: omit empties so model defaults apply (e.g. diabetes_type → Type 2).
-            if not profile_data.get("diabetes_type"):
-                profile_data.pop("diabetes_type", None)
-            PatientProfile.objects.create(user=user, **profile_data)
             _trigger_fusion_refresh(int(user.id))
-        elif role == "doctor":
-            profile_data = {k: request.data[k] for k in _DOCTOR_PROFILE_FIELDS if k in request.data}
-            DoctorProfile.objects.create(user=user, **profile_data)
-        elif role == "caregiver":
-            profile_data = {k: request.data[k] for k in _CAREGIVER_PROFILE_FIELDS if k in request.data}
-            CaregiverProfile.objects.create(user=user, **profile_data)
 
         return Response(
-            {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "role": user.role,
-            },
+            {"id": user.id, "username": user.username, "email": user.email, "role": user.role},
             status=status.HTTP_201_CREATED,
         )
 
@@ -121,6 +148,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 class GlunovaTokenObtainPairView(TokenObtainPairView):
     serializer_class = GlunovaTokenObtainPairSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
