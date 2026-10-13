@@ -10,13 +10,14 @@ from azure.ai.documentintelligence.models import AnalyzeResult
 from azure.core.credentials import AzureKeyCredential
 
 from core.config import settings
+from core.llm import AIUnavailable
 
 logger = logging.getLogger(__name__)
 
 async def extract_azure_ocr_payload(file_bytes: bytes, mime_type: str) -> dict[str, Any]:
     """
     Extract text using Azure Document Intelligence Read API.
-    Returns a payload matching local_ocr structure.
+    Raises AIUnavailable when credentials are missing or the Azure call fails.
     """
     meta: dict[str, Any] = {
         "mime_type": mime_type,
@@ -33,8 +34,8 @@ async def extract_azure_ocr_payload(file_bytes: bytes, mime_type: str) -> dict[s
     key = settings.azure_document_intelligence_key
 
     if not endpoint or not key or "your_azure_key_here" in key:
-        meta["note"] = "Azure credentials not configured"
-        return {"text": "", "meta": meta}
+        logger.error("Azure Document Intelligence credentials not configured")
+        raise AIUnavailable("Azure Document Intelligence is not configured")
 
     try:
         async with DocumentIntelligenceClient(
@@ -79,5 +80,4 @@ async def extract_azure_ocr_payload(file_bytes: bytes, mime_type: str) -> dict[s
 
     except Exception as exc:
         logger.error(f"Azure OCR failed: {exc}", exc_info=True)
-        meta["note"] = f"Azure OCR error: {str(exc)}"
-        return {"text": "", "meta": meta}
+        raise AIUnavailable("Azure OCR request failed") from exc

@@ -4,9 +4,9 @@ import logging
 from typing import Any
 
 from core.llm import AIQuotaExceeded
+from extraction.services.azure_ocr import extract_azure_ocr_payload
 from extraction.services.extraction_rules import run_rule_validation
 from extraction.services.groq_extract import run_groq_structured_extract, run_groq_vision_extract
-from extraction.services.local_ocr import extract_local_ocr_payload
 from extraction.services.medication_verify import verify_and_enrich_medications
 from extraction.services.merge_validate import merge_and_validate
 from extraction.services.preprocessing import optimize_image_for_ocr
@@ -18,33 +18,11 @@ async def extract_document_payload(
     file_bytes: bytes,
     mime_type: str,
     *,
-    ocr_backend: str = "auto",
     user_id: int | None = None,
 ) -> dict[str, Any]:
     optimized_content = optimize_image_for_ocr(file_bytes, mime_type)
 
-    if ocr_backend not in {"auto", "azure", "local"}:
-        raise ValueError("ocr_backend must be one of: auto, azure, local")
-
-    if ocr_backend == "local":
-        ocr_payload = extract_local_ocr_payload(optimized_content, mime_type)
-    else:
-        try:
-            from extraction.services.azure_ocr import extract_azure_ocr_payload
-        except Exception:
-            logger.warning("Azure OCR client unavailable; falling back to local OCR")
-            extract_azure_ocr_payload = None
-
-        if extract_azure_ocr_payload is None:
-            ocr_payload = extract_local_ocr_payload(optimized_content, mime_type)
-            ocr_payload["meta"]["fallback_from"] = "azure_import_error"
-        else:
-            ocr_payload = await extract_azure_ocr_payload(optimized_content, mime_type)
-        if ocr_backend == "auto" and not ocr_payload.get("text"):
-            logger.info("Azure OCR returned no text; falling back to local OCR")
-            local_payload = extract_local_ocr_payload(optimized_content, mime_type)
-            local_payload["meta"]["fallback_from"] = "azure"
-            ocr_payload = local_payload
+    ocr_payload = await extract_azure_ocr_payload(optimized_content, mime_type)
 
     raw_ocr = ocr_payload["text"]
     ocr_meta = ocr_payload["meta"]

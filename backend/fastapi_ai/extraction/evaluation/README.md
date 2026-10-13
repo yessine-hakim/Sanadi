@@ -70,13 +70,13 @@ In a real benchmark, mix samples like:
 From `backend/fastapi_ai`:
 
 ```bash
-python scripts/run_extraction_evaluation.py --dataset extraction/evaluation/data/ocr_evalset.jsonl --ocr-backend auto
+python scripts/run_extraction_evaluation.py --dataset extraction/evaluation/data/ocr_evalset.jsonl
 ```
 
 To force Gemini as the DeepEval judge:
 
 ```bash
-python scripts/run_extraction_evaluation.py --dataset extraction/evaluation/data/ocr_evalset.sample.jsonl --ocr-backend local --judge-provider gemini --judge-model gemini-1.5-pro
+python scripts/run_extraction_evaluation.py --dataset extraction/evaluation/data/ocr_evalset.sample.jsonl --judge-provider gemini --judge-model gemini-1.5-pro
 ```
 
 Set one of these environment variables before running:
