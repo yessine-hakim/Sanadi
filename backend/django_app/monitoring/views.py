@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from documents.access import can_access_patient_documents, parse_patient_pk
+from documents.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.models import PatientCaregiverLink, User, UserRole
 from users.doctor_scope import patient_ids_for_doctor
 from monitoring.models import DiseaseProgression, HealthAlert, MonitoringLog, PatientLabResult, RiskAssessment, PatientMedication
@@ -35,30 +36,6 @@ def _health_alerts_for_viewer(user, patient_ids: list[int]) -> QuerySet[HealthAl
     if role == "caregiver":
         return qs.filter(agent_audience__isnull=True)
     return qs.none()
-
-
-def _resolve_patient_scope(user, raw_patient_id: str | None) -> tuple[list[int] | None, Response | None]:
-    role = getattr(user, "role", None)
-    if raw_patient_id:
-        patient_id = parse_patient_pk(raw_patient_id)
-        if patient_id is None:
-            return None, Response({"detail": "patient_id must be a positive integer"}, status=status.HTTP_400_BAD_REQUEST)
-        if not can_access_patient_documents(user, patient_id):
-            return None, Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
-        return [patient_id], None
-
-    if role == "patient":
-        return [int(user.pk)], None
-    if role == "doctor":
-        return patient_ids_for_doctor(user), None
-    if role == "caregiver":
-        ids = list(
-            PatientCaregiverLink.objects.filter(caregiver=user, status="accepted")
-            .values_list("patient_id", flat=True)
-            .distinct()
-        )
-        return ids, None
-    return [], None
 
 
 def _format_relative_time(ts: datetime) -> str:
@@ -120,8 +97,7 @@ class MonitoringTimelineView(APIView):
         if not patient_ids:
             return Response({"items": [], "total": 0})
 
-        limit = int(request.query_params.get("limit", "50"))
-        limit = min(max(limit, 1), 200)
+        limit = min(max(parse_int(request.query_params.get("limit"), 50), 1), 200)
 
         entries: list[dict] = []
         for result in ScreeningResult.objects.filter(patient_id__in=patient_ids).select_related("patient").order_by("-captured_at")[:limit]:
