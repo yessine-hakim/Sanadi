@@ -1,13 +1,13 @@
-"""Sanadi voice: Groq Whisper STT; TTS exclusively via ElevenLabs (with timestamps for clients)."""
+"""Sanadi voice: speech-to-text on the Azure gateway; TTS exclusively via ElevenLabs (with timestamps for clients)."""
 
 from __future__ import annotations
 
-import io
 import logging
 from typing import Literal
 
 import httpx
 
+from core import llm
 from core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ LanguageLiterals = Literal["en", "fr", "ar", "darija", "mixed"]
 
 
 class VoiceConfigurationError(RuntimeError):
-    """Missing API credentials or TTS disabled (psychology_tts_provider=none)."""
+    """TTS disabled (psychology_tts_provider=none) or ElevenLabs credentials missing."""
 
     pass
 
@@ -29,7 +29,7 @@ class ElevenLabsSpeechError(RuntimeError):
         self.status_code = status_code
 
 
-def _groq_whisper_language(hint: str | None) -> str | None:
+def _whisper_language(hint: str | None) -> str | None:
     if not hint or not hint.strip():
         return None
     raw = hint.strip().lower()
@@ -47,50 +47,17 @@ def transcribe_audio_bytes(
     *,
     filename: str,
     language_hint: str | None = None,
+    user_id: int | None = None,
 ) -> tuple[str, str | None]:
     """
     Return (transcript, language_echo). Whisper language is hinted when possible (darija→ar).
 
     Raises:
-        VoiceConfigurationError: Missing Groq API key.
-        ValueError: Empty audio or oversized payload handled by caller.
+        AIUnavailable: Azure OpenAI or its transcription deployment is not configured, or the call failed.
+        AIQuotaExceeded: The caller's daily AI cap is reached.
     """
-    api_key = (settings.groq_api_key or "").strip().strip("'\"")
-    if not api_key:
-        raise VoiceConfigurationError("GROQ_API_KEY not configured")
-
-    lang = _groq_whisper_language(language_hint)
-
-    try:
-        from groq import Groq
-    except ImportError as exc:
-        raise RuntimeError("groq package is required for voice transcription") from exc
-
-    client = Groq(api_key=api_key)
-    fname = filename.lower()
-    if fname.endswith(".webm"):
-        mime_guess = "audio/webm"
-    elif fname.endswith(".wav"):
-        mime_guess = "audio/wav"
-    elif fname.endswith((".mpeg", ".mp3", ".mpga")):
-        mime_guess = "audio/mpeg"
-    elif fname.endswith(".ogg") or fname.endswith(".oga"):
-        mime_guess = "audio/ogg"
-    else:
-        mime_guess = "application/octet-stream"
-    buffered = io.BytesIO(data)
-    buffered.seek(0)
-
-    kwargs: dict[str, object] = {
-        "model": settings.psychology_voice_stt_model,
-        "file": (filename, buffered, mime_guess),
-        "temperature": 0,
-    }
-    if lang:
-        kwargs["language"] = lang
-
-    transcription = client.audio.transcriptions.create(**kwargs)
-    text = (transcription.text or "").strip()
+    lang = _whisper_language(language_hint)
+    text = llm.transcribe(data, filename=filename, language=lang, user_id=user_id, feature="psychology.voice_stt")
     guessed = lang or (language_hint.strip().lower() if language_hint and language_hint.strip() else None)
     return text, guessed
 
@@ -233,10 +200,6 @@ def synthesize_speech_mp3(text: str, *, language: LanguageLiterals, gender: str 
         raise VoiceConfigurationError("Psychology TTS provider is disabled (psychology_tts_provider=none)")
 
     return _synthesize_elevenlabs(text, language=language, gender=gender)
-
-
-def is_groq_configured() -> bool:
-    return bool((settings.groq_api_key or "").strip())
 
 
 def is_tts_configured() -> bool:

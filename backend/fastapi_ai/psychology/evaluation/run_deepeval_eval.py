@@ -3,7 +3,7 @@ from __future__ import annotations
 from statistics import fmean
 from typing import Any
 
-from psychology.evaluation.llm_keys import groq_api_key, groq_eval_model_name
+from core import llm_judge
 from psychology.evaluation.runner import EvalRuntimeRow
 
 
@@ -40,38 +40,6 @@ def _lexical_fallback(rows: list[EvalRuntimeRow], reason: str) -> dict[str, Any]
     }
 
 
-def _build_groq_deepeval_model() -> Any:
-    from deepeval.models import DeepEvalBaseLLM
-    from openai import OpenAI
-
-    key = groq_api_key()
-    model_name = groq_eval_model_name()
-
-    class GroqModel(DeepEvalBaseLLM):
-        def __init__(self, model_name: str, api_key: str) -> None:
-            self.model_name = model_name
-            self.client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
-
-        def load_model(self) -> Any:
-            return self.client
-
-        def generate(self, prompt: str, schema: Any | None = None) -> str:
-            response = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.0,
-            )
-            return str(response.choices[0].message.content or "")
-
-        async def a_generate(self, prompt: str, schema: Any | None = None) -> str:
-            return self.generate(prompt, schema=schema)
-
-        def get_model_name(self) -> str:
-            return self.model_name
-
-    return GroqModel(model_name=model_name, api_key=key)
-
-
 def run_deepeval_eval(rows: list[EvalRuntimeRow]) -> dict[str, Any]:
     try:
         from deepeval.metrics import AnswerRelevancyMetric
@@ -79,19 +47,19 @@ def run_deepeval_eval(rows: list[EvalRuntimeRow]) -> dict[str, Any]:
     except Exception as exc:
         return _lexical_fallback(rows, f"deepeval import failed: {exc!s}")
 
-    if not groq_api_key():
+    if not llm_judge.judge_configured():
         return _lexical_fallback(
             rows,
-            "GROQ_API_KEY not set. Set GROQ_API_KEY in backend/.env for DeepEval Groq judging.",
+            "Azure OpenAI is not configured. Set the AZURE_OPENAI_* values in backend/.env for DeepEval judging.",
         )
 
-    deepeval_engine = "deepeval_groq"
+    deepeval_engine = "deepeval_azure"
 
     try:
         metric = AnswerRelevancyMetric(
             threshold=0.5,
             include_reason=True,
-            model=_build_groq_deepeval_model(),
+            model=llm_judge.deepeval_judge(),
         )
     except Exception as exc:
         return _lexical_fallback(rows, f"deepeval metric init failed: {exc!s}")

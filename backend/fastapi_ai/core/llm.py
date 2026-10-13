@@ -246,3 +246,21 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
         _meter(user_id=user_id, feature=feature, tier="embedding", deployment=deployment,
                prompt_tokens=getattr(resp.usage, "prompt_tokens", 0) or 0, completion_tokens=0)
     return out
+
+
+def transcribe(audio: bytes, *, filename: str, language: str | None, user_id: int | None, feature: str) -> str:
+    _require_configured()
+    deployment = settings.azure_openai_deployment_transcribe
+    if not deployment:
+        raise AIUnavailable("Azure OpenAI transcription deployment is not configured")
+    _check_cap(user_id)
+    kwargs: dict[str, Any] = {"model": deployment, "file": (filename, audio), "temperature": 0}
+    if language:
+        kwargs["language"] = language
+    resp = _with_retry(_client().audio.transcriptions.create, **kwargs)
+    usage = getattr(resp, "usage", None)
+    # shortcut: whisper bills per minute and reports no tokens, so those calls meter as 0 and never reach the
+    # daily token cap; upgrade to a duration-based cap when speech spend matters.
+    _meter(user_id=user_id, feature=feature, tier="transcribe", deployment=deployment,
+           prompt_tokens=getattr(usage, "input_tokens", 0) or 0, completion_tokens=getattr(usage, "output_tokens", 0) or 0)
+    return (resp.text or "").strip()

@@ -395,7 +395,7 @@ export default function PsychologyPage() {
         const ch = h.speechAudioBase64Chars
         const approxBytes = typeof ch === 'number' && ch > 0 ? Math.floor((ch * 3) / 4) : null
         lines.push(`speech_audio: yes${approxBytes != null ? ` (~${approxBytes} bytes from base64)` : ''}`)
-      } else lines.push(`speech_audio: no (Groq/STT transcript only)`)
+      } else lines.push(`speech_audio: no (STT transcript only)`)
       lines.push(`emotion_hint from transcript heuristic: ${h.speech ? `${h.speech.label} · ${pct01(h.speech.confidence)}` : '(none — heuristic could not classify)'}`)
       lines.push(
         `(Voice mode sends transcript + speech_audio_base64 so the server can run audio emotion then fuse; typed chat sends text hints only unless you dictated text.)`,

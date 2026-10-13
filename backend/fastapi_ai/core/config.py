@@ -25,8 +25,6 @@ class Settings(BaseSettings):
     # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
     upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
-    # Speech (voice_service) only; all chat/vision/embedding calls go through core/llm.py.
-    groq_api_key: str = ""
     # Azure OpenAI gateway (core/llm.py). Deployment names, not model ids; empty = gateway unconfigured.
     azure_openai_endpoint: str = ""
     azure_openai_api_key: str = ""
@@ -34,6 +32,8 @@ class Settings(BaseSettings):
     azure_openai_deployment_small: str = ""
     azure_openai_deployment_large: str = ""
     azure_openai_deployment_embedding: str = ""
+    # Speech-to-text (whisper-class deployment) for the companion's voice mode; empty = voice input unavailable.
+    azure_openai_deployment_transcribe: str = ""
     # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
     ai_daily_token_cap_per_user: int = 200000
     ocr_language: str = "eng+fra+ara"
@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     psychology_kb_default_limit: int = 5
     # When true, Qdrant RAG skips `language` payload filters (English-only corpus; no keyword index needed).
     psychology_kb_english_only: bool = False
-    # Before Qdrant memory upsert, translate patient-visible strings (FR/ar/darija/mixed sessions) via Groq.
+    # Before Qdrant memory upsert, translate patient-visible strings (FR/ar/darija/mixed sessions) through the AI gateway.
     psychology_memory_translate_to_english: bool = True
     # Episodic retrieval (Qdrant): vector recall then decay + clinical boost rerank
     psychology_memory_recall_limit: int = 24
@@ -119,8 +119,7 @@ class Settings(BaseSettings):
     # Mem0 optional spike (off by default)
     mem0_enabled: bool = False
 
-    # Sanadi voice: Groq Whisper STT (GROQ_API_KEY); synthesis is ElevenLabs only (see `_sanadi_tts_provider`).
-    psychology_voice_stt_model: str = "whisper-large-v3-turbo"
+    # Sanadi voice: speech-to-text runs on AZURE_OPENAI_DEPLOYMENT_TRANSCRIBE; synthesis is ElevenLabs only.
     psychology_voice_max_upload_bytes: int = 10 * 1024 * 1024
     # ``none`` disables synthesis; anything else is normalized to elevenlabs.
     psychology_tts_provider: str = "elevenlabs"

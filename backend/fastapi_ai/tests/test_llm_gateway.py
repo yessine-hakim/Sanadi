@@ -301,3 +301,62 @@ def test_none_content_logs_finish_reason_and_returns_empty(client, caplog):
     client.chat.completions.create.return_value = _completion(None, finish_reason="content_filter")
     assert _chat().text == ""
     assert "content_filter" in caplog.text
+
+
+def _transcription(text="salam", usage=None):
+    return SimpleNamespace(text=text, usage=usage)
+
+
+@pytest.fixture
+def stt(monkeypatch, client):
+    monkeypatch.setattr(settings, "azure_openai_deployment_transcribe", "dep-stt")
+    client.audio.transcriptions.create.return_value = _transcription()
+    return client.audio.transcriptions.create
+
+
+def test_transcribe_uses_the_transcribe_deployment_and_language(stt, usage):
+    out = llm.transcribe(b"RIFF", filename="a.webm", language="ar", user_id=1, feature="stt")
+    assert out == "salam"
+    kw = stt.call_args.kwargs
+    assert kw["model"] == "dep-stt" and kw["language"] == "ar" and kw["temperature"] == 0
+    assert kw["file"] == ("a.webm", b"RIFF")
+    usage.record.assert_called_once_with(
+        user_id=1, feature="stt", tier="transcribe", deployment="dep-stt", prompt_tokens=0, completion_tokens=0
+    )
+
+
+def test_transcribe_without_a_language_omits_the_parameter(stt):
+    llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt")
+    assert "language" not in stt.call_args.kwargs
+
+
+def test_transcribe_strips_whitespace(stt):
+    stt.return_value = _transcription("  bonjour \n")
+    assert llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt") == "bonjour"
+
+
+def test_transcribe_records_tokens_when_the_model_reports_them(stt, usage):
+    stt.return_value = _transcription(usage=SimpleNamespace(input_tokens=30, output_tokens=4))
+    llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt")
+    assert usage.record.call_args.kwargs["prompt_tokens"] == 30
+    assert usage.record.call_args.kwargs["completion_tokens"] == 4
+
+
+def test_transcribe_requires_a_transcribe_deployment(monkeypatch, client):
+    monkeypatch.setattr(settings, "azure_openai_deployment_transcribe", "")
+    with pytest.raises(llm.AIUnavailable):
+        llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt")
+    client.audio.transcriptions.create.assert_not_called()
+
+
+def test_transcribe_over_cap_raises_before_calling_azure(stt, usage):
+    usage.today.return_value = 100
+    with pytest.raises(llm.AIQuotaExceeded):
+        llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt")
+    stt.assert_not_called()
+
+
+def test_transcribe_retries_once_on_a_timeout(stt):
+    stt.side_effect = [_timeout(), _transcription("ok")]
+    assert llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt") == "ok"
+    assert stt.call_count == 2

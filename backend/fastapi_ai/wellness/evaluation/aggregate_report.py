@@ -51,7 +51,7 @@ def run_full_evaluation(
     fail_on_thresholds: bool = False,
     judge_provider: str = "auto",
 ) -> dict[str, Any]:
-    """*judge_provider*: ``auto`` uses Groq when ``GROQ_API_KEY`` is set, else OpenAI if configured."""
+    """*judge_provider*: ``auto`` uses the Azure deployment when configured, else OpenAI if configured."""
     _load_backend_dotenv()
     samples:      list[WellnessEvalSample]     = load_eval_samples(dataset_path)
     runtime_rows: list[WellnessEvalRuntimeRow] = build_runtime_rows(samples)

@@ -10,13 +10,11 @@ From `backend/fastapi_ai`:
 
 `python scripts/run_sanadi_evaluation.py`
 
-### Evaluator key and model
+### Setup and judge model
 
-- Set `GROQ_API_KEY` in `backend/.env`.
-- Optional model override:
-  - `SANADI_EVAL_GROQ_MODEL` (default `llama-3.3-70b-versatile`)
-
-Both RAGAS and DeepEval judges use Groq in the current implementation.
+- Install the evaluation packages: `pip install -r requirements-eval.txt` (they are not in `requirements.txt`).
+- Set the `AZURE_OPENAI_*` values in `backend/.env`. Both the RAGAS and DeepEval judges use the
+  `AZURE_OPENAI_DEPLOYMENT_LARGE` deployment; without them the run falls back to lexical scoring and says why.
 
 Optional flags:
 - `--dataset <path>` custom JSONL dataset
