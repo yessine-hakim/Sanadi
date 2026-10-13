@@ -19,9 +19,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     # Shared secret for Django -> FastAPI service calls that carry no user JWT
     # (monitoring fusion refresh, agent coordination, wellness plan generation).
-    # Matches Django's INTERNAL_API_KEY default so existing .env files without
-    # this var keep working locally; override both in production.
-    internal_api_key: str = "dev-internal-key"
+    # No default on purpose: unset means every internal route returns 401.
+    # Set the same INTERNAL_API_KEY in Django's and FastAPI's environment.
+    internal_api_key: str = ""
     # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
     upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
