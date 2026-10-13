@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from documents.access import can_access_patient_documents, parse_patient_pk
+from documents.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink, PatientDoctorLink, User, UserRole
 
@@ -20,30 +21,6 @@ from .models import Appointment, AppointmentSlot, DoctorAvailability, FamilyUpda
 
 
 # ── Shared helpers ────────────────────────────────────────────────────────────
-
-def _resolve_patient_scope(user, raw_patient_id: str | None) -> tuple[list[int] | None, Response | None]:
-    role = getattr(user, "role", None)
-    if raw_patient_id:
-        patient_id = parse_patient_pk(raw_patient_id)
-        if patient_id is None:
-            return None, Response({"detail": "patient_id must be a positive integer"}, status=status.HTTP_400_BAD_REQUEST)
-        if not can_access_patient_documents(user, patient_id):
-            return None, Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
-        return [patient_id], None
-
-    if role == UserRole.PATIENT:
-        return [int(user.pk)], None
-    if role == UserRole.DOCTOR:
-        return patient_ids_for_doctor(user), None
-    if role == UserRole.CAREGIVER:
-        ids = list(
-            PatientCaregiverLink.objects.filter(caregiver=user, status="accepted")
-            .values_list("patient_id", flat=True)
-            .distinct()
-        )
-        return ids, None
-    return [], None
-
 
 def _user_display(u: User | None) -> str:
     if u is None:
@@ -862,7 +839,7 @@ class MyAvailabilityView(APIView):
         if not isinstance(raw_schedule, list):
             return Response({"detail": "schedule must be an array."}, status=status.HTTP_400_BAD_REQUEST)
 
-        slot_duration_min = int(request.data.get("slot_duration_min") or 30)
+        slot_duration_min = parse_int(request.data.get("slot_duration_min"), 30)
         if slot_duration_min < 5 or slot_duration_min > 480:
             return Response({"detail": "slot_duration_min must be between 5 and 480."}, status=status.HTTP_400_BAD_REQUEST)
 

@@ -33,6 +33,7 @@ from rest_framework.views import APIView
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from documents.access import can_access_patient_documents, parse_patient_pk
+from documents.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
@@ -40,30 +41,6 @@ from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan,
 FASTAPI_BASE = getattr(settings, "AI_SERVICE_URL", "http://localhost:8001")
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-
-
-def _resolve_patient_scope(user, raw_patient_id: str | None) -> tuple[list[int] | None, Response | None]:
-    role = getattr(user, "role", None)
-    if raw_patient_id:
-        patient_id = parse_patient_pk(raw_patient_id)
-        if patient_id is None:
-            return None, Response({"detail": "patient_id must be a positive integer"}, status=status.HTTP_400_BAD_REQUEST)
-        if not can_access_patient_documents(user, patient_id):
-            return None, Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
-        return [patient_id], None
-
-    if role == "patient":
-        return [int(user.pk)], None
-    if role == "doctor":
-        return patient_ids_for_doctor(user), None
-    if role == "caregiver":
-        ids = list(
-            PatientCaregiverLink.objects.filter(caregiver=user, status="accepted")
-            .values_list("patient_id", flat=True)
-            .distinct()
-        )
-        return ids, None
-    return [], None
 
 
 
@@ -77,7 +54,7 @@ class ExercisePlanListView(APIView):
         if not patient_ids:
             return Response({"items": [], "total": 0})
 
-        limit = min(max(int(request.query_params.get("limit", "20")), 1), 200)
+        limit = min(max(parse_int(request.query_params.get("limit"), 20), 1), 200)
         sessions = (
             ExerciseSession.objects.filter(patient_id__in=patient_ids)
             .select_related("patient")
@@ -153,8 +130,8 @@ def _build_wellness_profile(patient, request_data: dict) -> dict:
         "target_fat_g":          float(goal_obj.target_fat_g) if goal_obj else None,
         "fitness_level":         request_data.get("fitness_level", "beginner"),
         "goal":                  request_data.get("goal", "maintenance"),
-        "sessions_per_week":     int(request_data.get("sessions_per_week", 3)),
-        "minutes_per_session":   int(request_data.get("minutes_per_session", 30)),
+        "sessions_per_week":     parse_int(request_data.get("sessions_per_week"), 3),
+        "minutes_per_session":   parse_int(request_data.get("minutes_per_session"), 30),
         "available_equipment":   request_data.get("available_equipment", ["none"]),
         "injuries_or_limits":    request_data.get("injuries_or_limits", []),
         "week_start":            week_start.isoformat(),

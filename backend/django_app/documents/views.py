@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import status, serializers
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +14,8 @@ from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerialize
 from .access import can_access_patient_documents, parse_patient_pk, patient_exists
 from .services.pipeline import process_document_upload
 from .services.storage import create_download_payload
+
+logger = logging.getLogger(__name__)
 
 
 class MeView(APIView):
@@ -169,6 +173,7 @@ class DocumentListCreateView(APIView):
         if not can_access_patient_documents(request.user, patient_id):
             return Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
 
+        doc = None
         try:
             mime_type = file.content_type
             original_filename = file.name
@@ -197,10 +202,14 @@ class DocumentListCreateView(APIView):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except FileExistsError as e:
             return Response({"detail": str(e)}, status=status.HTTP_409_CONFLICT)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).error(f"Upload failed: {str(e)}", exc_info=True)
-            return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except ValueError as e:
+            # Raised by the pipeline for a bad type or size; the message is ours and safe to show.
+            if doc is not None:
+                doc.delete()
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            logger.exception("Document upload failed")
+            return Response({"detail": "Upload failed."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class DocumentDetailView(APIView):
@@ -230,8 +239,11 @@ class DocumentDownloadView(APIView):
                 as_attachment=True,
                 filename=payload["filename"],
             )
-        except Exception as e:
-            return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except FileNotFoundError:
+            return Response({"detail": "File not found."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception:
+            logger.exception("Document read failed")
+            return Response({"detail": "Could not read the document."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class DocumentPreviewView(APIView):
@@ -250,5 +262,8 @@ class DocumentPreviewView(APIView):
                 filename=payload["filename"],
                 content_type=doc.mime_type,
             )
-        except Exception as e:
-            return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except FileNotFoundError:
+            return Response({"detail": "File not found."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception:
+            logger.exception("Document read failed")
+            return Response({"detail": "Could not read the document."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
