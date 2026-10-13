@@ -163,7 +163,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
 
         unit = lab.get("unit") if isinstance(lab.get("unit"), str) and lab.get("unit").strip() else None
         normalized_name = _normalize_lab_name(test_name)
-        obs_date_str = observed_at.date().isoformat()
+        obs_date_str = django_timezone.localtime(observed_at).date().isoformat()
         dedupe_key = (normalized_name, obs_date_str, (unit or "").lower())
         
         if dedupe_key in seen_in_current_batch:

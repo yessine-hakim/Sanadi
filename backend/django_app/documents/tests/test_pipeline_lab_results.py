@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -119,3 +120,44 @@ class PipelineLabResultPersistenceTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].value, "80.2")
         self.assertEqual(rows[0].unit, "µmol/L")
+
+    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.httpx.Client")
+    def test_undated_lab_reprocessed_late_in_utc_day_updates_in_place(
+        self,
+        mock_client_class: Mock,
+        mock_upload_medical_file: Mock,
+    ) -> None:
+        # 23:30 UTC is 00:30 the next day in Africa/Tunis: the UTC and local dates differ.
+        MedicalDocument.objects.filter(pk=self.doc.pk).update(
+            created_at=datetime(2026, 3, 31, 23, 30, tzinfo=timezone.utc)
+        )
+        self.doc.refresh_from_db()
+
+        def response_for(value: str) -> Mock:
+            response = Mock()
+            response.json.return_value = {
+                "raw_ocr_text": f"CREATININE {value} mg/L",
+                "extracted_json": {
+                    "document_type": "lab_report",
+                    "labs": [{"name": "Creatinine", "value": value, "unit": "mg/L"}],
+                },
+                "extracted_json_rules": {"document_type": "lab_report"},
+                "field_evidence": {},
+                "status": "ok",
+            }
+            response.raise_for_status.return_value = None
+            return response
+
+        mock_client = Mock()
+        mock_client.__enter__ = Mock(return_value=mock_client)
+        mock_client.__exit__ = Mock(return_value=None)
+        mock_client.post.side_effect = [response_for("8.1"), response_for("9.4")]
+        mock_client_class.return_value = mock_client
+
+        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        process_document_upload(self.doc, b"%PDF", "application/pdf")
+
+        rows = list(PatientLabResult.objects.filter(source_document=self.doc))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].value, "9.4")
