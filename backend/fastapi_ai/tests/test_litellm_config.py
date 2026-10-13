@@ -19,9 +19,8 @@ def test_example_defines_every_alias_the_code_uses():
         settings.llm_model_large,
         settings.llm_model_embedding,
         settings.llm_model_transcribe,
-        "sanadi-groq",
     }
-    assert needed <= names
+    assert names == needed
 
 
 def test_example_has_no_literal_credentials():
@@ -71,8 +70,13 @@ def test_litellm_env_example_holds_only_proxy_vars():
         for line in (ROOT / "backend" / "litellm.env.example").read_text(encoding="utf-8").splitlines()
         if "=" in line and not line.lstrip().startswith("#")
     }
-    assert {"LITELLM_MASTER_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "GROQ_API_KEY"} <= keys
+    assert {"LITELLM_MASTER_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"} <= keys
     assert not any(k == "DATABASE_URL" or k.startswith(("DJANGO", "JWT", "INTERNAL")) for k in keys)
+
+
+def test_proxy_env_example_has_no_groq_key():
+    text = (ROOT / "backend" / "litellm.env.example").read_text(encoding="utf-8")
+    assert "GROQ_API_KEY" not in text
 
 
 def test_app_env_example_holds_no_provider_keys():
