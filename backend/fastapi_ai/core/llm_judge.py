@@ -1,4 +1,4 @@
-"""Judge models for the offline evaluation harnesses (DeepEval, RAGAS), served by the Azure OpenAI deployment
+"""Judge models for the offline evaluation harnesses (DeepEval, RAGAS), served by the same LiteLLM proxy alias
 the product itself uses. Needs the packages in requirements-eval.txt; importing this module does not."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ def deepeval_judge() -> Any:
 
     class GatewayJudge(DeepEvalBaseLLM):
         def load_model(self) -> str:
-            return settings.azure_openai_deployment_large
+            return settings.llm_model_large
 
         # No `schema` parameter on purpose: DeepEval then retries without it and parses JSON from the reply.
         def generate(self, prompt: str) -> str:
@@ -33,19 +33,18 @@ def deepeval_judge() -> Any:
             return res.text
 
         def get_model_name(self) -> str:
-            return f"azure:{settings.azure_openai_deployment_large}"
+            return f"gateway:{settings.llm_model_large}"
 
     return GatewayJudge()
 
 
 def langchain_judge() -> Any:
-    """For RAGAS. Calls Azure directly through LangChain, so these calls are not metered by the gateway."""
-    from langchain_openai import AzureChatOpenAI
+    """For RAGAS. Calls the LiteLLM proxy directly through LangChain, so these calls are not metered by the gateway."""
+    from langchain_openai import ChatOpenAI
 
-    return AzureChatOpenAI(
-        azure_endpoint=settings.azure_openai_endpoint,
-        api_key=settings.azure_openai_api_key,
-        api_version=settings.azure_openai_api_version,
-        azure_deployment=settings.azure_openai_deployment_large,
+    return ChatOpenAI(
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        model=settings.llm_model_large,
         temperature=0.0,
     )

@@ -1,4 +1,4 @@
-"""Azure OpenAI gateway: every model call in FastAPI goes through chat / achat / embed."""
+"""LLM gateway (LiteLLM proxy): every model call in FastAPI goes through chat / achat / embed."""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ Tier = Literal["small", "large"]
 _TIMEOUT_S = 120.0
 _DB_TIMEOUT_S = 2  # a dead DB behind a live pool must not stall every model call for the pool's 30 s default
 _EMBED_BATCH = 64
-_RETRY_DELAY_S = 2.0  # a rate-limited deployment needs a moment; an instant retry just fails again
+_RETRY_DELAY_S = 2.0  # a rate-limited model needs a moment; an instant retry just fails again
 # Timeouts and 429s are transient; anything else from the SDK fails fast.
 _RETRYABLE = (openai.APITimeoutError, openai.RateLimitError)
 
-_c: openai.AzureOpenAI | None = None
+_c: openai.OpenAI | None = None
 
 
 class AIQuotaExceeded(Exception):
@@ -47,28 +47,27 @@ class ChatResult:
 def is_configured() -> bool:
     s = settings
     return bool(
-        s.azure_openai_endpoint
-        and s.azure_openai_api_key
-        and s.azure_openai_deployment_small
-        and s.azure_openai_deployment_large
+        s.llm_base_url
+        and s.llm_api_key
+        and s.llm_model_small
+        and s.llm_model_large
     )
 
 
 def _client_kwargs() -> dict[str, Any]:
     return dict(
-        azure_endpoint=settings.azure_openai_endpoint,
-        api_key=settings.azure_openai_api_key,
-        api_version=settings.azure_openai_api_version,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
         timeout=_TIMEOUT_S,
         max_retries=0,  # retry policy lives here, not in the SDK
     )
 
 
-def _client() -> openai.AzureOpenAI:
+def _client() -> openai.OpenAI:
     global _c
     if _c is None:
         try:
-            _c = openai.AzureOpenAI(**_client_kwargs())
+            _c = openai.OpenAI(**_client_kwargs())
         except (openai.OpenAIError, ValueError) as exc:
             raise _unavailable(exc) from exc
     return _c
@@ -129,7 +128,7 @@ def _meter(**row: Any) -> None:
 
 def _require_configured() -> None:
     if not is_configured():
-        raise AIUnavailable("Azure OpenAI is not configured")
+        raise AIUnavailable("LLM gateway is not configured")
 
 
 def _build_request(
@@ -140,7 +139,7 @@ def _build_request(
     temperature: float | None,
     max_tokens: int | None,
 ) -> dict[str, Any]:
-    deployment = settings.azure_openai_deployment_large if tier == "large" else settings.azure_openai_deployment_small
+    deployment = settings.llm_model_large if tier == "large" else settings.llm_model_small
     msgs = [dict(m) for m in messages]
     if images:
         last = next((m for m in reversed(msgs) if m.get("role") == "user"), None)
@@ -171,7 +170,7 @@ def _result(resp: Any, deployment: str) -> ChatResult:
 
 
 def _unavailable(exc: Exception) -> AIUnavailable:
-    logger.warning("Azure OpenAI call failed: %s", exc)
+    logger.warning("LLM gateway call failed: %s", exc)
     return AIUnavailable(str(exc))
 
 
@@ -182,7 +181,7 @@ def _with_retry(fn, **kwargs):
         except _RETRYABLE as exc:
             if attempt == 2:
                 raise _unavailable(exc) from exc
-            logger.info("Azure OpenAI transient error, retrying once: %s", exc)
+            logger.info("LLM gateway transient error, retrying once: %s", exc)
             _sleep(_RETRY_DELAY_S)
         except openai.OpenAIError as exc:
             raise _unavailable(exc) from exc
@@ -232,9 +231,9 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
     if not texts:
         return []
     _require_configured()
-    deployment = settings.azure_openai_deployment_embedding
+    deployment = settings.llm_model_embedding
     if not deployment:
-        raise AIUnavailable("Azure OpenAI embedding deployment is not configured")
+        raise AIUnavailable("LLM gateway embedding model is not configured")
     _check_cap(user_id)
     out: list[list[float]] = []
     for i in range(0, len(texts), _EMBED_BATCH):
@@ -250,9 +249,9 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
 
 def transcribe(audio: bytes, *, filename: str, language: str | None, user_id: int | None, feature: str) -> str:
     _require_configured()
-    deployment = settings.azure_openai_deployment_transcribe
+    deployment = settings.llm_model_transcribe
     if not deployment:
-        raise AIUnavailable("Azure OpenAI transcription deployment is not configured")
+        raise AIUnavailable("LLM gateway transcription model is not configured")
     _check_cap(user_id)
     kwargs: dict[str, Any] = {"model": deployment, "file": (filename, audio), "temperature": 0}
     if language:
