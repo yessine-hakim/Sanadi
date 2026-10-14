@@ -30,7 +30,7 @@ if str(_FASTAPI_ROOT) not in sys.path:
 
 from dotenv import load_dotenv
 
-load_dotenv(_BACKEND_ROOT / ".env", override=True)
+load_dotenv(_BACKEND_ROOT / ".env")
 
 
 def main() -> int:

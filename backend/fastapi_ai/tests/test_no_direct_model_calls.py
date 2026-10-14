@@ -1,4 +1,5 @@
 """Guard: model SDKs / endpoints live only in core/llm.py (the AI gateway)."""
+import ast
 import re
 import subprocess
 from pathlib import Path
@@ -153,3 +154,38 @@ def test_hygiene_scan_skips_a_tracked_file_deleted_in_the_working_tree(tmp_path)
     (tmp_path / "backend").mkdir()
     (tmp_path / "backend" / "ok.py").write_text("kids\n")
     assert find_removed_terms(["backend/gone.py", "backend/ok.py"], tmp_path) == ["backend/ok.py:1: kids"]
+
+
+# --- Environment variables must beat .env: load_dotenv(..., override=True) is forbidden ---
+THIS_FILE = Path(__file__).resolve()  # spells the term in the planted-case test below
+
+
+def find_dotenv_overrides(root: Path, skip: Path | None = None) -> list[str]:
+    bad = []
+    for path in root.rglob("*.py"):
+        if SKIP_DIRS & set(path.relative_to(root).parts) or path.resolve() == skip:
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name == "load_dotenv" and any(
+                k.arg == "override" and not (isinstance(k.value, ast.Constant) and k.value.value is False)
+                for k in node.keywords
+            ):
+                bad.append(f"{path.relative_to(root).as_posix()}:{node.lineno}")
+    return bad
+
+
+def test_no_load_dotenv_override_true():
+    assert find_dotenv_overrides(BACKEND, skip=THIS_FILE) == []
+
+
+def test_dotenv_override_scan_flags_a_planted_call(tmp_path):
+    (tmp_path / "bad.py").write_text("from dotenv import load_dotenv\nload_dotenv(\n    '.env',\n    override=True,\n)\n")
+    (tmp_path / "ok.py").write_text("import dotenv\ndotenv.load_dotenv('.env', override=False)\ndotenv.load_dotenv('.env')\n")
+    assert find_dotenv_overrides(tmp_path) == ["bad.py:2"]

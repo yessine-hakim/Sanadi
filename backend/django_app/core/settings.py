@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Force project-local env values (backend/.env) to win over stale machine-level variables.
-load_dotenv(BASE_DIR.parent / ".env", override=True)
+load_dotenv(BASE_DIR.parent / ".env")
 
 
 def _parse_frontend_origins():

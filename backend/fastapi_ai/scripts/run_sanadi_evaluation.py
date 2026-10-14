@@ -14,7 +14,7 @@ _BACKEND_ROOT = _FASTAPI_ROOT.parent
 if str(_FASTAPI_ROOT) not in sys.path:
     sys.path.insert(0, str(_FASTAPI_ROOT))
 
-load_dotenv(_BACKEND_ROOT / ".env", override=True)
+load_dotenv(_BACKEND_ROOT / ".env")
 
 from psychology.evaluation.aggregate_report import run_full_evaluation
 from psychology.evaluation.build_eval_dataset import build_default_dataset

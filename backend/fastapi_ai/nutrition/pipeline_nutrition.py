@@ -14,8 +14,8 @@ from core import llm
 
 logger = logging.getLogger(__name__)
 
-# Load environment variables
-load_dotenv()
+# Real environment wins; .env only fills gaps. Explicit backend/.env (pydantic Settings does not export to os.environ).
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 # --- Utilities ---
 
