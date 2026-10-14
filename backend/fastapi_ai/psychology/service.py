@@ -1498,7 +1498,7 @@ class PsychologyService:
 
 
 def create_psychology_service() -> PsychologyService:
-    from psychology.db import get_connection_pool
+    from core.db import get_connection_pool
     from psychology.patient_memory import build_memory_store
     from psychology.repositories import PsqlCrisisStore, PsqlSessionStore, PsqlTrendStore
 

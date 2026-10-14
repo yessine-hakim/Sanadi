@@ -80,11 +80,9 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(_warm_psychology_caches_sync)
     await asyncio.to_thread(_retinopathy_startup_device_log_sync)
     yield
-    from psychology.db import close_pool as close_psychology_pool
-    from core.db import close_pool as close_shared_pool
+    from core.db import close_pool
 
-    close_psychology_pool()
-    close_shared_pool()
+    close_pool()
 
 
 app = FastAPI(title="Sanadi AI Engine", lifespan=lifespan)
@@ -129,7 +127,7 @@ def health() -> dict:
 
 @app.get("/health/psychology")
 def health_psychology() -> dict:
-    from psychology.db import get_connection_pool
+    from core.db import get_connection_pool
     from psychology.knowledge_ingestion import get_knowledge_base
 
     pool = get_connection_pool()

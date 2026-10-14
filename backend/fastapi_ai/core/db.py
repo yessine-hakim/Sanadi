@@ -25,7 +25,7 @@ def normalize_postgres_conninfo(url: str) -> str:
 
 
 def get_connection_pool() -> "ConnectionPool | None":
-    """Shared lazy psycopg pool against Supabase. Returns None on failure (graceful)."""
+    """Shared lazy psycopg pool for the whole FastAPI app. Returns None on failure; callers fall back (e.g. in-memory stores)."""
     global _pool, _pool_failed
     if _pool_failed:
         return None
@@ -39,17 +39,18 @@ def get_connection_pool() -> "ConnectionPool | None":
         return None
     conninfo = normalize_postgres_conninfo(settings.database_url)
     try:
-        # prepare_threshold=None: Supabase pgBouncer rejects server-side prepared statements.
+        # prepare_threshold=None: production may sit behind a transaction-pooling proxy
+        # (PgBouncer, Supabase's pooler) that does not support server-side prepared statements.
         _pool = ConnectionPool(
             conninfo=conninfo,
             min_size=1,
-            max_size=8,
+            max_size=settings.db_pool_max_size,
             kwargs={"prepare_threshold": None},
         )
-        logger.info("Shared PostgreSQL pool initialized (Supabase)")
+        logger.info("Shared PostgreSQL pool initialized (max_size=%d)", settings.db_pool_max_size)
         return _pool
     except Exception as exc:
-        logger.warning("Shared DB pool unavailable (%s)", exc)
+        logger.warning("Shared DB pool unavailable (%s); callers fall back to in-memory stores", exc)
         _pool_failed = True
         return None
 
