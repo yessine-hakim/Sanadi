@@ -25,7 +25,7 @@ Actions > Demo > Run workflow.
 
 ## Rollback
 
-Run **up** with `ref` set to an earlier commit SHA (CI must have passed for it, or tick `force`). Each deploy builds the images for that SHA; the last 3 stay on the VM, so a recent rollback rebuilds from cache.
+Run **up** with `ref` set to an earlier commit SHA (CI must have passed for it, or tick `force`). The commit must contain `deploy/remote-deploy.sh`; older commits are refused (exit 2) and the VM stays on its current checkout. Each deploy builds the images for that SHA; the last 3 stay on the VM, so a recent rollback rebuilds from cache.
 
 ## Troubleshooting
 

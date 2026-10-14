@@ -142,3 +142,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 deploy/*.sh deploy/tests/*.sh
       - run: bash deploy/tests/remote_deploy_args_test.sh
+      - run: bash deploy/tests/remote_deploy_old_commit_test.sh

@@ -26,6 +26,11 @@ if [ "${SANADI_REEXEC:-}" != "1" ]; then
     exit 3
   fi
   git fetch --prune origin
+  # An older commit has no script to re-exec into, and would strand the VM without one.
+  git cat-file -e "$SHA:deploy/remote-deploy.sh" 2>/dev/null || {
+    echo "error: $SHA predates deploy/remote-deploy.sh; cannot deploy it with this pipeline" >&2
+    exit 2
+  }
   git checkout --detach "$SHA"
   exec env SANADI_REEXEC=1 bash "$REPO/deploy/remote-deploy.sh" "$SHA"
 fi
