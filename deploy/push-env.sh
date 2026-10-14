@@ -24,4 +24,5 @@ done
 for pair in "${copies[@]}"; do
   scp -- "${pair%%:*}" "azureuser@$HOST:${pair#*:}"
 done
+ssh -- "azureuser@$HOST" 'chmod 600 ~/sanadi/backend/.env ~/sanadi/backend/litellm.env'
 echo "pushed ${#copies[@]} files to $HOST"

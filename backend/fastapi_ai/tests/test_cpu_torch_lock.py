@@ -16,7 +16,7 @@ UV_ENV = re.compile(r"\bUV_(?:TORCH_BACKEND|EXTRA_INDEX_URL|INDEX_URL|INDEX)[=\s
 def _joined(text):
     """Drop comment lines, then fold backslash line continuations (LF or CRLF) into one line."""
     text = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
-    return re.sub(r"\\r?\n\s*", " ", text)
+    return re.sub(r"\\\r?\n\s*", " ", text)
 
 
 def lock_problems(lock):

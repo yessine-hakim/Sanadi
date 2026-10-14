@@ -12,7 +12,7 @@ From `backend/fastapi_ai`:
 
 ### Setup and judge model
 
-- Install the evaluation packages: `uv sync --package sanadi-fastapi --group eval`, run in `backend/` (they are not in the default install).
+- Install the evaluation packages: `uv sync --all-packages --group dev --group eval`, run in `backend/` (they are not in the default install).
 - Set `LLM_BASE_URL` and `LLM_API_KEY` in `backend/.env` and run the LiteLLM proxy (`docker compose up litellm`). Both the RAGAS and DeepEval judges use the
   `large` alias (`LLM_MODEL_LARGE`); without them the run falls back to lexical scoring and says why.
 

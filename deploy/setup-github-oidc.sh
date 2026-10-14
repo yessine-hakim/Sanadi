@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Run ONCE from your machine (az login and gh auth login first).
 # Creates the Entra app GitHub Actions uses to start/deallocate the VM, a workflow SSH key,
-# and stores the six repository secrets the demo workflow reads. Re-runnable.
+# and stores the six repository secrets the demo workflow reads. Re-runnable, but each run generates a
+# NEW workflow SSH key and overwrites DEMO_SSH_KEY, so re-run 2-setup-vm.sh (authorized_keys) with the
+# new public key afterwards.
 # Usage: deploy/setup-github-oidc.sh <host>   (the DuckDNS name or the VM's static IP)
 set -euo pipefail
 

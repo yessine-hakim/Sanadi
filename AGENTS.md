@@ -14,7 +14,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 
 ## Where things are going
 
-- Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Next up is phase 1: lockfiles and CD.
+- Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Phase 1 (lockfiles and CD) is implemented; next up is phase 2: observability.
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
 

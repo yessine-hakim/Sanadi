@@ -61,7 +61,7 @@ Notes: an exported environment variable beats the same key in `backend/.env`. to
 Both services share one **uv workspace** in `backend/`: members `django_app` (`sanadi-django`) and `fastapi_ai` (`sanadi-fastapi`), one lock (`uv.lock`) and one venv (`backend/.venv`). Docker and CI install with `uv sync --frozen`, so the lock is what runs.
 
 - Add or remove: `uv add --package sanadi-fastapi <dep>` / `uv remove ...`, run in `backend/`. Commit `uv.lock`.
-- Offline evaluation packages (DeepEval, RAGAS): `uv sync --package sanadi-fastapi --group eval`.
+- Offline evaluation packages (DeepEval, RAGAS): `uv sync --all-packages --group dev --group eval`.
 - Upgrade policy: nothing upgrades by itself. Run `uv lock --upgrade` (or `--upgrade-package X`), review the `uv.lock` diff, and let CI test it.
 
 ---

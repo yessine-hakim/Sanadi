@@ -10,9 +10,9 @@ Run these from the repo root on your machine (Git Bash on Windows), except step 
 2. **DuckDNS:** point `sanadi.duckdns.org` at that IP.
 3. **GitHub OIDC and secrets:** `az login` and `gh auth login`, then `bash deploy/setup-github-oidc.sh sanadi.duckdns.org`. It creates the Entra app, trusts only `repo:yessine-hakim/Sanadi:ref:refs/heads/main`, grants Virtual Machine Contributor on `sanadi-rg`, and sets the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DEMO_HOST`, `DEMO_SSH_KEY` and `DEMO_SSH_KNOWN_HOSTS`. It prints the workflow public key at the end.
 4. **VM setup:** `scp deploy/2-setup-vm.sh azureuser@sanadi.duckdns.org:`, SSH in, then `bash 2-setup-vm.sh "<workflow public key>"`. It installs Docker, prints a repo deploy key (add it on GitHub as a **read-only** deploy key, then press Enter), clones the repo to `~/sanadi`, and authorizes the workflow key.
-5. **Env files:** create `backend/.env.demo` from `backend/.env.demo.example`, then `bash deploy/push-env.sh sanadi.duckdns.org`. The workflow never sees app secrets.
-6. **Model weights:** `bash deploy/sync-models.sh sanadi.duckdns.org`. Run this **before the first deploy**: weights are in neither git nor the images, and the FastAPI container fails without them. It needs `rsync` (use WSL on Windows).
-7. **Supabase:** create the project, put its transaction-pooler URL in `backend/.env.demo` (then re-run `push-env.sh`).
+5. **Supabase:** create the project and copy its transaction-pooler URL; you put it in `backend/.env.demo` in the next step.
+6. **Env files:** create `backend/.env.demo` from `backend/.env.demo.example` (including the Supabase URL; `FRONTEND_ORIGINS` lists your Vercel origin and `https://sanadi.duckdns.org`, so the Django admin can log in directly on the demo domain), then `bash deploy/push-env.sh sanadi.duckdns.org`. The workflow never sees app secrets.
+7. **Model weights:** `bash deploy/sync-models.sh sanadi.duckdns.org`. Run this **before the first deploy**: weights are in neither git nor the images, and the FastAPI container fails without them. It needs `rsync` (use WSL on Windows).
 8. **Vercel:** connect the repo, set `BACKEND_URL` and `FASTAPI_URL` to `https://sanadi.duckdns.org`.
 
 ## Demo up and down
