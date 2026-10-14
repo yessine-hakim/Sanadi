@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
 /** Cache this file locally with `pnpm fetch-sanadi-avatar` when `models.readyplayer.me` is unreachable from Node */
 const LOCAL_GL = join(process.cwd(), 'public', 'sanadi-local-avatar.glb')
 
-/** Bundled mesh when RPM is blocked and no cache; lip sync is weaker than Oculus-ready RPM exports. */
+/** Bundled mesh served when RPM is blocked and no cache exists. */
 const FALLBACK_MPFB = join(process.cwd(), 'public', '3D Avatars', 'mpfb.glb')
 
 const READY_PLAYER_ME_DEFAULT_GL =
@@ -40,7 +40,7 @@ async function serveBundledMpfbFallback(): Promise<NextResponse | null> {
       headers: {
         'Content-Type': 'model/gltf-binary',
         'Cache-Control': 'private, max-age=3600',
-        'X-Sanadi-Avatar-Source': 'public/3D Avatars/mpfb.glb (fallback — RPM unreachable, weaker lip sync)',
+        'X-Sanadi-Avatar-Source': 'public/3D Avatars/mpfb.glb (fallback — RPM unreachable)',
       },
     })
   } catch {
