@@ -1,5 +1,5 @@
 """Judge models for the offline evaluation harnesses (DeepEval, RAGAS), served by the same LiteLLM proxy alias
-the product itself uses. Needs the packages in requirements-eval.txt; importing this module does not."""
+the product itself uses. Needs the `eval` group (`uv sync --package sanadi-fastapi --group eval`); importing this module does not."""
 
 from __future__ import annotations
 

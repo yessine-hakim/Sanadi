@@ -31,7 +31,8 @@ services:
 
   django_app:
     build:
-      context: ./backend/django_app
+      context: ./backend
+      dockerfile: django_app/Dockerfile
     container_name: sanadi-django
     restart: unless-stopped
     env_file:
@@ -54,7 +55,8 @@ services:
 
   fastapi_ai:
     build:
-      context: ./backend/fastapi_ai
+      context: ./backend
+      dockerfile: fastapi_ai/Dockerfile
     container_name: sanadi-fastapi
     restart: unless-stopped
     env_file:

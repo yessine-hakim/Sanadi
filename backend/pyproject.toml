@@ -1,0 +1,13 @@
+# Virtual workspace root: one lock (uv.lock) and one venv (.venv) for both services.
+[tool.uv.workspace]
+members = ["django_app", "fastapi_ai"]
+
+# Linux (Docker, CI) gets CPU-only torch; Windows/macOS keep the default PyPI wheels.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]

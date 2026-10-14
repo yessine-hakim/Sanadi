@@ -1,9 +1,8 @@
 FROM python:3.12-slim
 
-WORKDIR /app
-
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv PATH="/opt/venv/bin:$PATH"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -12,10 +11,15 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.17 /uv /uvx /bin/
 
-COPY requirements.txt .
-RUN uv pip install --system --no-cache -r requirements.txt
+# The dependency layer depends only on the lock and the member manifests, so code edits keep it cached.
+WORKDIR /build
+COPY pyproject.toml uv.lock ./
+COPY django_app/pyproject.toml django_app/
+COPY fastapi_ai/pyproject.toml fastapi_ai/
+RUN uv sync --frozen --no-dev --no-cache --package sanadi-django --no-install-workspace
 
-COPY . .
+WORKDIR /app
+COPY django_app/ .
 
 EXPOSE 8000
 

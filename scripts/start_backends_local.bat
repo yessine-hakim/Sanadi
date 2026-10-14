@@ -9,17 +9,14 @@ if not exist backend\.env (
   exit /b 1
 )
 
-if not exist "%ROOT%\.venv\Scripts\python.exe" (
-  echo Creating virtual environment .venv ...
-  uv venv .venv
-  if errorlevel 1 goto :fail
-)
+echo [1/3] Installing backend dependencies into backend\.venv ...
+pushd backend
+uv sync --all-packages --group dev
+set "SYNC_ERR=%errorlevel%"
+popd
+if not "%SYNC_ERR%"=="0" goto :fail
 
-echo [1/3] Installing backend dependencies into .venv ...
-uv pip install -r backend\requirements.txt
-if errorlevel 1 goto :fail
-
-set "PY=%ROOT%\.venv\Scripts\python.exe"
+set "PY=%ROOT%\backend\.venv\Scripts\python.exe"
 
 docker compose up -d --wait db litellm
 if errorlevel 1 goto :fail
