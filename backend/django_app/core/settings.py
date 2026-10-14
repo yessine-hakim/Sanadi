@@ -117,13 +117,7 @@ if "fastapi_ai" in _ai_url and not Path("/.dockerenv").exists():
 AI_SERVICE_URL = _ai_url
 
 
-def _clean_url(value: str | None) -> str:
-    return (value or "").strip().rstrip("/")
-
-
-# LiteLLM proxy (OpenAI-compatible); models are logical aliases, not provider deployments.
-LLM_BASE_URL = _clean_url(os.getenv("LLM_BASE_URL"))
-LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
+# Only a label for stored results: Django makes no model calls (FastAPI talks to the LiteLLM proxy).
 LLM_MODEL_SMALL = os.getenv("LLM_MODEL_SMALL", "sanadi-small")
 FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rstrip("/")
 # Shared secret sent as X-Internal-Key on Django -> FastAPI calls that carry no
