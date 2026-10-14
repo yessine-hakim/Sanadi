@@ -66,7 +66,7 @@ async def emotion_frame(
     payload: EmotionFrameRequest,
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> EmotionFrameResponse:
-    assert_patient_access(claims, payload.patient_id)
+    await asyncio.to_thread(assert_patient_access, claims, payload.patient_id)  # sync psycopg for doctors
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(service.detect_emotion_frame, payload.patient_id, payload.frame_base64),
@@ -102,7 +102,7 @@ async def emotion_stream(websocket: WebSocket, patient_id: int) -> None:
         await websocket.close(code=1008, reason="Insufficient role permissions")
         return
     try:
-        assert_patient_access(claims, patient_id)
+        await asyncio.to_thread(assert_patient_access, claims, patient_id)
     except HTTPException:
         await websocket.close(code=1008, reason="Patient stream access denied")
         return

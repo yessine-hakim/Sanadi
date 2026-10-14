@@ -31,6 +31,7 @@ OFFLOADERS = {"to_thread", "run_in_threadpool", "run_in_executor"}
 BLOCKING_FUNCS = {
     "record_screening_and_refresh", "merge_screening_metadata_only", "predict", "infer",
     "optimize_image_for_ocr", "run_structured_extract", "run_vision_extract",
+    "assert_patient_access", "_doctor_linked_to_patient", "_caregiver_linked_to_patient",  # sync psycopg
 }
 BLOCKING_ROOTS = {"cv2", "data_access"}  # every call on these is sync I/O or CPU
 BLOCKING_DOTTED = {"cooldown.read_last_run", "cooldown.try_claim_run", "cooldown.record_run"}  # sync psycopg
@@ -100,6 +101,13 @@ def _scan_source(source: str) -> list[str]:
 
 def test_scanner_reports_planted_blocking_call_in_async_def():
     assert _scan_source('async def r():\n    service.predict(b"")\n') == ["service.predict"]
+
+
+def test_scanner_reports_bare_assert_patient_access_but_not_the_to_thread_form():
+    bare = "async def r():\n    assert_patient_access(c, 1)\n"
+    offloaded = "async def r():\n    await asyncio.to_thread(assert_patient_access, c, 1)\n"
+    assert _scan_source(bare) == ["assert_patient_access"]
+    assert _scan_source(offloaded) == []
 
 
 def test_scanner_ignores_offloaded_and_plain_def_calls():
