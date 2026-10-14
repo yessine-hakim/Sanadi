@@ -83,6 +83,8 @@ class TonguePtService:
         self._model: nn.Module | None = None
         self._grad_cam: GradCAM | None = None
         self._load_lock = Lock()
+        # GradCAM hooks + autograd are not thread-safe; routes now run in worker threads.
+        self._inference_lock = Lock()
 
     @property
     def is_loaded(self) -> bool:
@@ -132,7 +134,7 @@ class TonguePtService:
         assert self._model is not None
 
         input_tensor, _ = self.preprocess_image_bytes(image_bytes)
-        with torch.inference_mode():
+        with self._inference_lock, torch.inference_mode():
             logits = self._model(input_tensor).detach().cpu().numpy().reshape(-1)
 
         logit = float(logits[0])
@@ -153,14 +155,15 @@ class TonguePtService:
         assert self._grad_cam is not None
 
         input_tensor, rgb_np = self.preprocess_image_bytes(image_bytes)
-        with torch.inference_mode():
+        with self._inference_lock, torch.inference_mode():
             logits = self._model(input_tensor).detach().cpu().numpy().reshape(-1)
 
         probability = float(_sigmoid(logits)[0])
         prediction_index = 1 if probability >= self.threshold else 0
         prediction_label = CLASS_LABELS[prediction_index]
 
-        grayscale_cam = self._grad_cam(input_tensor=input_tensor)[0]
+        with self._inference_lock:
+            grayscale_cam = self._grad_cam(input_tensor=input_tensor)[0]
         heat = np.clip(grayscale_cam, 0.0, 1.0)
 
         heat_rgb = np.stack(

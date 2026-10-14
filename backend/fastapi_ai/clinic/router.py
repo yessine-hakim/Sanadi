@@ -131,7 +131,7 @@ def _user_id_from_claims(claims: dict) -> int:
     response_model=DFUSegmentationInferenceResponse,
     summary="Diabetic foot ulcer detection and segmentation (doctor)",
 )
-async def infer_dfu_segmentation(
+def infer_dfu_segmentation(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     threshold_auto: bool = Form(
@@ -166,7 +166,7 @@ async def infer_dfu_segmentation(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -301,7 +301,7 @@ def dfu_segmentation_model_health(
     response_model=DFUSegmentationXAIResponse,
     summary="DFU segmentation explainability overlay (doctor)",
 )
-async def dfu_segmentation_xai(
+def dfu_segmentation_xai(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     threshold_auto: bool = Form(True, description="Auto mask threshold from probability map (default)"),
@@ -314,7 +314,7 @@ async def dfu_segmentation_xai(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id must be positive.")
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 
@@ -349,7 +349,7 @@ async def dfu_segmentation_xai(
     response_model=ThermalFootInferenceResponse,
     summary="Thermal foot IR diabetes screening (doctor)",
 )
-async def infer_thermal_foot_diabetes(
+def infer_thermal_foot_diabetes(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("doctor")),
@@ -367,7 +367,7 @@ async def infer_thermal_foot_diabetes(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -454,7 +454,7 @@ def thermal_foot_model_health(
     response_model=ThermalFootGradcamResponse,
     summary="Thermal foot Grad-CAM explanation (doctor)",
 )
-async def thermal_foot_gradcam(
+def thermal_foot_gradcam(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("doctor")),
@@ -471,7 +471,7 @@ async def thermal_foot_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -518,7 +518,7 @@ async def thermal_foot_gradcam(
     response_model=RetinopathyInferenceResponse,
     summary="Diabetic retinopathy cascade V5.1 → V8 (doctor)",
 )
-async def infer_retinopathy(
+def infer_retinopathy(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("doctor")),
@@ -530,7 +530,7 @@ async def infer_retinopathy(
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 
@@ -604,7 +604,7 @@ async def infer_retinopathy(
     response_model=RetinopathyGradcamResponse,
     summary="Retinopathy explainability heatmap (doctor)",
 )
-async def retinopathy_gradcam(
+def retinopathy_gradcam(
     patient_id: int = Form(..., description="Patient record id this image belongs to"),
     image: UploadFile = File(...),
     gradcam_context: str | None = Form(
@@ -624,7 +624,7 @@ async def retinopathy_gradcam(
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 

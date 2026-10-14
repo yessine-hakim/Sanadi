@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -20,7 +21,8 @@ async def extract_document_payload(
     *,
     user_id: int | None = None,
 ) -> dict[str, Any]:
-    optimized_content, mime_type = optimize_image_for_ocr(file_bytes, mime_type)
+    # OpenCV and the LLM gateway are blocking; keep them off the event loop.
+    optimized_content, mime_type = await asyncio.to_thread(optimize_image_for_ocr, file_bytes, mime_type)
 
     ocr_payload = await extract_azure_ocr_payload(optimized_content, mime_type)
 
@@ -36,9 +38,11 @@ async def extract_document_payload(
     try:
         if use_vision:
             logger.info("Triggering Vision-based extraction due to low OCR quality or no text")
-            payload = run_vision_extract(optimized_content, mime_type, user_id=user_id)
+            payload = await asyncio.to_thread(
+                run_vision_extract, optimized_content, mime_type, user_id=user_id
+            )
         else:
-            payload = run_structured_extract(raw_ocr, user_id=user_id)
+            payload = await asyncio.to_thread(run_structured_extract, raw_ocr, user_id=user_id)
 
         llm_extracted = payload.get("extracted", {})
         field_evidence = payload.get("field_evidence", {})

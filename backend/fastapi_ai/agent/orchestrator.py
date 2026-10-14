@@ -14,6 +14,7 @@ therapy_session always run regardless of cooldown.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from agent import cooldown
@@ -37,7 +38,7 @@ async def run_coordination(patient_id: int, trigger: str) -> CoordinateResponse:
     open_crisis = int((ctx.psychology or {}).get("open_crisis") or 0)
     cooldown_gated = open_crisis <= 0 and trigger not in _NO_COOLDOWN_GATE
     if cooldown_gated:
-        last_run = cooldown.read_last_run(patient_id)
+        last_run = await asyncio.to_thread(cooldown.read_last_run, patient_id)
         if not cooldown.is_cooled_down(last_run):
             logger.info("[Orchestrator] SKIPPED patient=%s reason=cooldown last_run=%s", patient_id, last_run)
             return CoordinateResponse(
@@ -70,7 +71,7 @@ async def run_coordination(patient_id: int, trigger: str) -> CoordinateResponse:
     # Closes the read-then-write race: two concurrent gated runs for the same
     # patient can no longer both pass step 2 and both dispatch.
     if cooldown_gated:
-        claimed = cooldown.try_claim_run(patient_id, trigger)
+        claimed = await asyncio.to_thread(cooldown.try_claim_run, patient_id, trigger)
         if not claimed:
             logger.info("[Orchestrator] SKIPPED patient=%s reason=concurrent cooldown claim", patient_id)
             return CoordinateResponse(
@@ -88,7 +89,7 @@ async def run_coordination(patient_id: int, trigger: str) -> CoordinateResponse:
     # Exempt triggers never claim the cooldown window up front (they must always
     # run), so stamp it now for audit + so a later gated trigger backs off.
     if not cooldown_gated:
-        cooldown.record_run(patient_id, trigger)
+        await asyncio.to_thread(cooldown.record_run, patient_id, trigger)
 
     logger.info(
         "[Orchestrator] DONE patient=%s dispatched=%s recipients=%s",

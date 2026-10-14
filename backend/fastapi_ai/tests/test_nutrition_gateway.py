@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import json
 import os
@@ -119,11 +118,10 @@ def test_quota_exceeded_propagates_through_route(exc):
 
     profil = json.dumps({"age": 50, "weight_kg": 70, "height_cm": 170, "diabetes_type": "Type 2"})
     upload = UploadFile(file=io.BytesIO(b"x"), filename="meal.png")
-    call = nutrition_router.analyse_meal(
-        image=upload, profil=profil, claims={"sub": "3", "role": "patient", "user_id": 3}, _pipeline=Boom()
-    )
     with pytest.raises(type(exc)):
-        asyncio.run(call)
+        nutrition_router.analyse_meal(
+            image=upload, profil=profil, claims={"sub": "3", "role": "patient", "user_id": 3}, _pipeline=Boom()
+        )
 
 
 def test_get_pipeline_maps_unconfigured_to_ai_unavailable(monkeypatch):
@@ -145,9 +143,9 @@ def test_upload_is_saved_under_a_server_generated_name(monkeypatch, tmp_path):
     profil = json.dumps({"age": 50, "weight_kg": 70, "height_cm": 170, "diabetes_type": "Type 2"})
     for name in ("../../etc/x.PNG", "../../etc/x.PNG", "meal.exe"):
         upload = UploadFile(file=io.BytesIO(b"x"), filename=name)
-        asyncio.run(nutrition_router.analyse_meal(
+        nutrition_router.analyse_meal(
             image=upload, profil=profil, claims={"sub": "3", "role": "patient", "user_id": 3}, _pipeline=Recorder()
-        ))
+        )
 
     tmp_dir = (tmp_path / "tmp").resolve()
     assert all(os.path.dirname(os.path.realpath(p)) == str(tmp_dir) for p in seen)

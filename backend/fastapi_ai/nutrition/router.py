@@ -29,7 +29,7 @@ def get_pipeline():
     return pipeline
 
 @router.post("/analyse")
-async def analyse_meal(
+def analyse_meal(
     image: UploadFile = File(...),
     profil: str = Form(...),
     claims: dict = Depends(require_roles("patient", "doctor")),

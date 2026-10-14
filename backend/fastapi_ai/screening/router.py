@@ -48,7 +48,7 @@ def _patient_id_from_claims(claims: dict) -> int:
     response_model=TongueInferenceResponse,
     summary="Tongue diabetes PyTorch inference",
 )
-async def infer_tongue_diabetes(
+def infer_tongue_diabetes(
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient")),
 ) -> TongueInferenceResponse:
@@ -59,7 +59,7 @@ async def infer_tongue_diabetes(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -127,7 +127,7 @@ def tongue_model_health(
     response_model=TongueGradcamResponse,
     summary="Generate tongue Grad-CAM heatmap",
 )
-async def tongue_gradcam(
+def tongue_gradcam(
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient")),
 ) -> TongueGradcamResponse:
@@ -137,7 +137,7 @@ async def tongue_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -186,7 +186,7 @@ async def tongue_gradcam(
     response_model=CataractInferenceResponse,
     summary="Cataract severity PyTorch inference",
 )
-async def infer_cataract_severity(
+def infer_cataract_severity(
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient")),
 ) -> CataractInferenceResponse:
@@ -197,7 +197,7 @@ async def infer_cataract_severity(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -267,7 +267,7 @@ def cataract_model_health(
     response_model=CataractGradcamResponse,
     summary="Generate cataract Grad-CAM heatmap",
 )
-async def cataract_gradcam(
+def cataract_gradcam(
     image: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient")),
 ) -> CataractGradcamResponse:
@@ -277,7 +277,7 @@ async def cataract_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = await image.read()
+    raw_bytes = image.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
