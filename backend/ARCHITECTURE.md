@@ -86,11 +86,11 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 Django owns the workflow; FastAPI owns the models. A document upload is orchestrated by `documents/services/pipeline.py`, which calls the FastAPI `extraction` service over HTTP:
 
 ```
-upload → preprocessing → azure_ocr → groq_extract → merge_validate → medication_verify → persisted result
+upload → preprocessing → azure_ocr → llm_extract → merge_validate → medication_verify → persisted result
 ```
 
 - `extraction/services/azure_ocr.py` is the only OCR engine (Azure Document Intelligence `prebuilt-layout`); PDFs go to Azure as-is. If Azure is unconfigured or the call fails it raises `AIUnavailable`, which surfaces as HTTP 503 rather than an empty result.
-- `groq_extract.py` turns raw OCR text into structured fields via an LLM call.
+- `llm_extract.py` turns raw OCR text into structured fields via an LLM call.
 - `merge_validate.py` reconciles OCR + LLM output; `medication_verify.py` cross-checks extracted medications.
 - Django's `documents/services/medication_verify.py` and `access.py` handle the DB-side persistence and per-role read access.
 

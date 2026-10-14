@@ -13,7 +13,7 @@ The pipeline employs a **hybrid architecture** that has been strictly optimized 
 ### Key Capabilities
 - **Specialized Classification**: Binary classification (Prescription vs. Lab Report) ensures high-fidelity extraction without the overhead of generic "vitals" logic.
 - **Azure-Only OCR**: Azure Document Intelligence is the single OCR engine. If it is unconfigured or fails, the request fails loudly (HTTP 503) instead of returning empty text.
-- **Multimodal LLM Rescue**: Uses Vision-Language Models (Groq Llama-3.2-Vision) if standard OCR yields low-quality text.
+- **Multimodal LLM Rescue**: Uses Vision-Language Models (the `sanadi-small` alias on the LLM gateway) if standard OCR yields low-quality text.
 - **Longitudinal Persistence**: "Update vs. Create" logic (Upsert) ensures that scanned documents update existing medication regimens and lab trends instead of creating duplicates.
 - **Clinical Verification**: Automated lookup via National Library of Medicine (RxNorm) with support for qualitative *Instructions* and *Out-of-range* lab flagging.
 
@@ -33,18 +33,18 @@ flowchart TD
     C["Azure Document Intelligence<br/>prebuilt-layout<br/>(unavailable: HTTP 503)"]
     C --> F{"OCR quality<br/>acceptable?"}
 
-    F -- "Low confidence" --> G["Vision Rescue<br/>Groq Llama-3.2-Vision<br/>image → text"]
+    F -- "Low confidence" --> G["Vision Rescue<br/>LLM gateway (sanadi-small)<br/>image → text"]
     F -- "OK" --> H
 
     G --> K
 
     H{"Dual-path<br/>extraction"}
     H --> I["Deterministic Rules<br/>Regex for Lab Units · Reference Ranges · Dates"]
-    H --> J["LLM Structured Parsing<br/>Groq Llama-3.3-70b<br/>Prescription Details · Lab Test Names · Instructions"]
+    H --> J["LLM Structured Parsing<br/>LLM gateway (sanadi-small)<br/>Prescription Details · Lab Test Names · Instructions"]
 
     I --> L["Merge & Validate<br/>Conflict resolution: rules override LLM"]
     J --> L
-    K["Groq Vision Extract<br/>Skips rules + LLM paths"] --> L
+    K["LLM Vision Extract<br/>Skips rules + LLM paths"] --> L
 
     L --> M["Clinical Verification<br/>RxNorm API lookup · RxCUI Mapping<br/>LLM tie-breaker for ambiguous drugs"]
 
@@ -67,7 +67,7 @@ flowchart TD
 - **Azure Engine**: Primary choice, utilizing `prebuilt-layout` for structural accuracy.
 - **Failure Semantics**: Missing credentials or an SDK failure raise `AIUnavailable` (mapped to HTTP 503). A page Azure reads successfully but finds empty is not an error.
 - **PDFs**: Sent to Azure directly with their bytes and `application/pdf` content type.
-- **Vision Rescue**: If OCR yields no or low-quality text on an image, a multimodal Llama model interprets the image directly.
+- **Vision Rescue**: If OCR yields no or low-quality text on an image, the multimodal LLM interprets the image directly.
 
 ### 3. Dual-Path Extraction
 The pipeline splits into deterministic and probabilistic workflows:
@@ -76,8 +76,8 @@ The pipeline splits into deterministic and probabilistic workflows:
 - Focused on high-precision numerical values: *Lab units, Reference ranges, and Document dates*.
 - Serves as the grounded "source of truth" to prevent LLM hallucinations on lab values.
 
-#### B. LLM Structured Parsing (`groq_extract.py`)
-- Uses Groq (Llama-3.3-70b) to extract complex text fields: *Medication name, instructions (directions), lab test names*.
+#### B. LLM Structured Parsing (`llm_extract.py`)
+- Uses the `sanadi-small` alias on the LLM gateway (`core/llm.py`) to extract complex text fields: *Medication name, instructions (directions), lab test names*.
 - Specifically trained (via few-shot prompts) to capture medication directions (e.g., *"Take after meals"*) as qualitative strings.
 
 ### 4. Clinical Verification (`medication_verify.py`)

@@ -1,6 +1,6 @@
 # Sanadi Care Coordination Agent — Architecture
 
-This document describes the **care coordination agent** under `backend/fastapi_ai/agent/`. It is a **multi-agent, single-orchestrator** pipeline, all running in-process: a **ContextAgent** reads allowed patient data directly from the shared DB pool, a **RiskReasoner** Groq LLM (**`llama-3.3-70b-versatile`** by default) produces structured coordination output, and a **DispatchAgent** deterministically routes the pre-drafted messages to the right recipients and writes them.
+This document describes the **care coordination agent** under `backend/fastapi_ai/agent/`. It is a **multi-agent, single-orchestrator** pipeline, all running in-process: a **ContextAgent** reads allowed patient data directly from the shared DB pool, a **RiskReasoner** LLM (the **`sanadi-large`** alias on the LLM gateway) produces structured coordination output, and a **DispatchAgent** deterministically routes the pre-drafted messages to the right recipients and writes them.
 
 ---
 
@@ -180,7 +180,7 @@ The **system prompt** restricts scope to nutrition/activity + psychology and for
 
 ## 9. DispatchAgent (`agents/dispatch_agent.py`)
 
-**No LLM.** Recipient selection is fixed, deterministic Python — it used to be a second Groq model (`llama-3.1-8b-instant`) running a tool-calling loop, but its own system prompt said "do not modify the messages, dispatch them verbatim" and the routing rules were already fully deterministic ("if `caregiver_update` is set and caregivers exist, dispatch once per caregiver..."). That's an if/else over data already in hand, not a judgment call — so it added latency, Groq spend, and a failure mode (the model would occasionally double-emit a tool call for the same caregiver, which is why a duplicate-call dedup step used to exist here) for zero decision-quality benefit.
+**No LLM.** Recipient selection is fixed, deterministic Python — it used to be a second LLM call running a tool-calling loop, but its own system prompt said "do not modify the messages, dispatch them verbatim" and the routing rules were already fully deterministic ("if `caregiver_update` is set and caregivers exist, dispatch once per caregiver..."). That's an if/else over data already in hand, not a judgment call — so it added latency, LLM spend, and a failure mode (the model would occasionally double-emit a tool call for the same caregiver, which is why a duplicate-call dedup step used to exist here) for zero decision-quality benefit.
 
 **Rules (`_build_calls`):** dispatch `patient_nudge` to the patient; one message per caregiver (deduplicated by id) if `caregiver_update` is set and caregivers exist; doctor message if `doctor_summary` is set and a doctor is linked. Messages are sent verbatim — no rewriting.
 

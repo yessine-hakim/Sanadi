@@ -11,8 +11,8 @@ It runs in the **`backend/fastapi_ai`** service (FastAPI) with:
 
 - real-time emotion inference (face, speech, text), using Hugging Face Inference where configured or local pipelines,
 - deterministic distress fusion and mental-state classification,
-- CBT-oriented RAG (dynamic top‑k, hybrid rerank with mental-state topic boost) + Groq LLM response generation,
-- Qdrant episodic memory, optional Groq translation before memory upsert, session-end consolidation into **`semantic_profile_json`** on **`PsychologyProfile`**,
+- CBT-oriented RAG (dynamic top‑k, hybrid rerank with mental-state topic boost) + LLM response generation (gateway alias `sanadi-large`),
+- Qdrant episodic memory, optional LLM translation before memory upsert, session-end consolidation into **`semantic_profile_json`** on **`PsychologyProfile`**,
 - crisis safety gating and physician-review controls,
 - session, trends, crisis, and KB observability endpoints,
 - offline evaluation harness (RAGAS + DeepEval; provider keys via env),
@@ -32,7 +32,7 @@ This document matches the code under **`backend/fastapi_ai/psychology/`** and Dj
 | Core | `PsychologyService` in `psychology/service.py`; `create_psychology_service()` wires DB-backed or in-memory stores |
 | Knowledge / RAG | `QdrantKnowledgeBase` in `psychology/knowledge_ingestion.py`; dynamic `k` via `psychology/kb_retrieval.py` |
 | Episodic memory | Qdrant collection **`qdrant_collection_memory`** (`patient_memory` by default); decay + clinical rerank in `psychology/patient_memory.py` |
-| Session consolidation | `psychology/memory_consolidation.py` (Groq); model **`psychology_consolidation_model`** (default `llama-3.1-8b-instant`). When **`psychology_consolidation_defer`** is true and Postgres is used, consolidation runs after the HTTP response (background) for snappier session end. |
+| Session consolidation | `psychology/memory_consolidation.py` (LLM gateway, alias **`sanadi-small`**). When **`psychology_consolidation_defer`** is true and Postgres is used, consolidation runs after the HTTP response (background) for snappier session end. |
 | Persistence | PostgreSQL via `psychology/repositories.py` → Django tables (`psychology_*`); in-memory stores if the pool is unavailable |
 | Safety | Crisis probability + triggers + logging + **`physician_review_required`** on profile |
 | Voice | `psychology/voice_service.py` — speech-to-text through the LLM gateway (`core.llm.transcribe`, LiteLLM proxy) |
@@ -134,8 +134,7 @@ Orchestrated in **`_therapy_reply_multimodal()`**:
 ### LLM choice (production default)
 
 - **Therapy:** **`llm_model_large`** — alias **`sanadi-large`**, resolved by the LiteLLM proxy (JSON mode for structured replies).
-- **Consolidation:** **`psychology_consolidation_model`** — default **`llama-3.1-8b-instant`**.
-- **Platform vision (other modules):** **`groq_vision_model`** — default **`llama-3.2-11b-vision-preview`**. Sanadi chat uses text + optional face-derived signals from **`/psychology/emotion/frame`** and fusion, not this vision endpoint in **`llm_therapy.py`**.
+- **Consolidation and memory translation:** **`llm_model_small`** — alias **`sanadi-small`**.
 
 ### LLM JSON contract (internal)
 
@@ -212,9 +211,9 @@ Language filter: unless **`psychology_kb_english_only`** is true, search can con
 - With pool: **`PsqlSessionStore`**, **`PsqlCrisisStore`**, **`PsqlTrendStore`** → Django-aligned tables (**`PsychologySession`**, **`PsychologyMessage`**, **`PsychologyCrisisEvent`**, **`PsychologyEmotionLog`**, **`PsychologyProfile`**, …).
 - Without pool: in-memory stores (dev only).
 
-**Episodic memory:** **`build_memory_store()`** in **`patient_memory.py`**, tuned by **`psychology_memory_*`**. Session turns use **`psychology_memory_search_limit`** (bounded in code between 3 and 12). Optional **English translation** before Qdrant upsert: **`psychology_memory_translate_to_english`** (Groq).
+**Episodic memory:** **`build_memory_store()`** in **`patient_memory.py`**, tuned by **`psychology_memory_*`**. Session turns use **`psychology_memory_search_limit`** (bounded in code between 3 and 12). Optional **English translation** before Qdrant upsert: **`psychology_memory_translate_to_english`** (LLM, `sanadi-small`).
 
-**Session end:** **`run_session_consolidation()`** updates **`semantic_profile_json`** and may set **`physician_review_required`**. **`mem0_enabled`** in config is reserved: when true, consolidation still uses the native Groq path and only logs that Mem0 was requested (**`memory_consolidation.py`**).
+**Session end:** **`run_session_consolidation()`** updates **`semantic_profile_json`** and may set **`physician_review_required`**. **`mem0_enabled`** in config is reserved: when true, consolidation still uses the native LLM path and only logs that Mem0 was requested (**`memory_consolidation.py`**).
 
 ### RBAC snapshot (`router.py`)
 
