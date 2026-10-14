@@ -15,16 +15,17 @@ Make the seams between the services checkable and single-sourced, so a change on
 - The frontend has a test runner with real tests, and CI runs `pnpm test` and `pnpm build` in addition to `tsc`.
 - No FastAPI `async def` route runs CPU-bound inference or synchronous database/network calls on the event loop; while an inference is running, `/health` still answers promptly (a test proves it).
 - FastAPI has exactly one PostgreSQL connection pool.
+- The FastAPI Docker image and CI install CPU-only torch (no `nvidia-*` packages in `pip list`).
 
 ## Decisions (from the owner)
 
 - **Patient-access rule: parity test, shared home.** Keep Django's and FastAPI's implementations (no runtime hop, no JWT claims); move Django's helper to its right home and add a parity test. Rejected: FastAPI calling Django per request (extra hop, FastAPI unusable when Django is down) and embedding links in the JWT (a revoked link would stay valid for the 30-minute token life).
-- **Performance items added after an architecture review:** fix event-loop blocking and merge the duplicate DB pools in this project. **Torch wheels stay CUDA** (owner says production is GPU); see the risk note about the provisioned VM.
+- **Performance items added after an architecture review:** fix event-loop blocking and merge the duplicate DB pools in this project. **Production is CPU-only** (matches the provisioned `Standard_B4ms` VM): the FastAPI image and CI install CPU torch wheels.
 - **Avatars: leave the `.glb` files in git as they are** (about 66 MB). Git LFS and fetch-on-demand were considered and deferred by the owner.
 
 ## Scope
 
-In: items 1-8 below. Out: moving the avatars to Git LFS or out of git (deferred by the owner), async/background processing of long document and plan jobs (follow-up project E), a frontend performance pass and a pagination audit of Django list endpoints (follow-up), switching torch to CPU wheels or provisioning GPU hardware, splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
+In: items 1-9 below. Out: moving the avatars to Git LFS or out of git (deferred by the owner), async/background processing of long document and plan jobs (follow-up project E), a frontend performance pass and a pagination audit of Django list endpoints (follow-up), provisioning GPU hardware, splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
 
 ## Design
 
@@ -41,7 +42,7 @@ New directory `backend/contract_tests/` holding tests that need both services. N
 
 ### 3. Patient-access rule
 
-- Move `can_access_patient_documents`, `parse_patient_pk` and `patient_exists` from `django_app/documents/access.py` to `django_app/users/access.py`. Update every importer (carecircle, clinical, documents, monitoring, nutrition, plus tests) and delete `documents/access.py`. `users/doctor_scope.py` keeps `is_verified_doctor` and `patient_ids_for_doctor`; `users/access.py` imports from it (no new cycle: verify).
+- Move the whole module `django_app/documents/access.py` (`can_access_patient_documents`, `parse_patient_pk`, `patient_exists`, `parse_int`, `resolve_patient_scope`) to `django_app/users/access.py`. Update every importer (carecircle, clinical, documents, monitoring, nutrition, `documents/tests/test_access_helpers.py`, `users/test_doctor_verification.py`) and delete `documents/access.py`. `users/doctor_scope.py` keeps `is_verified_doctor` and `patient_ids_for_doctor`; `users/access.py` imports from it (no new cycle: verify).
 - Update FastAPI's `core/patient_access.py` docstring to point at `users/access.py` and the parity test.
 - `test_patient_access_parity.py` seeds with Django's ORM, in one transaction rolled back after each case: patient A, patient B, a verified doctor, an unverified doctor, a caregiver, and links `PatientDoctorLink` and `PatientCaregiverLink` in status `accepted` and `pending`. The matrix is actor in {patient self, patient other, verified doctor linked, verified doctor unlinked, unverified doctor linked, caregiver accepted, caregiver pending, caregiver unlinked} against target patients A/B. For each cell the test asserts `can_access_patient_documents(actor, patient)` equals "FastAPI `assert_patient_access(claims, patient_id)` does not raise 403". FastAPI's pool is replaced with the fixture pool via `core.db`'s accessor. Any added case in Django that is not mirrored fails the matrix only if it is in the matrix, so the test file states how to extend it (a new relationship type must add rows).
 
@@ -67,6 +68,10 @@ Add Vitest (dev dependency, exact version, at least two weeks old) with `pnpm te
 
 `core/db.py` is the only pool. Delete `psychology/db.py`'s own pool: its repositories call `core.db.get_connection_pool` (verify the import graph). Pool size moves to a setting (`db_pool_max_size`, default 8) so the total connection budget is explicit: FastAPI up to that many, Django up to 16 persistent connections (2 workers x 8 threads with `conn_max_age=600`), well under PostgreSQL's default 100. Keep `prepare_threshold=None` (production may sit behind a transaction-pooling proxy such as PgBouncer or Supabase's pooler) and replace the stale comments with that accurate reason. Test: importing `psychology` and `core` yields the same pool object.
 
+### 9. CPU-only torch
+
+`backend/fastapi_ai/Dockerfile` installs requirements with `uv pip install --system --no-cache --torch-backend cpu -r requirements.txt` (uv 0.9.17 supports `--torch-backend`; verify with a build). `requirements.txt` stays plain (`torch>=2.3`), so local developers keep their own choice. The `contract` CI job installs both requirement sets through `uv pip install --torch-backend cpu` as well. Verification: build the image and confirm `pip list` has no `nvidia-*` packages and `python -c "import torch; print(torch.version.cuda)"` prints `None`. A small static test asserts the Dockerfile install line carries `--torch-backend cpu`.
+
 ## Error handling
 
 The new tests fail loudly with file and line. The route-list import fails the build, not at runtime, if the file is malformed.
@@ -82,6 +87,6 @@ All new behaviour is itself a test: schema contract, access parity, `override=Tr
 - Moving the access helpers touches six Django apps; the Django suite is the net.
 - `override=False` changes precedence for anyone relying on `.env` to beat an exported variable.
 - The 66 MB of avatar models stay in every clone (owner decision; revisit later).
-- The `contract` job installs both requirement sets including torch; to keep it fast it installs torch from the CPU wheel index in CI only (CI never runs inference). Production wheels are unchanged.
-- **GPU mismatch (owner item):** the owner says production is GPU, but `deploy/1-provision-vm.sh` provisions `Standard_B4ms` (CPU only) and no compose file reserves an NVIDIA device or the container toolkit. Today inference falls back to CPU and the CUDA libraries are dead weight in the image. Provisioning a GPU VM (and driver, NVIDIA container toolkit, a compose `deploy.resources.reservations.devices` entry) or switching to CPU wheels is a separate decision, not part of this project.
+- The `contract` job installs both requirement sets including torch; installing CPU torch (item 9) keeps it fast.
+- CPU-only torch means inference runs on CPU in production, as it already does on the provisioned VM; if GPU hardware is added later the Dockerfile flag changes, not the code.
 - Making routes plain `def` moves their work into FastAPI's default 40-thread pool; heavy concurrent inference then competes for CPU/GPU but no longer stalls unrelated requests.
