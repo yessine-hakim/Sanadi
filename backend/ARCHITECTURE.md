@@ -108,7 +108,7 @@ Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR
 
 `fastapi_ai/monitoring/services/fusion_service.py` loads `monitoring/fusion_v11/sanadi_predictor.py` (a multi-model late-fusion predictor: 7 underlying models, configured via `sanadi_config.json`, contract in `sanadi_api_schema.json` — see [fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md)) to combine screening + clinical signals into a risk tier.
 
-`monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but it means Django migrations touching these tables can silently break FastAPI's raw SQL, since nothing validates the two sides agree on schema.
+`monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but a Django migration touching these tables could break FastAPI's raw SQL, so `backend/contract_tests/` plans every literal SQL statement in FastAPI against the migrated schema in CI (`make contract` locally).
 
 A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-coordination agent** (`fastapi_ai/agent/`), a three-stage pipeline (Context → RiskReasoner → Dispatch) that drafts and sends patient/caregiver/doctor updates. Full sequence, cooldown rules, and data-access contracts: [agent_architecture.md](fastapi_ai/agent/agent_architecture.md).
 
@@ -118,7 +118,7 @@ A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-co
 
 | Simplification | Why it's fine today | What a hardening pass would touch |
 |---|---|---|
-| FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API, or add a schema-contract check in CI so a migration can't silently break FastAPI's SQL |
+| FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API (the schema contract is already checked by `backend/contract_tests/`) |
 | RBAC is a single `role` field plus per-view relationship checks, no shared policy/ability layer | Three roles, checks are still simple enough to read at a glance | A CASL-style shared ability definition once role/permission combinations grow past a handful of views |
 | No event/audit log — state changes are point-in-time DB rows | No compliance requirement forcing it yet for a hackathon build | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
 
