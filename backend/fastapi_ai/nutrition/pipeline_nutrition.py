@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 import time
 import json
 import base64
@@ -149,6 +150,7 @@ class PipelineNutrition:
 
         self._yolo_backend = _nutrition_yolo_backend()
         self.yolo_model = None
+        self._yolo_lock = threading.Lock()  # set_classes mutates the shared model that predict reads
         self._rf_client = None
         self._rf_yolo_version = (os.environ.get("ROBOFLOW_YOLO_WORLD_VERSION") or "v2-s").strip()
 
@@ -243,8 +245,9 @@ Instructions:
             return _parse_roboflow_yolo_world(raw, vocab)
         if self.yolo_model is None:
             return []
-        self.yolo_model.set_classes(vocab)
-        rs = self.yolo_model.predict(image_path, conf=seuil, verbose=False, device="cpu")
+        with self._yolo_lock:  # the CLIP first load also happens inside set_classes, so it is covered
+            self.yolo_model.set_classes(vocab)
+            rs = self.yolo_model.predict(image_path, conf=seuil, verbose=False, device="cpu")
         out = []
         for r in rs:
             for box in r.boxes:

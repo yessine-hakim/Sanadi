@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import shutil
+import threading
 import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException
@@ -17,15 +18,19 @@ _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 # Pipeline instance to be initialized at startup
 pipeline: Optional[PipelineNutrition] = None
+_pipeline_lock = threading.Lock()
 
 def get_pipeline():
     global pipeline
     if pipeline is None:
-        # Fallback if lifespan didn't run (e.g. testing)
-        try:
-            pipeline = PipelineNutrition()
-        except EnvironmentError as e:
-            raise AIUnavailable(str(e)) from e
+        # Fallback if lifespan didn't run (e.g. testing). Sync deps run in the threadpool, so
+        # concurrent first calls must not each load the models.
+        with _pipeline_lock:
+            if pipeline is None:
+                try:
+                    pipeline = PipelineNutrition()
+                except EnvironmentError as e:
+                    raise AIUnavailable(str(e)) from e
     return pipeline
 
 @router.post("/analyse")
