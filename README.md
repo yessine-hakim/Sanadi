@@ -169,6 +169,15 @@ pnpm dev
 
 Start the **backend** services first so authentication and **API** calls work end-to-end.
 
+### Tests
+
+```bash
+cd frontend && pnpm test          # Vitest
+make contract                     # needs Docker Desktop running
+```
+
+`make contract` creates the throwaway database `sanadi_contract` in the `sanadi-db` container and checks the SQL and patient-access contract between Django and FastAPI; your dev database is never touched. Backend suites: see [backend/README.md](backend/README.md#-tests-and-contract-checks). The FastAPI Docker image installs CPU-only PyTorch. An exported environment variable beats the same key in `backend/.env`.
+
 ### Service URLs
 
 | Service | URL |

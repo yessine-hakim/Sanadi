@@ -88,6 +88,27 @@ def _offending_calls(fn: ast.AsyncFunctionDef) -> list[str]:
     return found
 
 
+def _scan_source(source: str) -> list[str]:
+    """Same per-function scan the route test runs, over a planted source string (async defs only)."""
+    return [
+        call
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.AsyncFunctionDef)
+        for call in _offending_calls(node)
+    ]
+
+
+def test_scanner_reports_planted_blocking_call_in_async_def():
+    assert _scan_source('async def r():\n    service.predict(b"")\n') == ["service.predict"]
+
+
+def test_scanner_ignores_offloaded_and_plain_def_calls():
+    offloaded = 'async def r():\n    await asyncio.to_thread(service.predict, b"")\n'
+    plain = 'def r():\n    service.predict(b"")\n'
+    assert _scan_source(offloaded) == []
+    assert _scan_source(plain) == []
+
+
 def test_async_routes_do_not_call_blocking_code():
     files = {*ROOT.glob("*/*router*.py"), ROOT / "agent" / "orchestrator.py", ROOT / "extraction/services/orchestrator.py"}
     offenders = []

@@ -207,7 +207,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search can con
 
 ## 7) Session, trends, memory, storage
 
-**`create_psychology_service()`** uses **`psychology/db.get_connection_pool()`**:
+**`create_psychology_service()`** uses **`core.db.get_connection_pool()`**:
 
 - With pool: **`PsqlSessionStore`**, **`PsqlCrisisStore`**, **`PsqlTrendStore`** → Django-aligned tables (**`PsychologySession`**, **`PsychologyMessage`**, **`PsychologyCrisisEvent`**, **`PsychologyEmotionLog`**, **`PsychologyProfile`**, …).
 - Without pool: in-memory stores (dev only).
