@@ -39,7 +39,6 @@ services:
     environment:
       # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
-      LLM_BASE_URL: http://litellm:4000/v1
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
     # Fresh Postgres has no schema: migrate first, then the same gunicorn line as the Dockerfile CMD.
     command: >
@@ -50,8 +49,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      litellm:
-        condition: service_started
     ports:
       - "8000:8000"
 

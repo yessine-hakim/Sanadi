@@ -43,15 +43,15 @@ def test_compose_files_define_a_pinned_litellm_service():
         assert "litellm" in image
         assert ":" in image.rsplit("/", 1)[-1], f"{name}: litellm image has no tag"
         assert image.rsplit(":", 1)[-1] not in ("latest", "main"), f"{name}: litellm tag not pinned"
-        for svc in ("django_app", "fastapi_ai"):
-            assert services[svc]["environment"]["LLM_BASE_URL"] == "http://litellm:4000/v1"
+        assert services["fastapi_ai"]["environment"]["LLM_BASE_URL"] == "http://litellm:4000/v1"
+        assert "LLM_BASE_URL" not in services["django_app"]["environment"]
 
 
-def test_prod_litellm_is_not_published_and_both_apps_wait_for_it():
+def test_prod_litellm_is_not_published_and_only_fastapi_waits_for_it():
     services = yaml.safe_load((ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))["services"]
     assert "ports" not in services["litellm"]
-    for svc in ("django_app", "fastapi_ai"):
-        assert "litellm" in services[svc]["depends_on"], f"{svc} does not depend on litellm"
+    assert "litellm" in services["fastapi_ai"]["depends_on"]
+    assert "litellm" not in services["django_app"]["depends_on"]
 
 
 def _litellm(name: str) -> dict:

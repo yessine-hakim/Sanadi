@@ -32,14 +32,12 @@ services:
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
-      LLM_BASE_URL: http://litellm:4000/v1
       DJANGO_DEBUG: "false"
     volumes:
       - django_media:/app/media
       - django_private_media:/app/private_media
     depends_on:
       - fastapi_ai
-      - litellm
 
   fastapi_ai:
     image: ghcr.io/edamhakim/sanadi-fastapi:latest
