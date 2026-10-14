@@ -35,3 +35,14 @@ export function isBackendPath(routes, pathname) {
 export function isLocaleExempt(routes, pathname) {
   return isBackendPath(routes, pathname) || routes.localeExempt.some((p) => inside(p, pathname))
 }
+
+/**
+ * Sorted first path segments of every backend / locale-exempt prefix: the alternation that
+ * proxy.ts's static config.matcher literal must contain (guarded by proxy.test.ts).
+ * @param {Routes} routes
+ * @returns {string[]}
+ */
+export function matcherWords(routes) {
+  const sources = [...routes.django, ...routes.fastapi].map((r) => r.source).concat(routes.localeExempt)
+  return [...new Set(sources.map((s) => s.split('/')[1]))].sort()
+}
