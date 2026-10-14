@@ -1,0 +1,95 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: sanadi-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+      - django_media:/media:ro
+    depends_on:
+      django_app:
+        condition: service_healthy
+      fastapi_ai:
+        condition: service_healthy
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.103.0
+    container_name: sanadi-litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    env_file:
+      - ./backend/litellm.env
+
+  # One-shot: applies migrations before django_app starts. Reuses the django image (built by django_app).
+  migrate:
+    image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
+    pull_policy: never
+    restart: "no"
+    env_file: ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      FASTAPI_BASE_URL: http://fastapi_ai:8001
+      DJANGO_DEBUG: "false"
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  django_app:
+    build:
+      context: ./backend
+      dockerfile: django_app/Dockerfile
+    image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
+    container_name: sanadi-django
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      FASTAPI_BASE_URL: http://fastapi_ai:8001
+      DJANGO_DEBUG: "false"
+    volumes:
+      - django_media:/app/media
+      - django_private_media:/app/private_media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  fastapi_ai:
+    build:
+      context: ./backend
+      dockerfile: fastapi_ai/Dockerfile
+    image: sanadi-fastapi:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
+    container_name: sanadi-fastapi
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      FASTAPI_SKIP_STARTUP_WARMUP: "false"
+      LLM_BASE_URL: http://litellm:4000/v1
+    volumes:
+      - ./models/screening:/app/screening/models:ro
+      - ./models/clinic:/app/clinic/models:ro
+      - ./models/nutrition:/app/nutrition/models:ro
+    depends_on:
+      - litellm
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 600s
+
+volumes:
+  caddy_data:
+  caddy_config:
+  django_media:
+  django_private_media:

@@ -38,7 +38,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - Backend route prefixes live once, in `frontend/lib/backend-routes.json`.
   - The `config.matcher` in `frontend/proxy.ts` is a static literal, because Next truncates proxied bodies over 10 MB, so backend traffic must never enter `proxy()`. A Vitest test keeps the matcher in sync with the JSON list; update both.
 - **Avatars** (`.glb`, about 66 MB) stay in git. Git LFS was deferred by the owner.
-- **Model weights** go in gitignored `**/models/` folders. Production compose mounts `./models/<service>`. Load weights from local files; never download at runtime.
+- **Model weights** go in gitignored `**/models/` folders. Never baked into images; dev and demo compose mount them (`./backend/fastapi_ai/<service>/models` in dev, `./models/<service>` in demo). Load weights from local files; never download at runtime.
 
 ## Safety rules
 
