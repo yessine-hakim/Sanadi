@@ -42,3 +42,25 @@ describe('isLocaleExempt', () => {
     expect(isLocaleExempt(p)).toBe(false),
   )
 })
+
+// The proxy matcher only looks at the first path segment, so `/foo/bar/:path*` would exclude all of
+// `/foo/*` from locale handling. Allowed only when the first segment is already locale-exempt.
+function deepRouteOffenders(r: { django: { source: string }[]; fastapi: { source: string }[]; localeExempt: string[] }) {
+  return [...r.django, ...r.fastapi]
+    .map((x) => x.source)
+    .filter((source) => {
+      const literals = source.split('/').filter((s) => s && !s.startsWith(':'))
+      return literals.length > 1 && !r.localeExempt.includes(`/${literals[0]}`)
+    })
+}
+
+describe('matcher first-segment rule', () => {
+  it('no route has more than one literal segment unless its first segment is locale-exempt', () => {
+    expect(deepRouteOffenders(routes)).toEqual([])
+  })
+
+  it('reports a planted /foo/bar/:path* route', () => {
+    const planted = { django: [{ source: '/foo/bar/:path*' }], fastapi: [], localeExempt: ['/api'] }
+    expect(deepRouteOffenders(planted)).toEqual(['/foo/bar/:path*'])
+  })
+})
