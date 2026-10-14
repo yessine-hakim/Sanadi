@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone as django_timezone
 from django.utils.dateparse import parse_date
-from jose import jwt
+import jwt
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from documents.models import MedicalDocument
