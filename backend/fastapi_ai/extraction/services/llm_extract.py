@@ -138,7 +138,7 @@ def _parse_json_response(text: str) -> dict[str, Any]:
 
 def _extract(messages: list[dict], *, user_id: int | None, images: list[str] | None = None) -> dict[str, Any]:
     if not llm.is_configured():
-        raise RuntimeError("Azure OpenAI is not configured")
+        raise RuntimeError("LLM gateway is not configured")
     try:
         res = llm.chat(
             "small",

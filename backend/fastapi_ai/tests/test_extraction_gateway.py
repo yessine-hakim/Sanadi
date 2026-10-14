@@ -73,9 +73,9 @@ def test_ai_unavailable_returns_empty_extraction(monkeypatch):
 def test_unconfigured_raises_runtime_error(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: False)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="LLM gateway is not configured"):
         llm_extract.run_structured_extract("t")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="LLM gateway is not configured"):
         llm_extract.run_vision_extract(b"i", "image/png")
 
 

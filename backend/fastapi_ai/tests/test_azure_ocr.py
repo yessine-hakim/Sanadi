@@ -38,6 +38,7 @@ class FakeClient:
 @pytest.fixture(autouse=True)
 def configured(monkeypatch):
     FakeClient.calls = []
+    FakeClient.result = SimpleNamespace(pages=[SimpleNamespace(lines=[SimpleNamespace(content="Rx", confidence=0.9)])])
     monkeypatch.setattr(settings, "azure_document_intelligence_endpoint", "https://x.example")
     monkeypatch.setattr(settings, "azure_document_intelligence_key", "k")
     monkeypatch.setattr(azure_ocr, "DocumentIntelligenceClient", FakeClient)
