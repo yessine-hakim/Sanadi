@@ -33,19 +33,20 @@ ROLES = {
     "caregiver_unlinked": "caregiver",
 }
 
-# (actor, target patient, label). Doctors and the accepted/pending caregivers are linked to patient_a only.
+# (actor, target patient, label, expected). Doctors and the accepted/pending caregivers are linked to
+# patient_a only. `expected` is the rule itself, so two services that regress the same way still fail.
 CASES = [
-    ("patient_a", "patient_a", "patient self"),
-    ("patient_a", "patient_b", "patient other"),
-    ("patient_b", "patient_a", "patient other (reverse)"),
-    ("doctor_verified", "patient_a", "verified doctor linked"),
-    ("doctor_verified", "patient_b", "verified doctor unlinked"),
-    ("doctor_unverified", "patient_a", "unverified doctor linked"),
-    ("doctor_unverified", "patient_b", "unverified doctor unlinked"),
-    ("caregiver_accepted", "patient_a", "caregiver accepted"),
-    ("caregiver_accepted", "patient_b", "caregiver accepted, other patient"),
-    ("caregiver_pending", "patient_a", "caregiver pending"),
-    ("caregiver_unlinked", "patient_a", "caregiver unlinked"),
+    ("patient_a", "patient_a", "patient self", True),
+    ("patient_a", "patient_b", "patient other", False),
+    ("patient_b", "patient_a", "patient other (reverse)", False),
+    ("doctor_verified", "patient_a", "verified doctor linked", True),
+    ("doctor_verified", "patient_b", "verified doctor unlinked", False),
+    ("doctor_unverified", "patient_a", "unverified doctor linked", False),
+    ("doctor_unverified", "patient_b", "unverified doctor unlinked", False),
+    ("caregiver_accepted", "patient_a", "caregiver accepted", True),
+    ("caregiver_accepted", "patient_b", "caregiver accepted, other patient", False),
+    ("caregiver_pending", "patient_a", "caregiver pending", False),
+    ("caregiver_unlinked", "patient_a", "caregiver unlinked", False),
 ]
 
 
@@ -77,23 +78,20 @@ def _fastapi_allows(actor, patient_pk: int) -> bool:
     return True
 
 
-def _outcomes(users):
-    return {
-        (actor, target): (
-            bool(can_access_patient_documents(users[actor], users[target].pk)),
-            _fastapi_allows(users[actor], users[target].pk),
-        )
-        for actor, target, _ in CASES
-    }
+def _both(users, actor, target) -> tuple[bool, bool]:
+    patient_pk = users[target].pk
+    return bool(can_access_patient_documents(users[actor], patient_pk)), _fastapi_allows(users[actor], patient_pk)
 
 
-@pytest.mark.parametrize("actor,target", [pytest.param(a, t, id=label) for a, t, label in CASES])
-def test_django_and_fastapi_agree(seeded, actor, target):
-    patient_pk = seeded[target].pk
-    django_allows = bool(can_access_patient_documents(seeded[actor], patient_pk))
-    assert django_allows == _fastapi_allows(seeded[actor], patient_pk), f"{actor} -> {target}: services disagree"
+@pytest.mark.parametrize(
+    "actor,target,expected", [pytest.param(a, t, e, id=label) for a, t, label, e in CASES]
+)
+def test_django_and_fastapi_agree_and_match_the_rule(seeded, actor, target, expected):
+    django_allows, fastapi_allows = _both(seeded, actor, target)
+    assert django_allows == fastapi_allows, f"{actor} -> {target}: django={django_allows} fastapi={fastapi_allows}"
+    assert (django_allows, fastapi_allows) == (expected, expected), f"{actor} -> {target}: expected {expected}"
 
 
 def test_matrix_has_allowed_and_denied_outcomes(seeded):
-    results = {django for django, _ in _outcomes(seeded).values()}
-    assert results == {True, False}
+    seen = {outcome for actor, target, _, _ in CASES for outcome in _both(seeded, actor, target)}
+    assert seen == {True, False}  # neither service is all-allow or all-deny across the matrix
