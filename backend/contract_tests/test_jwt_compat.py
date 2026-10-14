@@ -38,7 +38,10 @@ def test_simplejwt_access_token_verifies_in_fastapi():
 
 def test_tampered_and_expired_tokens_are_401():
     good = _get_service_token(7)
-    tampered = good[:-1] + ("A" if good[-1] != "A" else "B")
+    # Flip a payload character, not the last one: the last base64url char of an HS256 signature carries
+    # only 4 data bits, so swapping it can decode to the same bytes and still verify.
+    head, payload, sig = good.split(".")
+    tampered = ".".join([head, payload[:5] + ("A" if payload[5] != "A" else "B") + payload[6:], sig])
     expired = jwt.encode(
         {"user_id": 7, "exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
         SECRET,
