@@ -102,6 +102,8 @@ class CataractPtService:
         self._model: nn.Module | None = None
         self._grad_cam: GradCAM | None = None
         self._load_lock = Lock()
+        # GradCAM hooks + autograd are not thread-safe; routes now run in worker threads.
+        self._inference_lock = Lock()
 
     @property
     def is_loaded(self) -> bool:
@@ -171,7 +173,7 @@ class CataractPtService:
 
         input_tensor, _ = self.preprocess_image_bytes(image_bytes)
 
-        with torch.inference_mode():
+        with self._inference_lock, torch.inference_mode():
             logits = self._model(input_tensor).detach().cpu().numpy().reshape(-1)
 
         # Compute softmax probabilities
@@ -204,7 +206,7 @@ class CataractPtService:
 
         input_tensor, rgb_np = self.preprocess_image_bytes(image_bytes)
 
-        with torch.inference_mode():
+        with self._inference_lock, torch.inference_mode():
             logits = self._model(input_tensor).detach().cpu().numpy().reshape(-1)
 
         probs = _softmax(logits)
@@ -215,7 +217,8 @@ class CataractPtService:
         p_cataract = float(np.sum(probs * self._SEVERITY_WEIGHTS))
 
         # Generate Grad-CAM
-        grayscale_cam = self._grad_cam(input_tensor=input_tensor)[0]
+        with self._inference_lock:
+            grayscale_cam = self._grad_cam(input_tensor=input_tensor)[0]
         heat = np.clip(grayscale_cam, 0.0, 1.0)
 
         # Create heatmap overlay (jet colormap-like)

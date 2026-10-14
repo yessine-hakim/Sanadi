@@ -8,6 +8,7 @@ the private Docker network.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,6 +25,21 @@ from core.internal_auth import require_internal_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_internal_key)])
+
+
+def _active_alert_patient_ids(pool) -> list[int]:
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT DISTINCT patient_id
+                FROM monitoring_healthalert
+                WHERE status = 'active'
+                  AND triggered_at >= NOW() - INTERVAL '24 hours'
+                ORDER BY patient_id
+                """
+            )
+            return [row[0] for row in cur.fetchall()]
 
 
 @router.post("/coordinate", response_model=CoordinateResponse)
@@ -45,18 +61,8 @@ async def coordinate_all(req: CoordinateAllRequest) -> CoordinateAllResponse:
 
     patient_ids: list[int] = []
     try:
-        with pool.connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT DISTINCT patient_id
-                    FROM monitoring_healthalert
-                    WHERE status = 'active'
-                      AND triggered_at >= NOW() - INTERVAL '24 hours'
-                    ORDER BY patient_id
-                    """
-                )
-                patient_ids = [row[0] for row in cur.fetchall()]
+        # psycopg_pool is blocking; keep the query off the event loop.
+        patient_ids = await asyncio.to_thread(_active_alert_patient_ids, pool)
     except Exception as exc:
         logger.error("[AgentRouter/all] DB query failed: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
