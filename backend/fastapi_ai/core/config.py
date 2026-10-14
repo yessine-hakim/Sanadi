@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     # Same env var Django reads (UPLOAD_MAX_MB), so both services reject the same files.
     upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
-    db_pool_max_size: int = 8
+    db_pool_max_size: int = 16
     # LLM gateway (core/llm.py) -> LiteLLM proxy. llm_model_* are proxy aliases; empty = that capability is off.
     llm_base_url: str = ""
     llm_api_key: str = ""
