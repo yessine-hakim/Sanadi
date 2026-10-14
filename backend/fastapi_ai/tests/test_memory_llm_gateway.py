@@ -10,7 +10,7 @@ from core import llm
 from core.config import settings
 from psychology.memory_consolidation import run_session_consolidation
 from psychology.memory_translate import (
-    groq_translate_patient_text_to_english,
+    llm_translate_patient_text_to_english,
     translate_summary_strings_for_embedding,
 )
 
@@ -84,21 +84,21 @@ def test_translate_returns_none_on_ai_unavailable(monkeypatch, exc):
 
     monkeypatch.setattr(llm, "chat", boom)
 
-    assert groq_translate_patient_text_to_english("bonjour", "fr") is None
+    assert llm_translate_patient_text_to_english("bonjour", "fr") is None
 
 
 def test_translate_returns_none_when_unconfigured(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: False)
     monkeypatch.setattr(llm, "chat", lambda *a, **k: pytest.fail("chat must not be called"))
 
-    assert groq_translate_patient_text_to_english("bonjour", "fr") is None
+    assert llm_translate_patient_text_to_english("bonjour", "fr") is None
 
 
 def test_translate_forwards_user_id(monkeypatch):
     calls = []
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append((a, k)) or _result('"hello"'))
 
-    assert groq_translate_patient_text_to_english("bonjour", "fr", user_id=9) == "hello"
+    assert llm_translate_patient_text_to_english("bonjour", "fr", user_id=9) == "hello"
     args, kwargs = calls[0]
     assert args[0] == "small"
     assert kwargs["user_id"] == 9 and kwargs["feature"] == "memory_translate"

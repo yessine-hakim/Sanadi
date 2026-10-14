@@ -99,16 +99,16 @@ def _resolve_yolo_weights_path() -> str:
 
 
 def _nutrition_yolo_backend() -> str:
-    """roboflow | groq_only | ultralytics — see PipelineNutrition docstring."""
+    """roboflow | vision_only | ultralytics — see PipelineNutrition docstring."""
     raw = (os.environ.get("NUTRITION_YOLO_BACKEND") or os.environ.get("YOLO_WORLD_BACKEND") or "roboflow").strip().lower()
     if raw in ("local", "ultralytics", "yolo"):
         return "ultralytics"
     if raw in ("roboflow", "serverless", "remote", "inference", ""):
         return "roboflow"
-    if raw in ("groq_only", "groq", "vision_only", "skip_yolo"):
-        return "groq_only"
+    if raw in ("vision_only", "skip_yolo", "groq_only", "groq"):  # shortcut: legacy env value, drop after one release
+        return "vision_only"
     raise ValueError(
-        f"Unknown NUTRITION_YOLO_BACKEND={raw!r}. Use roboflow, groq_only, or ultralytics."
+        f"Unknown NUTRITION_YOLO_BACKEND={raw!r}. Use roboflow, vision_only, or ultralytics."
     )
 
 
@@ -138,7 +138,7 @@ def _parse_roboflow_yolo_world(result: dict, vocab: list[str]) -> list[dict]:
 
 
 class PipelineNutrition:
-    """Nutrition pipeline; see ``NUTRITION_YOLO_BACKEND`` (ultralytics | roboflow | groq_only)."""
+    """Nutrition pipeline; see ``NUTRITION_YOLO_BACKEND`` (ultralytics | roboflow | vision_only)."""
 
     def __init__(self):
         if not llm.is_configured():
@@ -163,13 +163,13 @@ class PipelineNutrition:
             api_url = (os.environ.get("ROBOFLOW_SERVERLESS_URL") or "https://serverless.roboflow.com").strip().rstrip("/")
             self._rf_client = InferenceHTTPClient(api_url=api_url, api_key=rf_key)
             logger.info(f"✅ YOLO-World via Roboflow serverless ({api_url}, model={self._rf_yolo_version!r}) — no local CLIP download.")
-        elif self._yolo_backend == "groq_only":
-            logger.info("✅ Nutrition YOLO: groq_only (no local YOLO/CLIP).")
+        elif self._yolo_backend == "vision_only":
+            logger.info("✅ Nutrition YOLO: vision_only (no local YOLO/CLIP).")
         else:
             from ultralytics import YOLOWorld
 
             logger.info("Chargement de YOLO-World (Ultralytics)…")
-            logger.info("  ℹ️  First detection will download CLIP ViT-B/32 (~338MB) once; use NUTRITION_YOLO_BACKEND=roboflow or groq_only to skip.")
+            logger.info("  ℹ️  First detection will download CLIP ViT-B/32 (~338MB) once; use NUTRITION_YOLO_BACKEND=roboflow or vision_only to skip.")
             yolo_model_path = _resolve_yolo_weights_path()
             self.yolo_model = YOLOWorld(yolo_model_path)
             self.yolo_model.to("cpu")
@@ -192,7 +192,7 @@ class PipelineNutrition:
         image_base64 = base64.standard_b64encode(image_bytes).decode("utf-8")
         return image_base64, media_type
 
-    def identifier_ingredients_groq(self, image_path: str, user_id: Optional[int] = None) -> dict:
+    def identifier_ingredients(self, image_path: str, user_id: Optional[int] = None) -> dict:
         image_base64, media_type = self._charger_image_base64(image_path)
 
         prompt = """
@@ -230,7 +230,7 @@ Instructions:
     def _predict_once(self, image_path: str, vocab: list, seuil: float) -> list:
         if not vocab:
             return []
-        if self._yolo_backend == "groq_only":
+        if self._yolo_backend == "vision_only":
             return []
         if self._yolo_backend == "roboflow" and self._rf_client is not None:
             raw_list = self._rf_client.infer_from_yolo_world(
@@ -264,13 +264,13 @@ Instructions:
         if not ingredients:
             return []
 
-        if self._yolo_backend == "groq_only":
+        if self._yolo_backend == "vision_only":
             return [
                 {
                     "ingredient": ing,
                     "confiance": 0.0,
                     "bbox": [0, 0, 0, 0],
-                    "detecte_par": "groq_vision_only",
+                    "detecte_par": "vision_only",
                 }
                 for ing in ingredients
             ]
@@ -305,7 +305,7 @@ Instructions:
                 "surface_px" : 0,
                 "surface_pct": 0.0,
                 "masque"     : None,
-                "detecte_par": "groq_vision_only"
+                "detecte_par": "vision_only"
             })
 
         return all_dets
@@ -333,7 +333,7 @@ Instructions:
 
         results = []
         for det in detections:
-            if det.get("detecte_par") == "groq_vision_only" or det["bbox"] == [0, 0, 0, 0]:
+            if det.get("detecte_par") == "vision_only" or det["bbox"] == [0, 0, 0, 0]:
                 results.append({**det, "masque": None, "surface_px": 0, "surface_pct": 0.0, "plate_coverage_pct": 0.0})
                 continue
 
@@ -364,7 +364,7 @@ Instructions:
 
         return results
 
-    def analyser_nutrition_groq(self, dish_name: str, ingredients_data: list, profil: dict, user_id: Optional[int] = None) -> dict:
+    def analyser_nutrition(self, dish_name: str, ingredients_data: list, profil: dict, user_id: Optional[int] = None) -> dict:
         prompt = f"""
 You are an expert clinical nutritionist specialized in diabetes.
 Analyze this meal for a patient with the following profile:
@@ -408,9 +408,9 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
     def analyser(self, image_path: str, profil: dict, return_masks: bool = False, user_id: Optional[int] = None) -> dict:
         start_time = time.time()
         
-        # 1. Groq Vision
-        logger.info(f"Step 1/4: Groq Vision...")
-        vision_res = self.identifier_ingredients_groq(image_path, user_id=user_id)
+        # 1. LLM vision
+        logger.info(f"Step 1/4: LLM vision...")
+        vision_res = self.identifier_ingredients(image_path, user_id=user_id)
         
         # 2. YOLO-World
         logger.info(f"Step 2/4: YOLO-World...")
@@ -420,7 +420,7 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
         
         # 3. Nutrition Analysis
         logger.info(f"Step 3/3: Nutrition Analysis...")
-        nutrition_res = self.analyser_nutrition_groq(vision_res["dish"], detections_final, profil, user_id=user_id)
+        nutrition_res = self.analyser_nutrition(vision_res["dish"], detections_final, profil, user_id=user_id)
         
         # Clean results for serialisation
         clean_ingredients = []

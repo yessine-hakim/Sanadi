@@ -34,7 +34,7 @@ def _cand():
 
 def test_tiebreak_uses_small_tier_and_parses_json(calls):
     out = asyncio.run(
-        mv.groq_tiebreak_medication(medication_name="Metf0rmin", raw_ocr_text="Rx Metf0rmin", candidates=[_cand()])
+        mv.llm_tiebreak_medication(medication_name="Metf0rmin", raw_ocr_text="Rx Metf0rmin", candidates=[_cand()])
     )
 
     assert out["rxcui"] == "123"
@@ -47,7 +47,7 @@ def test_tiebreak_uses_small_tier_and_parses_json(calls):
 
 
 def test_suggest_corrections_uses_small_tier_and_parses_json(calls):
-    out = asyncio.run(mv.groq_suggest_ocr_corrections(medication_name="Metf0rmin", raw_ocr_text="Rx Metf0rmin"))
+    out = asyncio.run(mv.llm_suggest_ocr_corrections(medication_name="Metf0rmin", raw_ocr_text="Rx Metf0rmin"))
 
     assert out["suggestions"] == []
     args, kwargs = calls[0]
@@ -59,9 +59,9 @@ def test_suggest_corrections_uses_small_tier_and_parses_json(calls):
 
 def test_user_id_is_forwarded(calls):
     asyncio.run(
-        mv.groq_tiebreak_medication(medication_name="m", raw_ocr_text="t", candidates=[_cand()], user_id=7)
+        mv.llm_tiebreak_medication(medication_name="m", raw_ocr_text="t", candidates=[_cand()], user_id=7)
     )
-    asyncio.run(mv.groq_suggest_ocr_corrections(medication_name="m", raw_ocr_text="t", user_id=8))
+    asyncio.run(mv.llm_suggest_ocr_corrections(medication_name="m", raw_ocr_text="t", user_id=8))
 
     assert [k["user_id"] for _, k in calls] == [7, 8]
 
@@ -69,7 +69,7 @@ def test_user_id_is_forwarded(calls):
 def test_unconfigured_gateway_raises_runtime_error(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: False)
     with pytest.raises(RuntimeError):
-        asyncio.run(mv.groq_suggest_ocr_corrections(medication_name="m", raw_ocr_text="t"))
+        asyncio.run(mv.llm_suggest_ocr_corrections(medication_name="m", raw_ocr_text="t"))
 
 
 def test_verify_and_enrich_threads_user_id(monkeypatch):

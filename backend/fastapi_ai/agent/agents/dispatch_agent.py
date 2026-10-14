@@ -3,7 +3,7 @@
 Recipient rules are fixed, not model judgment: patient always gets
 patient_nudge; each accepted caregiver gets caregiver_update when set; the
 linked doctor gets doctor_summary when set. Messages are sent verbatim, so
-this stage doesn't need an LLM. It previously ran a second Groq model in a
+this stage doesn't need an LLM. It previously ran a second LLM in a
 tool-calling loop purely to reproduce this if/else -- which is also why a
 duplicate-tool-call dedup step existed (removed: routing straight from
 `care_team` data can't double-emit a recipient the way a model occasionally

@@ -444,7 +444,7 @@ async def fetch_rxnorm_candidates_with_variants(
     return _merge_candidate_lists(name, medication or {"name": name}, raw_ocr_text, list(candidate_lists))
 
 
-async def groq_tiebreak_medication(
+async def llm_tiebreak_medication(
     *,
     medication_name: str,
     raw_ocr_text: str,
@@ -483,7 +483,7 @@ async def groq_tiebreak_medication(
     return json.loads(res.text or "{}")
 
 
-async def groq_suggest_ocr_corrections(
+async def llm_suggest_ocr_corrections(
     *,
     medication_name: str,
     raw_ocr_text: str,
@@ -596,7 +596,7 @@ async def _llm_rescue_medication_name(
     raw_ocr_text: str,
     user_id: int | None = None,
 ) -> dict[str, Any] | None:
-    suggestions_payload = await groq_suggest_ocr_corrections(
+    suggestions_payload = await llm_suggest_ocr_corrections(
         medication_name=medication_name,
         raw_ocr_text=raw_ocr_text,
         user_id=user_id,
@@ -706,7 +706,7 @@ async def verify_medication_entry(
                 }
             else:
                 try:
-                    tie_break = await groq_tiebreak_medication(
+                    tie_break = await llm_tiebreak_medication(
                         medication_name=cache_key,
                         raw_ocr_text=context_window or raw_ocr_text,
                         candidates=candidates[:3],
@@ -718,7 +718,7 @@ async def verify_medication_entry(
                         "rxcui": None,
                         "name_display": None,
                         "candidates": candidate_payload,
-                        "note": f"Ambiguous RxNorm match and Groq tie-break failed: {exc}",
+                        "note": f"Ambiguous RxNorm match and LLM tie-break failed: {exc}",
                     }
                 else:
                     chosen_rxcui = str(tie_break.get("rxcui") or "").strip()
@@ -730,7 +730,7 @@ async def verify_medication_entry(
                             "rxcui": chosen.rxcui,
                             "name_display": chosen.name or cache_key,
                             "candidates": candidate_payload,
-                            "note": reason or "Matched after Groq tie-break",
+                            "note": reason or "Matched after LLM tie-break",
                         }
                     else:
                         verification = {

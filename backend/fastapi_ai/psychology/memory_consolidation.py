@@ -64,7 +64,7 @@ def run_session_consolidation(
     merged_semantic is None when consolidation is off or the LLM call failed (caller uses raw blob fallback).
     """
     if getattr(settings, "mem0_enabled", False):
-        logger.info("mem0_enabled is set; native Groq consolidation remains the active path.")
+        logger.info("mem0_enabled is set; native LLM consolidation remains the active path.")
 
     if not llm.is_configured() or not settings.psychology_consolidation_enabled:
         return [], None, False, None

@@ -16,7 +16,7 @@ _SYSTEM = (
 )
 
 
-def groq_translate_patient_text_to_english(
+def llm_translate_patient_text_to_english(
     text: str, source_language_hint: str, *, user_id: int | None = None
 ) -> str | None:
     """Return English text or None if translation is unavailable."""
@@ -65,7 +65,7 @@ def translate_summary_strings_for_embedding(
     out = dict(summary_dict)
     excerpt = str(out.get("last_patient_message_excerpt") or "").strip()
     if excerpt:
-        translated = groq_translate_patient_text_to_english(excerpt, hint, user_id=user_id)
+        translated = llm_translate_patient_text_to_english(excerpt, hint, user_id=user_id)
         if translated:
             out["last_patient_message_excerpt"] = translated[:200]
 
@@ -76,7 +76,7 @@ def translate_summary_strings_for_embedding(
             for item in val:
                 if not isinstance(item, str) or not item.strip():
                     continue
-                t = groq_translate_patient_text_to_english(item.strip(), hint, user_id=user_id)
+                t = llm_translate_patient_text_to_english(item.strip(), hint, user_id=user_id)
                 rewritten.append(t if t else item)
             out[field] = rewritten
 

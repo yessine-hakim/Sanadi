@@ -11,7 +11,7 @@ from core import llm
 
 logger = logging.getLogger(__name__)
 
-GROQ_EXTRACTION_PROMPT = """
+EXTRACTION_PROMPT = """
 You are a high-precision medical document extraction system. 
 
 INPUT:
@@ -159,7 +159,7 @@ def _extract(messages: list[dict], *, user_id: int | None, images: list[str] | N
     }
 
 
-def run_groq_structured_extract(raw_ocr_text: str, *, user_id: int | None = None) -> dict[str, Any]:
+def run_structured_extract(raw_ocr_text: str, *, user_id: int | None = None) -> dict[str, Any]:
     # Simple truncation to avoid context window issues (approx 10k chars)
     # Medical docs are rarely longer than this unless they are multiple pages.
     # If they are multiple pages, we prefer keeping the top (headers/patient info)
@@ -169,7 +169,7 @@ def run_groq_structured_extract(raw_ocr_text: str, *, user_id: int | None = None
         logger.warning("OCR text truncated from %d to %d chars", len(raw_ocr_text), max_chars)
         raw_ocr_text = raw_ocr_text[:8000] + "\n[... truncated ...]\n" + raw_ocr_text[-4000:]
 
-    prompt = f"{GROQ_EXTRACTION_PROMPT}\n\nOCR text:\n{raw_ocr_text}"
+    prompt = f"{EXTRACTION_PROMPT}\n\nOCR text:\n{raw_ocr_text}"
     return _extract(
         [
             {"role": "system", "content": "You are a medical extraction tool. Respond with valid JSON only."},
@@ -179,7 +179,7 @@ def run_groq_structured_extract(raw_ocr_text: str, *, user_id: int | None = None
     )
 
 
-def run_groq_vision_extract(image_bytes: bytes, mime_type: str, *, user_id: int | None = None) -> dict[str, Any]:
+def run_vision_extract(image_bytes: bytes, mime_type: str, *, user_id: int | None = None) -> dict[str, Any]:
     """
     Perform multi-modal extraction directly from the image.
     Useful when OCR quality is low or layout is complex.
@@ -187,7 +187,7 @@ def run_groq_vision_extract(image_bytes: bytes, mime_type: str, *, user_id: int 
     data_uri = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
 
     # We use the same prompt, but adjusted for visual context
-    vision_prompt = GROQ_EXTRACTION_PROMPT + "\n\nNOTE: You are looking at the ACTUAL IMAGE of the document. Use visual cues (stamps, signatures, handwriting) to improve accuracy."
+    vision_prompt = EXTRACTION_PROMPT + "\n\nNOTE: You are looking at the ACTUAL IMAGE of the document. Use visual cues (stamps, signatures, handwriting) to improve accuracy."
 
     out = _extract(
         [

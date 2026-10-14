@@ -1,4 +1,4 @@
-"""The evaluation harnesses judge with the Azure deployment (no Groq); each falls back cleanly when it is not set up."""
+"""The evaluation harnesses judge with the Azure deployment; each falls back cleanly when it is not set up."""
 
 from types import SimpleNamespace
 
@@ -100,7 +100,7 @@ def test_extraction_judge_rejects_unknown_providers(no_azure):
     from extraction.evaluation import run_deepeval_eval as m
 
     with pytest.raises(ValueError, match="auto, azure, openai, litellm"):
-        m._build_judge_model("groq", None)
+        m._build_judge_model("bogus", None)
 
 
 def test_wellness_auto_provider_order(monkeypatch, azure):

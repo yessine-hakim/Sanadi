@@ -53,7 +53,7 @@ def test_ingredient_vision_sends_image_and_uses_large_tier(monkeypatch, image):
     calls = []
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append((a, k)) or _result("```json\n" + json.dumps(_VISION) + "\n```"))
 
-    out = _pipeline().identifier_ingredients_groq(image, user_id=4)
+    out = _pipeline().identifier_ingredients(image, user_id=4)
 
     assert out == _VISION
     args, kwargs = calls[0]
@@ -67,7 +67,7 @@ def test_nutrition_analysis_uses_large_tier_and_validates_schema(monkeypatch):
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append((a, k)) or _result(json.dumps(_NUTRITION)))
     dets = [{"ingredient": "rice", "surface_pct": 5.0}]
 
-    out = _pipeline().analyser_nutrition_groq("couscous", dets, {"age": 50}, user_id=4)
+    out = _pipeline().analyser_nutrition("couscous", dets, {"age": 50}, user_id=4)
 
     assert out == _NUTRITION
     args, kwargs = calls[0]
@@ -77,19 +77,19 @@ def test_nutrition_analysis_uses_large_tier_and_validates_schema(monkeypatch):
 
     monkeypatch.setattr(llm, "chat", lambda *a, **k: _result(json.dumps({"summary": "x"})))
     with pytest.raises(ValueError):
-        _pipeline().analyser_nutrition_groq("couscous", dets, {}, user_id=4)
+        _pipeline().analyser_nutrition("couscous", dets, {}, user_id=4)
 
 
 def test_user_id_forwarded_from_analyser(monkeypatch, image):
     seen = {}
     p = _pipeline()
-    p._yolo_backend = "groq_only"
+    p._yolo_backend = "vision_only"
 
     def vision(path, user_id=None):
         seen["vision"] = user_id
         return _VISION
 
-    monkeypatch.setattr(p, "identifier_ingredients_groq", vision)
+    monkeypatch.setattr(p, "identifier_ingredients", vision)
     monkeypatch.setattr(p, "detecter_ingredients_yolo", lambda *a, **k: [])
     monkeypatch.setattr(p, "segmenter_ingredients_sam", lambda *a, **k: [])
 
@@ -97,7 +97,7 @@ def test_user_id_forwarded_from_analyser(monkeypatch, image):
         seen["nutrition"] = user_id
         return _NUTRITION
 
-    monkeypatch.setattr(p, "analyser_nutrition_groq", nutrition)
+    monkeypatch.setattr(p, "analyser_nutrition", nutrition)
 
     p.analyser(image, {}, user_id=9)
 
@@ -153,3 +153,11 @@ def test_upload_is_saved_under_a_server_generated_name(monkeypatch, tmp_path):
     assert all(os.path.dirname(os.path.realpath(p)) == str(tmp_dir) for p in seen)
     assert len(set(seen)) == 3
     assert [os.path.splitext(p)[1] for p in seen] == [".png", ".png", ".jpg"]
+
+
+@pytest.mark.parametrize("value", ["vision_only", "skip_yolo", "groq_only", "groq"])
+def test_vision_only_backend_and_its_legacy_aliases(monkeypatch, value):
+    from nutrition.pipeline_nutrition import _nutrition_yolo_backend
+
+    monkeypatch.setenv("NUTRITION_YOLO_BACKEND", value)
+    assert _nutrition_yolo_backend() == "vision_only"
