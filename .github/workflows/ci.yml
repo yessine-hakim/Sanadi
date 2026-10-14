@@ -48,6 +48,35 @@ jobs:
       - run: python -m pytest -q
         working-directory: backend/fastapi_ai
 
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sanadi
+          POSTGRES_PASSWORD: sanadi
+          POSTGRES_DB: sanadi_contract
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sanadi" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://sanadi:sanadi@localhost:5432/sanadi_contract
+      DJANGO_SECRET_KEY: ci-only
+      JWT_SHARED_SECRET: ci-only
+      INTERNAL_API_KEY: ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install uv pytest
+      - run: uv pip install --system --torch-backend cpu -r backend/django_app/requirements.txt -r backend/fastapi_ai/requirements.txt
+      - run: python manage.py migrate --noinput
+        working-directory: backend/django_app
+      - run: python -m pytest backend/contract_tests -q
+
   frontend:
     runs-on: ubuntu-latest
     steps:
