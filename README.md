@@ -205,6 +205,10 @@ flowchart LR
 
 Django owns identity, **RBAC**, and relational data; FastAPI serves **AI**- and **OCR**-heavy paths. Both use the same **PostgreSQL** database. Extended design notes: [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md).
 
+### Demo deployment
+
+The public demo (`https://sanadi.duckdns.org`) is started, deployed and stopped from the GitHub **Actions → Demo** workflow (run it from `main`): `up` deploys a ref once CI is green, `down` deallocates the VM. One-time setup and rollback are in [deploy/README.md](deploy/README.md).
+
 ### Documentation
 
 - [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) — **JWT**, **RBAC**, documents **OCR** pipeline, screening models
