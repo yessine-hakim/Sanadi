@@ -80,7 +80,7 @@ def test_unconfigured_raises_runtime_error(monkeypatch):
 
 
 def _stub_ocr(monkeypatch):
-    monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: b)
+    monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: (b, m))
 
     async def fake_ocr(b, m):
         return {"text": "Rx: Metformin", "meta": {}}
@@ -101,7 +101,7 @@ def test_quota_exceeded_propagates_from_extract_document_payload(monkeypatch):
 
 
 def test_azure_unavailable_propagates_from_extract_document_payload(monkeypatch):
-    monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: b)
+    monkeypatch.setattr(orchestrator, "optimize_image_for_ocr", lambda b, m: (b, m))
 
     async def down(b, m):
         raise llm.AIUnavailable("azure down")

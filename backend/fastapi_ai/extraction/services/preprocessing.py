@@ -8,13 +8,14 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def optimize_image_for_ocr(file_bytes: bytes, mime_type: str) -> bytes:
+def optimize_image_for_ocr(file_bytes: bytes, mime_type: str) -> tuple[bytes, str]:
     """
     Apply a series of image processing steps to improve OCR accuracy.
-    Only processes image types. PDFs are returned as-is for Azure to handle.
+    Returns (bytes, mime_type) describing what is actually returned: decodable images are
+    re-encoded to JPEG; PDFs and undecodable input pass through with their original type.
     """
     if "pdf" in mime_type.lower():
-        return file_bytes
+        return file_bytes, mime_type
 
     try:
         # Load image from bytes
@@ -23,7 +24,7 @@ def optimize_image_for_ocr(file_bytes: bytes, mime_type: str) -> bytes:
 
         if img is None:
             logger.warning("Failed to decode image for preprocessing")
-            return file_bytes
+            return file_bytes, mime_type
 
         # 1. Convert to Grayscale
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -54,11 +55,11 @@ def optimize_image_for_ocr(file_bytes: bytes, mime_type: str) -> bytes:
 
         # Encode back to bytes
         _, buffer = cv2.imencode(".jpg", deskewed, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
-        return buffer.tobytes()
+        return buffer.tobytes(), "image/jpeg"
 
     except Exception as exc:
         logger.error(f"Preprocessing failed: {exc}", exc_info=True)
-        return file_bytes
+        return file_bytes, mime_type
 
 def _deskew(image):
     """Detect and correct text skew."""
