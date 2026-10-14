@@ -5,7 +5,7 @@ import yaml
 from core.config import settings
 
 ROOT = Path(__file__).resolve().parents[3]
-COMPOSE_FILES = ["docker-compose.yml", "docker-compose.prod.yml"]
+COMPOSE_FILES = ["docker-compose.yml", "docker-compose.demo.yml"]
 
 
 def _example() -> dict:
@@ -48,7 +48,7 @@ def test_compose_files_define_a_pinned_litellm_service():
 
 
 def test_prod_litellm_is_not_published_and_only_fastapi_waits_for_it():
-    services = yaml.safe_load((ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))["services"]
+    services = yaml.safe_load((ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8"))["services"]
     assert "ports" not in services["litellm"]
     assert "litellm" in services["fastapi_ai"]["depends_on"]
     assert "litellm" not in services["django_app"]["depends_on"]

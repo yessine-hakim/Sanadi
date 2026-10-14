@@ -8,6 +8,8 @@
 litellm.env
 litellm_config.yaml
 **/media
+**/staticfiles
+**/models/
 **/private_media
 contract_tests/
 **/tests/

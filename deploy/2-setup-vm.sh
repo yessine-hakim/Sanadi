@@ -24,4 +24,4 @@ echo "$GITHUB_PAT" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
 
 echo ""
 echo "=== Docker + GHCR ready ==="
-echo "Next: copy docker-compose.prod.yml and backend/.env to the VM, then run 3-start.sh"
+echo "Next: copy docker-compose.demo.yml and backend/.env to the VM, then run 3-start.sh"

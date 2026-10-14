@@ -22,3 +22,4 @@ backend/fastapi_ai/tmp/
 *.tsbuildinfo
 litellm_config.yaml
 backend/litellm.env
+backend/.env.demo
