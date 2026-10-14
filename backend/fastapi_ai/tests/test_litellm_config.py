@@ -74,14 +74,9 @@ def test_litellm_env_example_holds_only_proxy_vars():
     assert not any(k == "DATABASE_URL" or k.startswith(("DJANGO", "JWT", "INTERNAL")) for k in keys)
 
 
-def test_proxy_env_example_has_no_groq_key():
-    text = (ROOT / "backend" / "litellm.env.example").read_text(encoding="utf-8")
-    assert "GROQ_API_KEY" not in text
-
-
 def test_app_env_example_holds_no_provider_keys():
     text = (ROOT / "backend" / ".env.example").read_text(encoding="utf-8")
-    for key in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "GROQ_API_KEY", "LITELLM_MASTER_KEY"):
+    for key in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "LITELLM_MASTER_KEY"):
         assert not any(line.startswith(key + "=") for line in text.splitlines()), key
 
 

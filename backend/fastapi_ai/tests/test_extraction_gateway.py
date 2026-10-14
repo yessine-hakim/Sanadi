@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from core import llm
-from extraction.services import groq_extract, orchestrator
+from extraction.services import llm_extract, orchestrator
 
 
 def _result(text='{"extracted": {"document_type": "prescription"}, "field_evidence": {"a": "b"}}'):
@@ -25,7 +25,7 @@ def test_structured_extract_uses_small_tier_and_returns_parsed_payload(monkeypat
     calls = []
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append((a, k)) or _result())
 
-    out = groq_extract.run_groq_structured_extract("Rx: Metformin", user_id=7)
+    out = llm_extract.run_structured_extract("Rx: Metformin", user_id=7)
 
     assert out == {"extracted": {"document_type": "prescription"}, "field_evidence": {"a": "b"}}
     args, kwargs = calls[0]
@@ -41,7 +41,7 @@ def test_structured_extract_truncates_long_text(monkeypatch):
     calls = []
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append(a) or _result())
 
-    groq_extract.run_groq_structured_extract("x" * 20000)
+    llm_extract.run_structured_extract("x" * 20000)
 
     assert "[... truncated ...]" in calls[0][1][-1]["content"]
 
@@ -50,7 +50,7 @@ def test_vision_extract_passes_data_uri_in_images(monkeypatch):
     calls = []
     monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append((a, k)) or _result())
 
-    out = groq_extract.run_groq_vision_extract(b"img", "image/png", user_id=3)
+    out = llm_extract.run_vision_extract(b"img", "image/png", user_id=3)
 
     args, kwargs = calls[0]
     assert kwargs["images"] == ["data:image/png;base64," + base64.b64encode(b"img").decode()]
@@ -66,17 +66,17 @@ def test_ai_unavailable_returns_empty_extraction(monkeypatch):
     monkeypatch.setattr(llm, "chat", boom)
 
     empty = {"extracted": {}, "field_evidence": {}}
-    assert groq_extract.run_groq_structured_extract("t") == empty
-    assert groq_extract.run_groq_vision_extract(b"i", "image/png")["extracted"] == {}
+    assert llm_extract.run_structured_extract("t") == empty
+    assert llm_extract.run_vision_extract(b"i", "image/png")["extracted"] == {}
 
 
 def test_unconfigured_raises_runtime_error(monkeypatch):
     monkeypatch.setattr(llm, "is_configured", lambda: False)
 
     with pytest.raises(RuntimeError):
-        groq_extract.run_groq_structured_extract("t")
+        llm_extract.run_structured_extract("t")
     with pytest.raises(RuntimeError):
-        groq_extract.run_groq_vision_extract(b"i", "image/png")
+        llm_extract.run_vision_extract(b"i", "image/png")
 
 
 def _stub_ocr(monkeypatch):
@@ -124,7 +124,7 @@ def test_user_id_is_forwarded_to_the_extractor(monkeypatch):
         seen["verify_user_id"] = user_id
         return merged
 
-    monkeypatch.setattr(orchestrator, "run_groq_structured_extract", fake)
+    monkeypatch.setattr(orchestrator, "run_structured_extract", fake)
     monkeypatch.setattr(orchestrator, "verify_and_enrich_medications", no_verify)
 
     asyncio.run(orchestrator.extract_document_payload(b"x", "text/plain", user_id=42))

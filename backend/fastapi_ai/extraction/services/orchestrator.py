@@ -6,7 +6,7 @@ from typing import Any
 from core.llm import AIQuotaExceeded
 from extraction.services.azure_ocr import extract_azure_ocr_payload
 from extraction.services.extraction_rules import run_rule_validation
-from extraction.services.groq_extract import run_groq_structured_extract, run_groq_vision_extract
+from extraction.services.llm_extract import run_structured_extract, run_vision_extract
 from extraction.services.medication_verify import verify_and_enrich_medications
 from extraction.services.merge_validate import merge_and_validate
 from extraction.services.preprocessing import optimize_image_for_ocr
@@ -36,9 +36,9 @@ async def extract_document_payload(
     try:
         if use_vision:
             logger.info("Triggering Vision-based extraction due to low OCR quality or no text")
-            payload = run_groq_vision_extract(optimized_content, mime_type, user_id=user_id)
+            payload = run_vision_extract(optimized_content, mime_type, user_id=user_id)
         else:
-            payload = run_groq_structured_extract(raw_ocr, user_id=user_id)
+            payload = run_structured_extract(raw_ocr, user_id=user_id)
 
         llm_extracted = payload.get("extracted", {})
         field_evidence = payload.get("field_evidence", {})

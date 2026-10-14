@@ -3,7 +3,7 @@
 Sequence:
   1. ContextAgent      — parallel DB reads -> PatientContext.
   2. Cooldown guard     — cheap read to skip the reasoner in the common case.
-  3. RiskReasonerAgent — Groq LLM reasoning -> ReasoningOutput.
+  3. RiskReasonerAgent — LLM reasoning -> ReasoningOutput.
   4. Cooldown claim     — atomic, closes the race right before a real dispatch.
   5. DispatchAgent      — deterministic recipient routing + DB writes.
 
