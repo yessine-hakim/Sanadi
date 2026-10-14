@@ -452,7 +452,7 @@ async def llm_tiebreak_medication(
     user_id: int | None = None,
 ) -> dict[str, Any]:
     if not llm.is_configured():
-        raise RuntimeError("Azure OpenAI is not configured")
+        raise RuntimeError("LLM gateway is not configured")
 
     candidate_lines = [
         f'- rxcui: "{candidate.rxcui}", name: "{candidate.name or ""}", score: {candidate.score}'
@@ -490,7 +490,7 @@ async def llm_suggest_ocr_corrections(
     user_id: int | None = None,
 ) -> dict[str, Any]:
     if not llm.is_configured():
-        raise RuntimeError("Azure OpenAI is not configured")
+        raise RuntimeError("LLM gateway is not configured")
 
     prompt = (
         "You are reviewing an OCR-extracted medication name that may contain spelling mistakes.\n"

@@ -111,7 +111,10 @@ def _in_scope(rel: str) -> bool:
 def find_removed_terms(rels, base) -> list[str]:
     bad = []
     for rel in filter(_in_scope, rels):
-        data = (base / rel).read_bytes()
+        path = base / rel
+        if not path.exists():  # tracked but deleted in the working tree
+            continue
+        data = path.read_bytes()
         if b"\0" in data:  # binary
             continue
         patterns = [REMOVED] if rel in GROQ_EXEMPT else [REMOVED, GROQ]
@@ -144,3 +147,9 @@ def test_hygiene_scan_flags_a_planted_term(tmp_path):
         "backend/groq.py:2: # Groq",
         "README.md:1: see ElevenLabs",
     ]
+
+
+def test_hygiene_scan_skips_a_tracked_file_deleted_in_the_working_tree(tmp_path):
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "ok.py").write_text("kids\n")
+    assert find_removed_terms(["backend/gone.py", "backend/ok.py"], tmp_path) == ["backend/ok.py:1: kids"]

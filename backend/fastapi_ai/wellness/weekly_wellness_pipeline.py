@@ -308,7 +308,7 @@ def _merge_meal_chunks(chunks: list[dict]) -> dict:
 
 def generate_weekly_wellness_plan(req: WeeklyWellnessPlanRequest) -> dict:
     if not llm.is_configured():
-        raise EnvironmentError("Azure OpenAI is not configured")
+        raise EnvironmentError("LLM gateway is not configured")
     user_id     = req.patient_id or None
     target_days = [req.day_index] if req.day_index is not None else list(range(7))
 
