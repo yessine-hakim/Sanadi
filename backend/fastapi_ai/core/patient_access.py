@@ -60,7 +60,8 @@ def claim_user_id(claims: dict) -> int:
 def assert_patient_access(claims: dict, patient_id: int) -> None:
     """Verify the authenticated actor may act on/read this patient's data.
 
-    Mirrors django_app/documents/access.py's relationship check: patients may
+    Mirrors django_app/users/access.py's relationship check (pinned by
+    backend/contract_tests/test_patient_access_parity.py): patients may
     only touch their own id, and doctors/caregivers need a real (accepted, for
     caregivers) link row -- the JWT role alone is not sufficient, since any
     doctor/caregiver account could otherwise reach any patient's data by id.

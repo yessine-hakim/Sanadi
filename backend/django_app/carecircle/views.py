@@ -12,8 +12,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from documents.access import can_access_patient_documents, parse_patient_pk
-from documents.access import parse_int, resolve_patient_scope as _resolve_patient_scope
+from users.access import can_access_patient_documents, parse_patient_pk
+from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink, PatientDoctorLink, User, UserRole
 

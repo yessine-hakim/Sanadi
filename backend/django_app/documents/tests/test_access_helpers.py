@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from documents.access import parse_int, resolve_patient_scope
+from users.access import parse_int, resolve_patient_scope
 from monitoring.views import MonitoringTimelineView
 from users.models import DoctorProfile, PatientCaregiverLink, PatientDoctorLink
 

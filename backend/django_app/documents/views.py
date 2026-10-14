@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
-from .access import can_access_patient_documents, parse_patient_pk, patient_exists
+from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
 from .services.pipeline import UploadRejected, process_document_upload
 from .services.storage import create_download_payload
 
