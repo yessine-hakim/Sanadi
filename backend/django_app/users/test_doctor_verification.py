@@ -6,7 +6,7 @@ from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from carecircle.views import AvailableDoctorsView, MyDoctorView
-from documents.access import can_access_patient_documents
+from users.access import can_access_patient_documents
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import DoctorProfile, PatientDoctorLink
 

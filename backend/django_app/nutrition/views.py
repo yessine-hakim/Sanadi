@@ -32,8 +32,8 @@ def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
 from rest_framework.views import APIView
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
-from documents.access import can_access_patient_documents, parse_patient_pk
-from documents.access import parse_int, resolve_patient_scope as _resolve_patient_scope
+from users.access import can_access_patient_documents, parse_patient_pk
+from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
