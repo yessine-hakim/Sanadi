@@ -32,6 +32,7 @@ jobs:
   up:
     if: inputs.action == 'up'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,12 +76,13 @@ jobs:
           DEMO_SSH_KNOWN_HOSTS: ${{ secrets.DEMO_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+          umask 077
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEMO_SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$DEMO_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
           for _ in $(seq 30); do
-            ssh -o BatchMode=yes -o ConnectTimeout=5 azureuser@"$DEMO_HOST" true && exit 0
+            ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 azureuser@"$DEMO_HOST" true && exit 0
             sleep 10
           done
           echo "error: VM did not accept SSH within 5 minutes" >&2
@@ -90,7 +92,7 @@ jobs:
         env:
           DEMO_HOST: ${{ secrets.DEMO_HOST }}
           SHA: ${{ steps.resolve.outputs.sha }}
-        run: ssh -o BatchMode=yes azureuser@"$DEMO_HOST" "bash ~/sanadi/deploy/remote-deploy.sh $SHA"
+        run: ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 azureuser@"$DEMO_HOST" "bash ~/sanadi/deploy/remote-deploy.sh $SHA"
 
       - name: Summary
         env:
@@ -106,6 +108,7 @@ jobs:
   down:
     if: inputs.action == 'down'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: azure/login@v3.1.0
         with:

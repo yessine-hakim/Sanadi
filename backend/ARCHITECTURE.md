@@ -136,7 +136,7 @@ This creates the throwaway database `sanadi_contract` if missing, runs `manage.p
 
 **Environment precedence.** An exported environment variable beats the same key in `backend/.env` in both services (`.env` is loaded without `override`). If a shell still has an old `DATABASE_URL` or key exported, it wins; unset it.
 
-**CPU-only image.** torch is locked from the PyTorch CPU index for Linux in `backend/uv.lock`, the Dockerfile and CI install from that lock with `uv sync --frozen`, and a static test (`tests/test_cpu_torch_lock.py`) guards the lock and the Dockerfile against drifting to CUDA. That `torch.version.cuda is None` inside the built image has not yet been confirmed: it needs an image build, which has not been done on the maintainer's network. GPU inference would need a deliberate change to the Dockerfile.
+**CPU-only image.** torch is locked from the PyTorch CPU index for Linux in `backend/uv.lock`, the Dockerfile and CI install from that lock with `uv sync --frozen`, and a static test (`tests/test_cpu_torch_lock.py`) guards the lock and the Dockerfile against drifting to CUDA. The built image reports `torch.version.cuda` = None and torch 2.14.1+cpu (verified during phase 1). GPU inference would need a deliberate change to the Dockerfile.
 
 **Performance rules** (FastAPI):
 

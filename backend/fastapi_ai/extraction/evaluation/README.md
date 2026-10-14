@@ -88,6 +88,6 @@ Set one of these environment variables before running:
 
 - The shared extraction flow lives in `extraction/services/orchestrator.py`, so the API and evaluation runner use the same pipeline.
 - The current sample dataset is just an example. Your real eval set should contain multiple document categories, not only labs.
-- Install the evaluation packages with `uv sync --package sanadi-fastapi --group eval`, run in `backend/` (they are not in the default install).
+- Install the evaluation packages with `uv sync --all-packages --group dev --group eval`, run in `backend/` (they are not in the default install).
 - If `deepeval` is not installed in your environment, the runner falls back to lightweight similarity scoring so the script still works.
 - DeepEval commonly expects judge-model credentials in the environment supported by your installed version. With the default `--judge-provider auto` the judge is the `large` alias (`LLM_MODEL_LARGE`) on the LiteLLM proxy when the gateway is configured.
