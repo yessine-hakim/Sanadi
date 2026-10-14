@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 # Same file as Django: backend/.env (Docker Compose also passes it via env_file).
 _backend_root = Path(__file__).resolve().parent.parent
-load_dotenv(_backend_root / ".env", override=True)
+load_dotenv(_backend_root / ".env")
 
 import os
 
