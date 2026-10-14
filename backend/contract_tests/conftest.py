@@ -1,8 +1,8 @@
 """Fixtures for tests that need Django's schema and FastAPI's SQL together.
 
 Safety: these tests run against a database Django has migrated. They refuse to start unless
-DATABASE_URL names a throwaway database (name ends in ``_contract``) or ``CI`` is set, so the
-developer's real database is never touched.
+DATABASE_URL names a throwaway database (name ends in ``_contract``), with no exception for CI
+(the CI job's database is named ``sanadi_contract``), so the developer's real database is never touched.
 """
 from __future__ import annotations
 
@@ -22,26 +22,26 @@ def database_name(url: str) -> str:
     return urlparse(url.replace("postgresql+psycopg", "postgresql", 1)).path.lstrip("/")
 
 
-def refuse_non_contract_database(url: str | None, env) -> None:
-    """Raise unless ``url`` is a throwaway contract database (or we are in CI)."""
+def refuse_non_contract_database(url: str | None) -> None:
+    """Raise unless the database name in ``url`` ends in ``_contract``. No environment can override this."""
     if not url:
         raise RuntimeError(
             "contract_tests: DATABASE_URL is not exported. Refusing to fall back to .env, "
             "which points at the development database. Use `make contract`."
         )
-    if env.get("CI"):
-        return
     name = database_name(url)
+    if "dbname=" in url.lower():  # libpq lets a query parameter override the path's database
+        raise RuntimeError("contract_tests: refusing a DATABASE_URL with a dbname= query parameter.")
     if not name.endswith("_contract"):
         raise RuntimeError(
             f"contract_tests: refusing to run against database {name!r}. The database name must "
-            "end in '_contract' (or set CI). Use `make contract`, which creates sanadi_contract."
+            "end in '_contract'. Use `make contract`, which creates sanadi_contract."
         )
 
 
 def pytest_configure(config):
     try:
-        refuse_non_contract_database(os.environ.get("DATABASE_URL"), os.environ)
+        refuse_non_contract_database(os.environ.get("DATABASE_URL"))
     except RuntimeError as exc:
         pytest.exit(str(exc), returncode=3)
 
@@ -60,11 +60,10 @@ def pytest_configure(config):
     from django.db import connection
 
     # Both services must see the guarded database, whatever .env says.
-    if not os.environ.get("CI"):
-        seen = {"django": connection.settings_dict["NAME"], "fastapi": database_name(fastapi_settings.database_url)}
-        for service, name in seen.items():
-            if not name.endswith("_contract"):
-                pytest.exit(f"contract_tests: {service} resolved database {name!r}, not a _contract database.", returncode=3)
+    seen = {"django": connection.settings_dict["NAME"], "fastapi": database_name(fastapi_settings.database_url)}
+    for service, name in seen.items():
+        if not name.endswith("_contract"):
+            pytest.exit(f"contract_tests: {service} resolved database {name!r}, not a _contract database.", returncode=3)
 
 
 @pytest.fixture(scope="session")
