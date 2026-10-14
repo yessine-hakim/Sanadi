@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from core.config import settings
 from extraction import router as extraction_router_module

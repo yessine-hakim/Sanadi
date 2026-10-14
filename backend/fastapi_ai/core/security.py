@@ -1,7 +1,7 @@
 from typing import Optional
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
 
 from core.config import settings
 
@@ -15,7 +15,7 @@ def decode_access_token(token: str) -> dict:
             settings.jwt_shared_secret,
             algorithms=[settings.jwt_algorithm],
         )
-    except JWTError as exc:
+    except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
