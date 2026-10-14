@@ -20,7 +20,7 @@ async def extract_document_payload(
     *,
     user_id: int | None = None,
 ) -> dict[str, Any]:
-    optimized_content = optimize_image_for_ocr(file_bytes, mime_type)
+    optimized_content, mime_type = optimize_image_for_ocr(file_bytes, mime_type)
 
     ocr_payload = await extract_azure_ocr_payload(optimized_content, mime_type)
 
