@@ -789,12 +789,14 @@ export default function PsychologyPage() {
     if (!patientText) return
     if (!patientId) {
       setChatError('Your patient profile is not loaded yet. Refresh the page and try again.')
+      if (args.assistantUi === 'voice') setAvatarPhase('idle') // the voice path set 'thinking' before calling us
       return
     }
     setChatError(null)
     const activeSessionId = await ensureSessionStarted()
     if (!activeSessionId) {
       setChatError('Could not start a therapy session. Please try again in a moment.')
+      if (args.assistantUi === 'voice') setAvatarPhase('idle')
       return
     }
     const transcript = (args.speechTranscript ?? '').trim()
