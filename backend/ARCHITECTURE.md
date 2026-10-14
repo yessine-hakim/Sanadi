@@ -136,14 +136,15 @@ This creates the throwaway database `sanadi_contract` if missing, runs `manage.p
 
 **Environment precedence.** An exported environment variable beats the same key in `backend/.env` in both services (`.env` is loaded without `override`). If a shell still has an old `DATABASE_URL` or key exported, it wins; unset it.
 
-**CPU-only image.** The FastAPI Docker image installs PyTorch with `uv --torch-backend cpu`; no CUDA wheels are shipped, which keeps the image small. The CI contract job installs CPU torch the same way. GPU inference would need a deliberate change to the Dockerfile.
+**CPU-only image.** The FastAPI Dockerfile and the CI `contract` job both install PyTorch with `uv --torch-backend cpu`, and a static test (`tests/test_dockerfile_cpu_torch.py`) guards the Dockerfile against drifting to a CUDA index. That `torch.version.cuda is None` inside the built image has not yet been confirmed: it needs an image build, which has not been done on the maintainer's network. GPU inference would need a deliberate change to the Dockerfile.
 
 **Performance rules** (FastAPI):
 
 1. No blocking calls in `async def` routes. Torch inference, sync `psycopg`, `requests` and OpenCV belong in plain `def` routes (FastAPI runs them in its threadpool) or behind `asyncio.to_thread`. `tests/test_event_loop.py` scans the routers and fails on offenders.
-2. One database pool: `core.db.get_connection_pool()`, sized by `db_pool_max_size` (default 8). Do not create another pool.
+2. One database pool: `core.db.get_connection_pool()`, sized by `db_pool_max_size` (default 16; budgeting 16 more for Django, the total stays far below Postgres' default `max_connections` of 100). Do not create another pool.
 3. Do not add uvicorn `--workers`: every worker process loads its own copy of every model into memory.
 4. Inference runs under a per-service lock where Grad-CAM hooks exist (`_inference_lock`), because the hooks keep state on the shared model.
+5. The CI jobs `contract` and the frontend test and build steps are new; keep them green.
 
 ---
 

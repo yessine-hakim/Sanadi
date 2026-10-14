@@ -5,7 +5,7 @@ import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-# Force project-local env values (backend/.env) to win over stale machine-level variables.
+# Real environment variables win; backend/.env only fills in what is not already set.
 load_dotenv(BASE_DIR.parent / ".env")
 
 

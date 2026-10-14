@@ -173,10 +173,10 @@ Start the **backend** services first so authentication and **API** calls work en
 
 ```bash
 cd frontend && pnpm test          # Vitest
-make contract                     # needs Docker Desktop running
+make contract                     # needs Docker Desktop running (+ a POSIX sh on Windows)
 ```
 
-`make contract` creates the throwaway database `sanadi_contract` in the `sanadi-db` container and checks the SQL and patient-access contract between Django and FastAPI; your dev database is never touched. Backend suites: see [backend/README.md](backend/README.md#-tests-and-contract-checks). The FastAPI Docker image installs CPU-only PyTorch. An exported environment variable beats the same key in `backend/.env`.
+`make contract` creates the throwaway database `sanadi_contract` in the `sanadi-db` container and checks the SQL and patient-access contract between Django and FastAPI; your dev database is never touched. On Windows, `make` needs a POSIX `sh` (Git Bash or WSL) as its shell, because the recipe sets `DATABASE_URL=...` inline. Running `pytest backend/contract_tests` yourself requires `DATABASE_URL` to be exported (a `backend/.env` value is deliberately not a fallback, and the guard refuses any database not named `*_contract`). Backend suites: see [backend/README.md](backend/README.md#-tests-and-contract-checks). The FastAPI Docker image is built to install CPU-only PyTorch (see [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#8-runtime-notes)). An exported environment variable beats the same key in `backend/.env`.
 
 ### Service URLs
 

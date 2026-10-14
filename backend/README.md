@@ -51,9 +51,9 @@ cd backend/fastapi_ai && ../../.venv/Scripts/python.exe -m pytest -q
 make contract   # from the repo root
 ```
 
-`make contract` needs **Docker Desktop running** (the `sanadi-db` container, `make db-up`). It creates the throwaway database `sanadi_contract`, migrates only that database, and runs `backend/contract_tests` (SQL schema contract and Django/FastAPI patient-access parity). The tests refuse to run on any database not named `*_contract`. See [ARCHITECTURE.md](ARCHITECTURE.md#7-shared-database-contract-tests).
+`make contract` needs **Docker Desktop running** (the `sanadi-db` container, `make db-up`). It creates the throwaway database `sanadi_contract`, migrates only that database, and runs `backend/contract_tests` (SQL schema contract and Django/FastAPI patient-access parity). The tests refuse to run on any database not named `*_contract`. On Windows, `make` needs a POSIX `sh` (Git Bash or WSL) as its shell, because the recipe sets `DATABASE_URL=...` inline; to run `backend/contract_tests` yourself, export `DATABASE_URL` first (a `.env` value is deliberately not a fallback). See [ARCHITECTURE.md](ARCHITECTURE.md#7-shared-database-contract-tests).
 
-Notes: an exported environment variable beats the same key in `backend/.env`. The FastAPI image installs **CPU-only** PyTorch (`uv --torch-backend cpu`). Do not add uvicorn `--workers` (each worker loads every model); see the performance rules in ARCHITECTURE.md.
+Notes: an exported environment variable beats the same key in `backend/.env`. The FastAPI image is built to install **CPU-only** PyTorch (`uv --torch-backend cpu`). Do not add uvicorn `--workers` (each worker loads every model); see the performance rules in ARCHITECTURE.md.
 
 ---
 
