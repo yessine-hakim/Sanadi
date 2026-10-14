@@ -2,8 +2,10 @@ from django.contrib import admin
 from django.urls import include, path
 from core.auth_views import SanadiTokenObtainPairView, RegisterView, LogoutView, SanadiTokenRefreshView
 from core.media_views import ProtectedMediaView
+from core.health import healthz
 
 urlpatterns = [
+    path("healthz", healthz),
     path("admin/", admin.site.urls),
     path("api/auth/register/", RegisterView.as_view(), name="register"),
     path("api/auth/token/", SanadiTokenObtainPairView.as_view(), name="token_obtain_pair"),

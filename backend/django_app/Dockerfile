@@ -20,6 +20,7 @@ RUN uv sync --frozen --no-dev --no-cache --package sanadi-django --no-install-wo
 
 WORKDIR /app
 COPY django_app/ .
+RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
