@@ -26,7 +26,7 @@ flowchart LR
 
 - **`django_app`** — identity, RBAC, relational data, document/OCR orchestration, admin. The system of record for user-owned data (profiles, links, documents, plans).
 - **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, the care-coordination agent.
-- **PostgreSQL** — one physical database (the `db` service in `docker-compose.yml` for local development). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§4](#4-shared-database--not-a-single-writer)) — there is no ORM or schema boundary between the two services beyond convention.
+- **PostgreSQL** — one physical database (the `db` service in `docker-compose.yml` for local development). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§6](#6-monitoring-risk-fusion--alerts) and [§7](#7-shared-database-contract-tests)) — there is no ORM or schema boundary between the two services beyond convention.
 - Django reaches FastAPI over HTTP via `AI_SERVICE_URL` (defaults to `http://127.0.0.1:8001` locally, `http://fastapi_ai:8001` in Docker Compose). FastAPI never calls back into Django.
 
 ---
@@ -92,7 +92,7 @@ upload → preprocessing → azure_ocr → llm_extract → merge_validate → me
 - `extraction/services/azure_ocr.py` is the only OCR engine (Azure Document Intelligence `prebuilt-layout`); PDFs go to Azure as-is. If Azure is unconfigured or the call fails it raises `AIUnavailable`, which surfaces as HTTP 503 rather than an empty result.
 - `llm_extract.py` turns raw OCR text into structured fields via an LLM call.
 - `merge_validate.py` reconciles OCR + LLM output; `medication_verify.py` cross-checks extracted medications.
-- Django's `documents/services/medication_verify.py` and `access.py` handle the DB-side persistence and per-role read access.
+- Django's `documents/services/medication_verify.py` and `users/access.py` handle the DB-side persistence and per-role read access.
 
 Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR%20Architecture.md).
 
@@ -114,7 +114,40 @@ A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-co
 
 ---
 
-## 7. Known simplifications
+## 7. Shared-database contract tests
+
+Both services touch the same tables, so `backend/contract_tests/` checks the seams that unit tests inside one service cannot see:
+
+- **`test_sql_schema_contract.py`** parses every literal SQL statement in `fastapi_ai` and plans it (`EXPLAIN`-style, nothing is executed) against the schema Django migrated. A renamed or dropped column that FastAPI still uses fails here instead of in production. Non-literal SQL that cannot be scanned must be listed with a reason in `DYNAMIC_SQL`.
+- **`test_patient_access_parity.py`** seeds one actor/patient matrix (patients, verified/unverified doctors, accepted/pending/unlinked caregivers) and asserts that Django's `users.access.can_access_patient_documents` and FastAPI's `core.patient_access.assert_patient_access` give the same answer, and that the answer equals the expected allow/deny written in the matrix. To extend it when a role, link table or link status is added, follow the steps in that file's docstring: seed the new actors, add a `(actor, target, label, expected)` row for each allowed and denied situation, and change both services together.
+- **`test_guard.py`** pins the safety guard: the suite refuses to start unless `DATABASE_URL` names a database ending in `_contract`. There is no CI exception; the CI `contract` job uses a service container database with that name too. The parity test commits real rows (FastAPI uses its own connections), so it must never run against a development database.
+
+Run it from the repository root (Docker Desktop must be running so the `sanadi-db` container is up; start it with `make db-up`):
+
+```bash
+make contract
+```
+
+This creates the throwaway database `sanadi_contract` if missing, runs `manage.py migrate` against it only, then runs `pytest contract_tests`. The development database is never migrated or read.
+
+---
+
+## 8. Runtime notes
+
+**Environment precedence.** An exported environment variable beats the same key in `backend/.env` in both services (`.env` is loaded without `override`). If a shell still has an old `DATABASE_URL` or key exported, it wins; unset it.
+
+**CPU-only image.** The FastAPI Docker image installs PyTorch with `uv --torch-backend cpu`; no CUDA wheels are shipped, which keeps the image small. The CI contract job installs CPU torch the same way. GPU inference would need a deliberate change to the Dockerfile.
+
+**Performance rules** (FastAPI):
+
+1. No blocking calls in `async def` routes. Torch inference, sync `psycopg`, `requests` and OpenCV belong in plain `def` routes (FastAPI runs them in its threadpool) or behind `asyncio.to_thread`. `tests/test_event_loop.py` scans the routers and fails on offenders.
+2. One database pool: `core.db.get_connection_pool()`, sized by `db_pool_max_size` (default 8). Do not create another pool.
+3. Do not add uvicorn `--workers`: every worker process loads its own copy of every model into memory.
+4. Inference runs under a per-service lock where Grad-CAM hooks exist (`_inference_lock`), because the hooks keep state on the shared model.
+
+---
+
+## 9. Known simplifications
 
 | Simplification | Why it's fine today | What a hardening pass would touch |
 |---|---|---|
@@ -124,7 +157,7 @@ A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-co
 
 ---
 
-## 8. Related documents
+## 10. Related documents
 
 - [OCR Architecture.md](OCR%20Architecture.md) — full extraction pipeline, prompts, evaluation
 - [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, Qdrant knowledge base
