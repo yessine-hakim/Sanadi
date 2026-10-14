@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import routes from './lib/backend-routes.json'
+import { matcherWords } from './lib/backend-routes'
 
 const intl = vi.hoisted(() => vi.fn())
 vi.mock('next-intl/middleware', () => ({ default: () => intl }))
@@ -40,17 +40,23 @@ describe('config.matcher', () => {
     expect(readFileSync(new URL('./proxy.ts', import.meta.url), 'utf8')).toMatch(/matcher: \['[^']*'\]/)
   })
 
-  it('carries no copy of the backend prefixes', () => {
-    const words = [...routes.django, ...routes.fastapi, ...routes.localeExempt.map((source) => ({ source }))].map(
-      ({ source }) => source.replace(/\/:path\*$/, '').replace(/^\//, ''),
-    )
-    for (const w of words) expect(matcher).not.toContain(w)
+  // The literal is a derived artifact of lib/backend-routes.json; this test is what keeps them in sync.
+  it('excludes exactly the first segments listed in backend-routes.json', () => {
+    const words = matcherWords()
+    const expected = `/((?!_next|(?:${words.join('|')})(?:/|$)|.*\\\\..*).*)` // \\ so the printed text is paste-ready TS source
+    const actual = (matcher.match(/\(\?:([^)]*)\)\(\?:\/\|\$\)/)?.[1] ?? '').split('|').sort()
+    expect(
+      actual,
+      `backend-routes.json changed: set config.matcher in proxy.ts to\n  '${expected}'`,
+    ).toEqual(words)
   })
 
-  it.each(['/_next/static/a.js', '/_next/image', '/logo.png', '/favicon.ico', '/models/avatar.glb'])('excludes %s', (p) =>
-    expect(re.test(p)).toBe(false),
-  )
-  it.each(['/', '/login', '/en/dashboard', '/screening-info', '/healthy'])('includes %s', (p) =>
+  it.each([
+    '/screening/x', '/api/v1/documents', '/health', '/admin/x', '/media/x', '/api/meal-photo',
+    '/_next/static/x.js', '/_next/image', '/logo.png', '/models/avatar.glb',
+  ])('excludes %s', (p) => expect(re.test(p)).toBe(false))
+
+  it.each(['/', '/login', '/en/dashboard', '/screening-info', '/healthy', '/apiary'])('includes %s', (p) =>
     expect(re.test(p)).toBe(true),
   )
 })
