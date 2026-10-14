@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --webpack",
     "start": "next start",
-    "fetch-sanadi-avatar": "node scripts/fetch-sanadi-local-avatar.mjs"
+    "fetch-sanadi-avatar": "node scripts/fetch-sanadi-local-avatar.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "1.2.12",
@@ -54,6 +55,7 @@
     "postcss": "^8.5",
     "tailwindcss": "^4.2.0",
     "tw-animate-css": "1.3.3",
-    "typescript": "5.7.3"
+    "typescript": "5.7.3",
+    "vitest": "5.0.2"
   }
 }

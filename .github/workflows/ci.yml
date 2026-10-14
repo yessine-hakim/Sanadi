@@ -93,3 +93,7 @@ jobs:
         working-directory: frontend
       - run: pnpm exec tsc --noEmit
         working-directory: frontend
+      - run: pnpm test
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend

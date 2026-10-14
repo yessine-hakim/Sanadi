@@ -1,27 +1,13 @@
 import createMiddleware from 'next-intl/middleware'
 import { routing } from './i18n/routing'
 import { type NextRequest, NextResponse } from 'next/server'
+import { isLocaleExempt } from './lib/backend-routes'
 
 const intlMiddleware = createMiddleware(routing)
 
-// Paths that are proxied to Django/FastAPI via next.config.mjs rewrites.
-// The middleware must NOT add a locale prefix to these.
-const backendPrefixes = [
-  '/api/', '/admin/', '/media/',
-  '/screening/', '/nutrition/', '/psychology/', '/clinic/',
-  '/monitoring/', '/extraction/', '/wellness/',
-  '/agent/', '/health',
-]
-
 export default function proxy(request: NextRequest): NextResponse {
-  const { pathname } = request.nextUrl
-
-  // Skip backend-proxied routes and static files
-  if (
-    pathname.startsWith('/_next/') ||
-    pathname.includes('.') ||
-    backendPrefixes.some((p) => pathname.startsWith(p) || pathname === p.replace(/\/$/, ''))
-  ) {
+  // Backend-proxied routes (next.config.mjs rewrites) and app/api handlers must not get a locale prefix.
+  if (isLocaleExempt(request.nextUrl.pathname)) {
     return NextResponse.next()
   }
 
@@ -29,7 +15,7 @@ export default function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: [
-    '/((?!_next|api|screening|nutrition|psychology|clinic|monitoring|extraction|wellness|agent|health|admin|media|.*\\..*).*)',
-  ],
+  // Must stay a static literal (Next analyses it at build time): skip only _next internals and
+  // paths with a file extension. Backend paths are skipped in proxy() from the shared route list.
+  matcher: ['/((?!_next|.*\\..*).*)'],
 }
