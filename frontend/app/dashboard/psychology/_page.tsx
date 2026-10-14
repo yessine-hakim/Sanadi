@@ -328,7 +328,7 @@ export default function PsychologyPage() {
     if (!voiceModeActive) return 'idle'
     if (voiceRecording) return 'patient'
     return 'idle'
-  }, [voiceModeActive, voiceRecording, avatarPhase])
+  }, [voiceModeActive, voiceRecording])
 
   const voicePhaseLine = useMemo(() => {
     if (avatarPhase === 'listening') return t('voicePhaseListening')

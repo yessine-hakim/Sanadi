@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 
-export type WaveformSpeaker = 'patient' | 'assistant' | 'idle'
+export type WaveformSpeaker = 'patient' | 'idle'
 
 type Props = {
   analyserRef: React.MutableRefObject<AnalyserNode | null>
@@ -56,8 +56,8 @@ export function SanadiVoiceWaveform({ analyserRef, speaker, barCount = 48, heigh
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, drawH)
 
-      let accent = speaker === 'assistant' ? assistantColor : patientColor
-      let secondary = speaker === 'assistant' ? patientColor : assistantColor
+      let accent = patientColor
+      let secondary = assistantColor
       if (speaker === 'idle') {
         accent = `${patientColor}b3`
         secondary = `${assistantColor}91`
@@ -101,7 +101,7 @@ export function SanadiVoiceWaveform({ analyserRef, speaker, barCount = 48, heigh
 
         const idleRipple = !hasAnalyserEnergy || speaker === 'idle'
         if (idleRipple) {
-          const tip = speaker === 'assistant' ? 0.12 : 0.08
+          const tip = 0.08
           hBar = Math.max(
             hBar,
             drawH *
@@ -113,7 +113,7 @@ export function SanadiVoiceWaveform({ analyserRef, speaker, barCount = 48, heigh
         bars.push(hBar)
       }
 
-      const gapAdjust = speaker === 'patient' ? 2 : speaker === 'assistant' ? -1 : 0
+      const gapAdjust = speaker === 'patient' ? 2 : 0
 
       for (let i = 0; i < barCount; i++) {
         const bx = gap + i * (barW + gap) + gapAdjust * 0.5
