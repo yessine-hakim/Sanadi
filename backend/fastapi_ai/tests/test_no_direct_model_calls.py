@@ -1,6 +1,9 @@
 """Guard: model SDKs / endpoints live only in core/llm.py (the AI gateway)."""
 import re
+import subprocess
 from pathlib import Path
+
+import pytest
 
 BACKEND = Path(__file__).resolve().parents[2]
 ROOTS = [BACKEND / "fastapi_ai", BACKEND / "django_app"]
@@ -65,3 +68,79 @@ def test_guard_flags_an_azure_reference(tmp_path):
     (tmp_path / "svc").mkdir()
     (tmp_path / "svc" / "bad.py").write_text("AZURE_OPENAI_ENDPOINT\n")
     assert find_violations([tmp_path], tmp_path) == ["svc/bad.py:1: AZURE_OPENAI_ENDPOINT"]
+
+
+# --- Hygiene: removed features (kids, Tesseract, ElevenLabs, Groq naming) must not creep back ---
+REPO = BACKEND.parent
+REMOVED = re.compile(
+    "|".join(
+        re.escape(t)
+        for t in (
+            "kids", "tesseract", "local_ocr", "ocr_language", "pocket", "elevenlabs", "eleven_", "xi-api",
+            "psychology_tts", "synthesizePsychologyVoice",
+        )
+    ),
+    re.IGNORECASE,
+)
+GROQ = re.compile("groq", re.IGNORECASE)
+SCAN_ROOTS = ("backend/", "frontend/", ".github/")
+SCAN_ROOT_FILES = ("README.md", "Makefile", "Caddyfile", "litellm_config.yaml.example")
+SKIP_PARTS = {"node_modules", ".next", "public"}
+SKIP_NAMES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "poetry.lock"}
+# Paths allowed to spell the terms (posix, relative to the repo root).
+HYGIENE_EXEMPT = {
+    "backend/fastapi_ai/tests/test_no_direct_model_calls.py",  # this file spells the terms
+    "backend/django_app/users/migrations/0008_drop_kids_artifacts.py",  # drops the kids_kids* tables
+    "backend/django_app/users/test_drop_kids_artifacts.py",
+}
+GROQ_EXEMPT = {  # the legacy NUTRITION_YOLO_BACKEND=groq_only alias and its test
+    "backend/fastapi_ai/nutrition/pipeline_nutrition.py",
+    "backend/fastapi_ai/tests/test_nutrition_gateway.py",
+}
+
+
+def _in_scope(rel: str) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    if rel in HYGIENE_EXEMPT or name in SKIP_NAMES or SKIP_PARTS & set(rel.split("/")):
+        return False
+    return rel.startswith(SCAN_ROOTS) or rel in SCAN_ROOT_FILES or (
+        "/" not in rel and name.startswith("docker-compose") and name.endswith(".yml")
+    )
+
+
+def find_removed_terms(rels, base) -> list[str]:
+    bad = []
+    for rel in filter(_in_scope, rels):
+        data = (base / rel).read_bytes()
+        if b"\0" in data:  # binary
+            continue
+        patterns = [REMOVED] if rel in GROQ_EXEMPT else [REMOVED, GROQ]
+        for n, line in enumerate(data.decode("utf-8", errors="ignore").splitlines(), 1):
+            if any(p.search(line) for p in patterns):
+                bad.append(f"{rel}:{n}: {line.strip()}")
+    return bad
+
+
+def test_removed_features_stay_removed():
+    try:
+        tracked = subprocess.run(
+            ["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True, encoding="utf-8"
+        ).stdout.splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("needs a git checkout (git ls-files)")
+    assert find_removed_terms(tracked, REPO) == []
+
+
+def test_hygiene_scan_flags_a_planted_term(tmp_path):
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "bad.py").write_text("import pytesseract\n")
+    (tmp_path / "backend" / "groq.py").write_text("x = 1\n# Groq\n")
+    (tmp_path / "README.md").write_text("see ElevenLabs\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "ok.md").write_text("kids\n")  # outside the scan scope
+    rels = ["backend/bad.py", "backend/groq.py", "README.md", "docs/ok.md"]
+    assert find_removed_terms(rels, tmp_path) == [
+        "backend/bad.py:1: import pytesseract",
+        "backend/groq.py:2: # Groq",
+        "README.md:1: see ElevenLabs",
+    ]
