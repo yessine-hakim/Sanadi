@@ -48,7 +48,7 @@ For a detailed feature matrix and team ownership, see [Features](https://citrine
 
 ## Tech Stack
 
-Badges summarize the stack; pinned versions and extras live in `frontend/package.json`, `backend/requirements.txt`, and related configs.
+Badges summarize the stack; pinned versions and extras live in `frontend/package.json`, `backend/pyproject.toml` plus each service's `pyproject.toml` and the lock `backend/uv.lock`, and related configs.
 
 ### Frontend
 
@@ -139,7 +139,7 @@ Optional **frontend** overrides (defaults follow the current host on ports **800
 
 ### Backend setup
 
-Both options below run [scripts/start_backends_local.bat](scripts/start_backends_local.bat): it creates **`.venv`** at the repo root if needed, installs dependencies with **`uv`**, runs Django migrations, then launches **Django** on port **8000** and **FastAPI** on **8001**. You need **`backend/.env`** in place first (see [Environment variables](#environment-variables)). **Windows-only** (`start` launches separate console windows per service).
+Both options below run [scripts/start_backends_local.bat](scripts/start_backends_local.bat): it installs dependencies with **`uv sync`** into **`backend/.venv`** (one uv workspace and one lock, `backend/uv.lock`, for both services), runs Django migrations, then launches **Django** on port **8000** and **FastAPI** on **8001**. You need **`backend/.env`** in place first (see [Environment variables](#environment-variables)). **Windows-only** (`start` launches separate console windows per service).
 
 **Option A — GNU Make** (repository root)
 
@@ -176,7 +176,7 @@ cd frontend && pnpm test          # Vitest
 make contract                     # needs Docker Desktop running (+ a POSIX sh on Windows)
 ```
 
-`make contract` creates the throwaway database `sanadi_contract` in the `sanadi-db` container and checks the SQL and patient-access contract between Django and FastAPI; your dev database is never touched. On Windows, `make` needs a POSIX `sh` (Git Bash or WSL) as its shell, because the recipe sets `DATABASE_URL=...` inline. Running `pytest backend/contract_tests` yourself requires `DATABASE_URL` to be exported (a `backend/.env` value is deliberately not a fallback, and the guard refuses any database not named `*_contract`). Backend suites: see [backend/README.md](backend/README.md#-tests-and-contract-checks). The FastAPI Docker image is built to install CPU-only PyTorch (see [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#8-runtime-notes)). An exported environment variable beats the same key in `backend/.env`.
+`make contract` creates the throwaway database `sanadi_contract` in the `sanadi-db` container and checks the SQL and patient-access contract between Django and FastAPI; your dev database is never touched. On Windows, `make` needs a POSIX `sh` (Git Bash or WSL) as its shell, because the recipe sets `DATABASE_URL=...` inline. Running `pytest backend/contract_tests` yourself requires `DATABASE_URL` to be exported (a `backend/.env` value is deliberately not a fallback, and the guard refuses any database not named `*_contract`). Backend suites: see [backend/README.md](backend/README.md#-tests-and-contract-checks). The lock pins CPU-only PyTorch for Linux, so the FastAPI Docker image has no CUDA (see [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#8-runtime-notes)). An exported environment variable beats the same key in `backend/.env`.
 
 ### Service URLs
 

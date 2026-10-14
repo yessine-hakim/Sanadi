@@ -6,6 +6,16 @@ on:
   pull_request:
 
 jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: "0.9.17"
+      - run: uv lock --check
+        working-directory: backend
+
   django:
     runs-on: ubuntu-latest
     services:
@@ -25,11 +35,14 @@ jobs:
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v10.2.0
         with:
+          version: "0.9.17"
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r backend/django_app/requirements.txt
+          enable-cache: true
+      - run: uv sync --frozen --package sanadi-django --group dev
+        working-directory: backend
+      - run: echo "$GITHUB_WORKSPACE/backend/.venv/bin" >> "$GITHUB_PATH"
       - run: python manage.py test
         working-directory: backend/django_app
 
@@ -40,12 +53,14 @@ jobs:
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v10.2.0
         with:
+          version: "0.9.17"
           python-version: "3.12"
-          cache: pip
-      - run: pip install uv pytest
-      - run: uv pip install --system --torch-backend cpu -r backend/fastapi_ai/requirements.txt
+          enable-cache: true
+      - run: uv sync --frozen --package sanadi-fastapi --group dev
+        working-directory: backend
+      - run: echo "$GITHUB_WORKSPACE/backend/.venv/bin" >> "$GITHUB_PATH"
       - run: python -m pytest -q
         working-directory: backend/fastapi_ai
 
@@ -68,12 +83,14 @@ jobs:
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v10.2.0
         with:
+          version: "0.9.17"
           python-version: "3.12"
-          cache: pip
-      - run: pip install uv pytest
-      - run: uv pip install --system --torch-backend cpu -r backend/django_app/requirements.txt -r backend/fastapi_ai/requirements.txt
+          enable-cache: true
+      - run: uv sync --frozen --all-packages --group dev
+        working-directory: backend
+      - run: echo "$GITHUB_WORKSPACE/backend/.venv/bin" >> "$GITHUB_PATH"
       - run: python manage.py migrate --noinput
         working-directory: backend/django_app
       - run: python -m pytest backend/contract_tests -q
@@ -98,3 +115,23 @@ jobs:
         working-directory: frontend
       - run: pnpm build
         working-directory: frontend
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: backend
+          file: backend/django_app/Dockerfile
+          push: false
+          cache-from: type=gha,scope=django_app
+          cache-to: type=gha,mode=max,scope=django_app
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: backend
+          file: backend/fastapi_ai/Dockerfile
+          push: false
+          cache-from: type=gha,scope=fastapi_ai
+          cache-to: type=gha,mode=max,scope=fastapi_ai

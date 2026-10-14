@@ -31,7 +31,8 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 - **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
 - **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
 - **Never block the event loop:** CPU-bound inference and synchronous DB or network calls go in plain `def` routes or behind `asyncio.to_thread`. A static test enforces this. Do not add uvicorn `--workers`, because each worker loads its own copy of the torch models; scale by replicas.
-- **Production is CPU-only.** The FastAPI image installs torch with `uv pip install --torch-backend cpu`, and so do the `fastapi` and `contract` CI jobs. A test guards the Dockerfile line.
+- **Production is CPU-only.** torch is locked from the PyTorch CPU index for Linux in `backend/uv.lock`; `test_cpu_torch_lock.py` guards it. Docker and CI install with `uv sync --frozen`.
+- **Dependencies:** one uv workspace in `backend/` (members `sanadi-django`, `sanadi-fastapi`) with one lock, `backend/uv.lock`, and one venv, `backend/.venv`. Change them with `uv add`/`uv remove --package <name>` run in `backend/`, then commit the lock. CI fails if the lock is stale (`uv lock --check`).
 - **Environment:** `load_dotenv` never uses `override=True` (a test enforces this). An exported variable beats `backend/.env`.
 - **Frontend routing:**
   - Backend route prefixes live once, in `frontend/lib/backend-routes.json`.
@@ -54,15 +55,16 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 |---|---|
 | Postgres + LiteLLM (Docker) | `make db-up` |
 | Django + FastAPI locally | `make backend-local` |
-| Django tests | `cd backend/django_app && python manage.py test` (needs Docker Desktop running) |
-| FastAPI tests | `cd backend/fastapi_ai && python -m pytest -q` |
+| Install dependencies | `cd backend && uv sync --all-packages --group dev` |
+| Django tests | `cd backend/django_app && ../.venv/Scripts/python.exe manage.py test` (needs Docker Desktop running) |
+| FastAPI tests | `cd backend/fastapi_ai && ../.venv/Scripts/python.exe -m pytest -q` |
 | Contract tests | `make contract` |
 | Frontend | `cd frontend && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
 | Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
 
 Docker Desktop may be down. Start it with PowerShell: `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`.
 
-CI (`.github/workflows/ci.yml`) runs four jobs: `django`, `fastapi`, `contract` and `frontend` (tsc, Vitest, build).
+CI (`.github/workflows/ci.yml`) runs six jobs: `lock`, `django`, `fastapi`, `contract`, `images` (builds both Docker images) and `frontend` (tsc, Vitest, build).
 
 ## Workflow
 

@@ -62,7 +62,7 @@ def main() -> int:
         from qdrant_client import QdrantClient
         from qdrant_client.models import Distance, VectorParams
     except ImportError as exc:
-        print("error: install qdrant-client (see backend/fastapi_ai/requirements.txt)", file=sys.stderr)
+        print("error: install qdrant-client (see backend/fastapi_ai/pyproject.toml)", file=sys.stderr)
         print(exc, file=sys.stderr)
         return 1
 

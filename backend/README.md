@@ -46,14 +46,23 @@ All model calls (made by FastAPI only) go through one **LiteLLM proxy** by alias
 ## 🧪 Tests and contract checks
 
 ```bash
-cd backend/django_app && ../../.venv/Scripts/python.exe manage.py test
-cd backend/fastapi_ai && ../../.venv/Scripts/python.exe -m pytest -q
+cd backend && uv sync --all-packages --group dev   # once; creates backend/.venv
+cd backend/django_app && ../.venv/Scripts/python.exe manage.py test
+cd backend/fastapi_ai && ../.venv/Scripts/python.exe -m pytest -q
 make contract   # from the repo root
 ```
 
 `make contract` needs **Docker Desktop running** (the `sanadi-db` container, `make db-up`). It creates the throwaway database `sanadi_contract`, migrates only that database, and runs `backend/contract_tests` (SQL schema contract and Django/FastAPI patient-access parity). The tests refuse to run on any database not named `*_contract`. On Windows, `make` needs a POSIX `sh` (Git Bash or WSL) as its shell, because the recipe sets `DATABASE_URL=...` inline; to run `backend/contract_tests` yourself, export `DATABASE_URL` first (a `.env` value is deliberately not a fallback). See [ARCHITECTURE.md](ARCHITECTURE.md#7-shared-database-contract-tests).
 
-Notes: an exported environment variable beats the same key in `backend/.env`. The FastAPI image is built to install **CPU-only** PyTorch (`uv --torch-backend cpu`). Do not add uvicorn `--workers` (each worker loads every model); see the performance rules in ARCHITECTURE.md.
+Notes: an exported environment variable beats the same key in `backend/.env`. torch is locked from the PyTorch **CPU** index for Linux in `uv.lock`, so the FastAPI image is CPU-only. Do not add uvicorn `--workers` (each worker loads every model); see the performance rules in ARCHITECTURE.md.
+
+### Dependencies
+
+Both services share one **uv workspace** in `backend/`: members `django_app` (`sanadi-django`) and `fastapi_ai` (`sanadi-fastapi`), one lock (`uv.lock`) and one venv (`backend/.venv`). Docker and CI install with `uv sync --frozen`, so the lock is what runs.
+
+- Add or remove: `uv add --package sanadi-fastapi <dep>` / `uv remove ...`, run in `backend/`. Commit `uv.lock`.
+- Offline evaluation packages (DeepEval, RAGAS): `uv sync --package sanadi-fastapi --group eval`.
+- Upgrade policy: nothing upgrades by itself. Run `uv lock --upgrade` (or `--upgrade-package X`), review the `uv.lock` diff, and let CI test it.
 
 ---
 
