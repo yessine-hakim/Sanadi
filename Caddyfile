@@ -26,10 +26,6 @@ sanadi.duckdns.org {
         reverse_proxy fastapi_ai:8001
     }
 
-    handle /kids/* {
-        reverse_proxy fastapi_ai:8001
-    }
-
     handle /health {
         reverse_proxy fastapi_ai:8001
     }
