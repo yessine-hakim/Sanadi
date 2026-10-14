@@ -13,16 +13,15 @@ Make the seams between the services checkable and single-sourced, so a change on
 - No `load_dotenv(..., override=True)` remains; an exported environment variable always beats a `.env` file.
 - The backend route prefixes appear once in the frontend and both `next.config.mjs` and `proxy.ts` derive from that list.
 - The frontend has a test runner with real tests, and CI runs `pnpm test` and `pnpm build` in addition to `tsc`.
-- The avatar `.glb` files are stored through Git LFS.
 
 ## Decisions (from the owner)
 
 - **Patient-access rule: parity test, shared home.** Keep Django's and FastAPI's implementations (no runtime hop, no JWT claims); move Django's helper to its right home and add a parity test. Rejected: FastAPI calling Django per request (extra hop, FastAPI unusable when Django is down) and embedding links in the JWT (a revoked link would stay valid for the 30-minute token life).
-- **Avatars: Git LFS.** Rejected: leaving them (66 MB stays in every clone) and fetch-on-demand (build depends on the network).
+- **Avatars: leave the `.glb` files in git as they are** (about 66 MB). Git LFS and fetch-on-demand were considered and deferred by the owner.
 
 ## Scope
 
-In: items 1-7 below. Out: splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
+In: items 1-6 below. Out: moving the avatars to Git LFS or out of git (deferred by the owner), splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
 
 ## Design
 
@@ -55,17 +54,13 @@ A single file `frontend/lib/backend-routes.json` (or `.mjs`, the implementer pic
 
 Add Vitest (dev dependency, exact version, at least two weeks old) with `pnpm test` (`vitest run`). Tests: the route list is well-formed (every FastAPI prefix has a rewrite, no duplicates, Django routes keep their trailing-slash rule); `proxy.ts` skips every listed backend prefix and still applies the locale handling to a normal page path and to a path that merely starts with a similar word (for example `/screening-info`). CI frontend job: `pnpm install --frozen-lockfile`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build`.
 
-### 7. Avatars on Git LFS
-
-`.gitattributes` gains `frontend/public/3D\ Avatars/*.glb filter=lfs diff=lfs merge=lfs -text` (the space needs the escaped form; verify with `git check-attr`). Convert the 18 tracked files with `git rm --cached` followed by `git add` after `git lfs install --local` (no `git lfs migrate`; history is not rewritten). CI checkout steps that build or test the frontend use `lfs: true`. Owner checklist: enable Git LFS in the Vercel project settings; mind GitHub's LFS bandwidth quota; collaborators run `git lfs install` once.
-
 ## Error handling
 
 The new tests fail loudly with file and line. The route-list import fails the build, not at runtime, if the file is malformed.
 
 ## Testing
 
-All new behaviour is itself a test: schema contract, access parity, `override=True` hygiene, route list and proxy logic. Verification: run the `contract` tests locally against the Docker Postgres through a throwaway database (never the dev database); both service suites; `pnpm test`, `pnpm build`; `git lfs ls-files` lists the 18 files after the conversion.
+All new behaviour is itself a test: schema contract, access parity, `override=True` hygiene, route list and proxy logic. Verification: run the `contract` tests locally against the Docker Postgres through a throwaway database (never the dev database); both service suites; `pnpm test`, `pnpm build`.
 
 ## Risks
 
@@ -73,5 +68,5 @@ All new behaviour is itself a test: schema contract, access parity, `override=Tr
 - The parity test proves agreement only on the enumerated matrix.
 - Moving the access helpers touches six Django apps; the Django suite is the net.
 - `override=False` changes precedence for anyone relying on `.env` to beat an exported variable.
-- LFS depends on Vercel's LFS setting and GitHub's LFS quota; history still holds the old blobs.
+- The 66 MB of avatar models stay in every clone (owner decision; revisit later).
 - The contract job installs both requirement sets (including torch), so it is the slowest CI job.
