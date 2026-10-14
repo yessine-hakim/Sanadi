@@ -1,4 +1,4 @@
-# Boundary hardening
+# Boundary hardening and request-path performance
 
 Date: 2026-10-14 · Status: draft for review
 Project **B** of the architecture cleanup (A removals is merged; C psychology emotion models and fusion follows; D god-file splits ride along with whichever area is touched).
@@ -13,15 +13,18 @@ Make the seams between the services checkable and single-sourced, so a change on
 - No `load_dotenv(..., override=True)` remains; an exported environment variable always beats a `.env` file.
 - The backend route prefixes appear once in the frontend and both `next.config.mjs` and `proxy.ts` derive from that list.
 - The frontend has a test runner with real tests, and CI runs `pnpm test` and `pnpm build` in addition to `tsc`.
+- No FastAPI `async def` route runs CPU-bound inference or synchronous database/network calls on the event loop; while an inference is running, `/health` still answers promptly (a test proves it).
+- FastAPI has exactly one PostgreSQL connection pool.
 
 ## Decisions (from the owner)
 
 - **Patient-access rule: parity test, shared home.** Keep Django's and FastAPI's implementations (no runtime hop, no JWT claims); move Django's helper to its right home and add a parity test. Rejected: FastAPI calling Django per request (extra hop, FastAPI unusable when Django is down) and embedding links in the JWT (a revoked link would stay valid for the 30-minute token life).
+- **Performance items added after an architecture review:** fix event-loop blocking and merge the duplicate DB pools in this project. **Torch wheels stay CUDA** (owner says production is GPU); see the risk note about the provisioned VM.
 - **Avatars: leave the `.glb` files in git as they are** (about 66 MB). Git LFS and fetch-on-demand were considered and deferred by the owner.
 
 ## Scope
 
-In: items 1-6 below. Out: moving the avatars to Git LFS or out of git (deferred by the owner), splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
+In: items 1-8 below. Out: moving the avatars to Git LFS or out of git (deferred by the owner), async/background processing of long document and plan jobs (follow-up project E), a frontend performance pass and a pagination audit of Django list endpoints (follow-up), switching torch to CPU wheels or provisioning GPU hardware, splitting god files (project D), the psychology models and TTS (project C), rewriting Git history, the `ProtectedMediaView` per-owner media access (separate hardening), mapping Azure OCR 400/415 errors.
 
 ## Design
 
@@ -54,6 +57,16 @@ A single file `frontend/lib/backend-routes.json` (or `.mjs`, the implementer pic
 
 Add Vitest (dev dependency, exact version, at least two weeks old) with `pnpm test` (`vitest run`). Tests: the route list is well-formed (every FastAPI prefix has a rewrite, no duplicates, Django routes keep their trailing-slash rule); `proxy.ts` skips every listed backend prefix and still applies the locale handling to a normal page path and to a path that merely starts with a similar word (for example `/screening-info`). CI frontend job: `pnpm install --frozen-lockfile`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build`.
 
+### 7. Keep inference and blocking I/O off the event loop
+
+- Routes in `clinic/`, `screening/`, `nutrition/`, `agent/` and `extraction/` routers that are declared `async def` but call CPU-bound model code (`predict`, `infer`, Grad-CAM, segmentation) or synchronous psycopg/`requests`/OpenCV work become plain `def` (FastAPI runs them in its threadpool). Routes that must stay `async` because they `await` other coroutines (for example the extraction route awaiting Azure) wrap their synchronous heavy steps in `await asyncio.to_thread(...)`. The WebSocket emotion stream and any route that only awaits I/O stay `async`.
+- Do not add uvicorn `--workers`: each worker would load its own copy of the torch models; scale by replicas instead.
+- Tests: (a) a static test over the router modules that parses each `async def` route and fails if its own body (excluding nested functions) calls a name in a deny list (`predict`, `infer`, `.connection(`, `requests.`, `time.sleep`, `cv2.`) without `to_thread`/`run_in_threadpool`, with an explicit allowlist for justified cases; (b) a behavioural test using `httpx.AsyncClient` over `ASGITransport`: stub one inference route to take 0.5 s and assert a concurrent `GET /health` completes in under 0.2 s.
+
+### 8. One database pool
+
+`core/db.py` is the only pool. Delete `psychology/db.py`'s own pool: its repositories call `core.db.get_connection_pool` (verify the import graph). Pool size moves to a setting (`db_pool_max_size`, default 8) so the total connection budget is explicit: FastAPI up to that many, Django up to 16 persistent connections (2 workers x 8 threads with `conn_max_age=600`), well under PostgreSQL's default 100. Keep `prepare_threshold=None` (production may sit behind a transaction-pooling proxy such as PgBouncer or Supabase's pooler) and replace the stale comments with that accurate reason. Test: importing `psychology` and `core` yields the same pool object.
+
 ## Error handling
 
 The new tests fail loudly with file and line. The route-list import fails the build, not at runtime, if the file is malformed.
@@ -69,4 +82,6 @@ All new behaviour is itself a test: schema contract, access parity, `override=Tr
 - Moving the access helpers touches six Django apps; the Django suite is the net.
 - `override=False` changes precedence for anyone relying on `.env` to beat an exported variable.
 - The 66 MB of avatar models stay in every clone (owner decision; revisit later).
-- The contract job installs both requirement sets (including torch), so it is the slowest CI job.
+- The `contract` job installs both requirement sets including torch; to keep it fast it installs torch from the CPU wheel index in CI only (CI never runs inference). Production wheels are unchanged.
+- **GPU mismatch (owner item):** the owner says production is GPU, but `deploy/1-provision-vm.sh` provisions `Standard_B4ms` (CPU only) and no compose file reserves an NVIDIA device or the container toolkit. Today inference falls back to CPU and the CUDA libraries are dead weight in the image. Provisioning a GPU VM (and driver, NVIDIA container toolkit, a compose `deploy.resources.reservations.devices` entry) or switching to CPU wheels is a separate decision, not part of this project.
+- Making routes plain `def` moves their work into FastAPI's default 40-thread pool; heavy concurrent inference then competes for CPU/GPU but no longer stalls unrelated requests.
