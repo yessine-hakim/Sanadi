@@ -5,6 +5,9 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
+import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi import UploadFile
@@ -159,3 +162,73 @@ def test_vision_only_backend_and_its_legacy_aliases(monkeypatch, value):
 
     monkeypatch.setenv("NUTRITION_YOLO_BACKEND", value)
     assert _nutrition_yolo_backend() == "vision_only"
+
+
+class _Item:
+    def __init__(self, v):
+        self._v = v
+
+    def item(self):
+        return self._v
+
+    def tolist(self):
+        return self._v
+
+
+class _SharedStateYolo:
+    """set_classes mutates shared state that predict reads, like ultralytics' YOLOWorld."""
+
+    def __init__(self):
+        self.vocab = []
+
+    def set_classes(self, vocab):
+        self.vocab = list(vocab)
+        time.sleep(0.05)  # widen the window between set_classes and predict
+
+    def predict(self, *_a, **_k):
+        time.sleep(0.05)
+        # Always "sees" rice; its class index is relative to the vocab set *now*.
+        box = SimpleNamespace(cls=[_Item(self.vocab.index("rice"))], conf=[_Item(0.9)], xyxy=[_Item([0, 0, 1, 1])])
+        return [SimpleNamespace(boxes=[box])]
+
+
+def test_predict_once_never_interleaves_set_classes_and_predict_across_threads():
+    pipe = _pipeline()
+    pipe._yolo_backend = "ultralytics"
+    pipe._rf_client = None
+    pipe.yolo_model = _SharedStateYolo()
+    pipe._yolo_lock = threading.Lock()
+    results = {}
+
+    def run(name, vocab):
+        results[name] = pipe._predict_once("img.png", vocab, 0.2)[0]["ingredient"]
+
+    threads = [
+        threading.Thread(target=run, args=("a", ["rice", "lamb"])),
+        threading.Thread(target=run, args=("b", ["lamb", "rice"])),
+    ]
+    for t in threads:
+        t.start()
+        time.sleep(0.01)
+    for t in threads:
+        t.join()
+    assert results == {"a": "rice", "b": "rice"}
+
+
+def test_get_pipeline_builds_one_instance_for_concurrent_first_calls(monkeypatch):
+    built = []
+
+    def slow_build():
+        built.append(1)
+        time.sleep(0.05)
+        return object()
+
+    monkeypatch.setattr(nutrition_router, "pipeline", None)
+    monkeypatch.setattr(nutrition_router, "PipelineNutrition", slow_build)
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(nutrition_router.get_pipeline())) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(built) == 1 and len({id(p) for p in got}) == 1
