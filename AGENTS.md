@@ -1,0 +1,71 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository. Read this first. Human-facing setup is in [README.md](README.md).
+
+## What Sanadi is
+
+A health platform for adults with diabetes, with patient, doctor and caregiver roles.
+- **Next.js 16** frontend (`frontend/`, pnpm).
+- **Django** (`backend/django_app/`): identity, RBAC and relational data.
+- **FastAPI** (`backend/fastapi_ai/`): every AI, LLM and OCR path.
+- A **LiteLLM** proxy in front of all LLM providers.
+- Django and FastAPI share one **PostgreSQL** database.
+- Design notes: [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md).
+
+## Where things are going
+
+- Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Next up is phase 1: lockfiles and CD.
+- **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
+- Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
+
+## Architecture rules
+
+- **All AI and LLM code lives in FastAPI.** Django calls FastAPI over HTTP with `X-Internal-Key`. Django must never import model code.
+- **Every LLM call goes through `core/llm.py`** (FastAPI), which talks to the LiteLLM proxy by alias: `sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`. Usage metering and the per-user daily token cap live in the app, not in the proxy. Never call a provider SDK directly.
+- **OCR is Azure Document Intelligence only.** It raises `AIUnavailable` (HTTP 503) when it is unconfigured or failing. Tesseract was removed on purpose.
+- **Removed on purpose; do not re-add:**
+  - The kids module. It will be rebuilt later with a new stack.
+  - ElevenLabs TTS.
+  - Any Hugging Face Inference API path.
+- **Patient-access rule:** defined in `backend/django_app/users/access.py`, and mirrored in FastAPI `core/patient_access.py`. A parity test in `backend/contract_tests/` proves they agree. Change both together, and add matrix rows for any new relationship type.
+- **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
+- **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
+- **Never block the event loop:** CPU-bound inference and synchronous DB or network calls go in plain `def` routes or behind `asyncio.to_thread`. A static test enforces this. Do not add uvicorn `--workers`, because each worker loads its own copy of the torch models; scale by replicas.
+- **Production is CPU-only.** The FastAPI image installs torch with `uv pip install --torch-backend cpu`, and so do the `fastapi` and `contract` CI jobs. A test guards the Dockerfile line.
+- **Environment:** `load_dotenv` never uses `override=True` (a test enforces this). An exported variable beats `backend/.env`.
+- **Frontend routing:**
+  - Backend route prefixes live once, in `frontend/lib/backend-routes.json`.
+  - The `config.matcher` in `frontend/proxy.ts` is a static literal, because Next truncates proxied bodies over 10 MB, so backend traffic must never enter `proxy()`. A Vitest test keeps the matcher in sync with the JSON list; update both.
+- **Avatars** (`.glb`, about 66 MB) stay in git. Git LFS was deferred by the owner.
+- **Model weights** go in gitignored `**/models/` folders. Production compose mounts `./models/<service>`. Load weights from local files; never download at runtime.
+
+## Safety rules
+
+- **Never read secrets:** `backend/.env`, `backend/litellm.env`, `litellm_config.yaml` (live configs). Only `*.example` files may be read.
+- **Never migrate or test against the dev database.** Contract tests use the throwaway database `sanadi_contract` in the `sanadi-db` container, with an explicit `DATABASE_URL`. The guard refuses any database not named `*_contract`.
+- **Do not paste raw pytest failure output** into reports. A failing settings object can print its repr with secrets in it; summarise instead.
+- The LiteLLM proxy must not receive `DATABASE_URL`. That is why it has its own `backend/litellm.env`.
+
+## Commands
+
+Run these from the repository root unless noted. The dev machine is Windows; `make` needs a POSIX `sh` (Git Bash).
+
+| What | Command |
+|---|---|
+| Postgres + LiteLLM (Docker) | `make db-up` |
+| Django + FastAPI locally | `make backend-local` |
+| Django tests | `cd backend/django_app && python manage.py test` (needs Docker Desktop running) |
+| FastAPI tests | `cd backend/fastapi_ai && python -m pytest -q` |
+| Contract tests | `make contract` |
+| Frontend | `cd frontend && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
+| Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
+
+Docker Desktop may be down. Start it with PowerShell: `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`.
+
+CI (`.github/workflows/ci.yml`) runs four jobs: `django`, `fastapi`, `contract` and `frontend` (tsc, Vitest, build).
+
+## Workflow
+
+- Non-trivial work goes spec → plan → implementation (`docs/superpowers/specs`, `docs/superpowers/plans`), one sub-project at a time.
+- Work on a branch. Merge only after the PR's CI is green.
+- Commit messages and PR descriptions carry **no AI attribution**: no `Co-Authored-By` trailer for an AI, and no "Generated with" line.
