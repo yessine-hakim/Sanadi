@@ -38,6 +38,7 @@ New directory `backend/contract_tests/` holding tests that need both services. N
 - Walk every `*.py` under `backend/fastapi_ai` (excluding tests, `.venv`, `scripts` that are one-off developer tools only if they are not imported by the app; the implementer lists exclusions explicitly), parse with `ast`, and collect every call whose attribute name is `execute` and whose first argument is a string literal (including implicit concatenation and triple-quoted strings).
 - Each collected statement runs as `EXPLAIN <sql>` on the migrated database with placeholder values (the right number of `NULL`-compatible parameters, count taken from the `%s` occurrences). `EXPLAIN` without `ANALYZE` plans but does not execute, so write statements are safe. A planning error (undefined table or column) fails the test with `file:line` and the statement.
 - Calls whose first argument is not a literal (f-strings, variables) cannot be checked. They are listed in an explicit allowlist `DYNAMIC_SQL = {"path:function": "reason"}`; a new dynamic call that is not in the list fails the test, so the blind spot cannot grow silently.
+- Safety guard: the contract tests abort unless the database name parsed from `DATABASE_URL` ends in `_contract`, and Django and FastAPI both resolve to such a database. There is no CI exception; the CI job names its database `sanadi_contract`.
 - Known limit, documented in the file: it proves the tables and columns exist and the statements plan; it does not prove the data semantics.
 
 ### 3. Patient-access rule

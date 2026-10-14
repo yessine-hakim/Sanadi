@@ -22,7 +22,7 @@
 
 ## Review Focus
 
-- The contract tests must refuse to run against a database whose name does not end in `_contract` (unless `CI` is set), and the parity test must delete every row it created even when an assertion fails (Tasks 5, 6).
+- The contract tests must refuse to run against a database whose name does not end in `_contract` (no CI exception: the CI job names its database `sanadi_contract`), and the parity test must delete every row it created even when an assertion fails (Tasks 5, 6).
 - After `override=False`, an exported `DATABASE_URL` must beat a `.env` file for both Django and FastAPI (Task 1).
 - A frontend path that merely starts with a backend word (`/screening-info`, `/apiary`) must get locale handling, not be proxied or skipped; the current matcher regex excludes on the bare prefix (Task 8).
 - A route turned from `async def` to `def` must not still contain `await` (Task 3), and the WebSocket emotion stream must stay `async`.
@@ -110,11 +110,11 @@
 - Modify: `.github/workflows/ci.yml` (new `contract` job), `Makefile` (new `contract` target; `test` gains it), `backend/ARCHITECTURE.md` (§ shared database: point at the contract tests; remove the "known simplification" row that said nothing validates the schema)
 
 **Interfaces:**
-- Produces (`conftest.py`): fixture `contract_db_url -> str` (from `DATABASE_URL`; the test session aborts with a clear message unless the database name ends with `_contract` or the `CI` env var is set); `django.setup()` with `DJANGO_SETTINGS_MODULE=core.settings` and `sys.path` containing `backend/django_app` and `backend/fastapi_ai`; fixture `pg_pool` yielding a `psycopg_pool.ConnectionPool` on that URL and monkeypatching `core.db.get_connection_pool` to return it.
+- Produces (`conftest.py`): fixture `contract_db_url -> str` (from `DATABASE_URL`; the test session aborts with a clear message unless the database name ends with `_contract`; there is no CI exception, the CI job's database is named `sanadi_contract`); `django.setup()` with `DJANGO_SETTINGS_MODULE=core.settings` and `sys.path` containing `backend/django_app` and `backend/fastapi_ai`; fixture `pg_pool` yielding a `psycopg_pool.ConnectionPool` on that URL and monkeypatching `core.db.get_connection_pool` to return it.
 - Produces (`test_sql_schema_contract.py`): constant `DYNAMIC_SQL: dict[str, str]` (path:function → reason), starts empty and is filled with exactly what the scan finds that cannot be checked.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `test_contract_refuses_a_non_contract_database` (unit-test the guard function with names `sanadi`, `sanadi_contract`, and `CI=1`).
+  - `test_contract_refuses_a_non_contract_database` (unit-test the guard function with names `sanadi`, `sanadi_contract`, query-string and trailing-slash variants, a missing URL, and `CI` set to any value alongside a non-contract URL, all refused).
   - `test_every_literal_sql_statement_plans_against_the_migrated_schema`: parse every non-test `*.py` under `backend/fastapi_ai` (skip `.venv`, `tests/`, `tmp/`; skip `scripts/` and `evaluation/` only if they do not `import` from app modules — the implementer lists exclusions in the file with reasons), collect `Call(func=Attribute(attr="execute"))` whose first arg is a string literal (handle implicit concatenation and `JoinedStr` as dynamic); for each statement run `EXPLAIN <sql>` with `%s` replaced by `NULL` casts where needed (`NULL` works for most; if a statement fails only on a type issue use `%s` replaced by a typed placeholder), inside a `ROLLBACK`ed transaction; failures report `path:line` and the statement.
   - `test_dynamic_sql_is_explicitly_allowlisted`: every non-literal `execute` call found must be a key of `DYNAMIC_SQL`, and every key must still exist (no stale allowlist).
   - `test_scan_finds_the_known_files` (guards the scanner itself): the set of files with checked statements includes `agent/data_access.py`, `core/patient_access.py`, `monitoring/services/persistence.py`, `psychology/repositories.py`.
