@@ -61,10 +61,11 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 | Contract tests | `make contract` |
 | Frontend | `cd frontend && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
 | Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
+| Demo up/down | Actions → Demo (dispatch from `main`); rollback = `up` with an older ref. Runs `docker-compose.demo.yml` on the VM via `deploy/remote-deploy.sh`; one-time setup in `deploy/README.md` |
 
 Docker Desktop may be down. Start it with PowerShell: `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`.
 
-CI (`.github/workflows/ci.yml`) runs six jobs: `lock`, `django`, `fastapi`, `contract`, `images` (builds both Docker images) and `frontend` (tsc, Vitest, build).
+CI (`.github/workflows/ci.yml`) runs seven jobs: `lock`, `django`, `fastapi`, `contract`, `images` (builds both Docker images), `frontend` (tsc, Vitest, build) and `deploy` (shellcheck, actionlint and the `deploy/tests` scripts).
 
 ## Workflow
 
