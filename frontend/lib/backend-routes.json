@@ -1,0 +1,20 @@
+{
+  "django": [
+    { "source": "/api/auth/:path*", "destination": "/api/auth/:path*/" },
+    { "source": "/api/v1/:path*" },
+    { "source": "/admin/:path*" },
+    { "source": "/media/:path*" }
+  ],
+  "fastapi": [
+    { "source": "/screening/:path*" },
+    { "source": "/nutrition/:path*" },
+    { "source": "/psychology/:path*" },
+    { "source": "/clinic/:path*" },
+    { "source": "/monitoring/:path*" },
+    { "source": "/extraction/:path*" },
+    { "source": "/wellness/:path*" },
+    { "source": "/agent/:path*" },
+    { "source": "/health" }
+  ],
+  "localeExempt": ["/api"]
+}
