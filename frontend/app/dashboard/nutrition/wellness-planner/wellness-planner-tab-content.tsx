@@ -946,7 +946,9 @@ export function WellnessPlannerTabContent({
       }
       setPlan(done)
       setSelectedDay(0)
-      toast.success('Wellness plan ready!')
+      // A failed regeneration over an existing plan leaves that plan ready with the error attached.
+      if (done.generation_error) toast.error('Generation failed: ' + done.generation_error)
+      else toast.success('Wellness plan ready!')
     } catch (e) {
       if (ctrl.signal.aborted) return
       toast.error('Generation failed: ' + errorDetail(e))
@@ -1029,12 +1031,12 @@ export function WellnessPlannerTabContent({
         </div>
         <div className="flex gap-2">
           {plan && (
-            <Button variant="outline" size="sm" onClick={() => setShowSheet(true)}>
+            <Button variant="outline" size="sm" onClick={() => setShowSheet(true)} disabled={regenDay !== null}>
               <Settings2 className="h-4 w-4 mr-1.5" />Regenerate
             </Button>
           )}
           {(!plan || !generating) && (
-            <Button size="sm" onClick={() => setShowSheet(true)} disabled={!isPatient}>
+            <Button size="sm" onClick={() => setShowSheet(true)} disabled={!isPatient || regenDay !== null}>
               <Sparkles className="h-4 w-4 mr-1.5" />
               {plan ? 'New plan' : 'Generate plan'}
             </Button>
@@ -1093,7 +1095,7 @@ export function WellnessPlannerTabContent({
         open={showSheet}
         onOpenChange={setShowSheet}
         onGenerate={handleGenerate}
-        generating={generating}
+        generating={generating || regenDay !== null}
       />
     </div>
   )
