@@ -19,11 +19,8 @@ def generate_schema() -> dict:
 
 
 class ApiSchemaTests(SimpleTestCase):
-    def test_schema_generates_without_warnings(self):
-        generate_schema()
-
-    def test_every_allowlisted_operation_is_in_the_schema(self):
-        schema = generate_schema()
+    def test_schema_generates_without_warnings_and_matches_allowlist(self):
+        schema = generate_schema()  # raises on any warning or invalid schema
         present = {
             (method.upper(), path)
             for path, item in schema["paths"].items()
