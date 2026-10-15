@@ -153,6 +153,7 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=2, minute=0),
         "kwargs": {"trigger": "cron"},
     },
+    "fail-stuck-jobs": {"task": "jobs.fail_stuck", "schedule": 300.0},
 }
 CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False
 if "test" in sys.argv:
