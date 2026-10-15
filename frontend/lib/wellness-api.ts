@@ -108,6 +108,8 @@ export interface WeeklyWellnessPlan {
   id: number
   week_start: string
   status: 'pending' | 'ready' | 'failed'
+  generation_error: string
+  regenerating_day: number | null
   fitness_level: string
   goal: string
   cuisine: string
@@ -141,6 +143,10 @@ export async function getWellnessPlan(patientId?: string): Promise<WeeklyWellnes
   } catch {
     return null
   }
+}
+
+export function getWellnessPlanById(planId: number): Promise<WeeklyWellnessPlan> {
+  return getJson<WeeklyWellnessPlan>(`/nutrition/wellness-plan/${planId}`)
 }
 
 export async function regenerateWellnessDay(

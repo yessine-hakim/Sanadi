@@ -38,6 +38,7 @@ export type MedicalDocumentRow = {
   processing_status: string
   llm_refinement_status: string | null
   extracted_json: ExtractedDocument | null
+  error_message?: string
   raw_ocr_text?: string | null
   created_at: string
 }
@@ -69,6 +70,15 @@ export async function uploadDocument(patientId: string, file: File) {
     method: 'POST',
     credentials: 'include',
     body: fd,
+  })
+  if (!r.ok) throw new Error(await r.text())
+  return r.json() as Promise<MedicalDocumentRow>
+}
+
+export async function getDocument(id: string) {
+  const r = await fetch(`${base()}${apiPrefix()}/documents/${id}`, {
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
   })
   if (!r.ok) throw new Error(await r.text())
   return r.json() as Promise<MedicalDocumentRow>
