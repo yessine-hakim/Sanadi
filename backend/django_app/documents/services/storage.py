@@ -17,6 +17,11 @@ def upload_medical_file(storage_path: str, data: bytes, content_type: str) -> No
     _storage().save(storage_path, ContentFile(data))
 
 
+def read_medical_file(storage_path: str) -> bytes:
+    with _storage().open(storage_path, "rb") as fh:
+        return fh.read()
+
+
 def create_download_payload(document_or_path) -> dict[str, object]:
     storage_path = getattr(document_or_path, "storage_path", document_or_path)
     original_filename = getattr(document_or_path, "original_filename", basename(storage_path))

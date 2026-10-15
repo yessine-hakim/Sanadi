@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from documents.models import MedicalDocument
-from documents.services.pipeline import process_document_upload
+from documents.services.pipeline import extract_document
 from monitoring.models import PatientMedication
 
 User = get_user_model()
@@ -36,14 +36,14 @@ class PipelineMedicationPersistenceTests(TestCase):
             processing_status=MedicalDocument.ProcessingStatus.PENDING,
         )
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_duplicate_medication_rows_from_same_document_are_collapsed(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ):
-        mock_upload_medical_file.return_value = None
+        mock_read_medical_file.return_value = b"%PDF"
 
         response = Mock()
         response.json.return_value = {
@@ -61,6 +61,6 @@ class PipelineMedicationPersistenceTests(TestCase):
         mock_client.post.return_value = response
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"fake-image", "image/png")
+        extract_document(self.doc)
 
         self.assertEqual(PatientMedication.objects.filter(source_document=self.doc).count(), 1)

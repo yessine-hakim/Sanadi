@@ -13,7 +13,9 @@ from uuid import uuid4
 from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
-from .services.pipeline import UploadRejected, process_document_upload
+from core.ai_tasks import enqueue_after_commit
+from .services.pipeline import UploadRejected, store_upload
+from .tasks import process_upload
 from .services.storage import create_download_payload
 
 logger = logging.getLogger(__name__)
@@ -198,11 +200,12 @@ class DocumentListCreateView(APIView):
                 processing_status=MedicalDocument.ProcessingStatus.PENDING,
             )
 
-            # Run the pipeline (storage, OCR, validation)
-            process_document_upload(doc, file_bytes, mime_type)
-            
+            # Validate and store now; extraction runs in the worker.
+            store_upload(doc, file_bytes, mime_type)
+            enqueue_after_commit(process_upload, str(doc.pk))
+
             serializer = MedicalDocumentSerializer(doc)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
         except FileExistsError as e:
             return Response({"detail": str(e)}, status=status.HTTP_409_CONFLICT)
         except UploadRejected as e:
