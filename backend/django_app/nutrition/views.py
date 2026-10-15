@@ -2,15 +2,13 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-import httpx
-from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from core.ai_tasks import enqueue_after_commit
 from monitoring.tasks import coordinate_patient
 from nutrition.tasks import generate_plan, regenerate_day
@@ -19,8 +17,6 @@ from users.access import parse_int, resolve_patient_scope as _resolve_patient_sc
 from users.doctor_scope import patient_ids_for_doctor
 from users.models import PatientCaregiverLink
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
-
-FASTAPI_BASE = getattr(settings, "AI_SERVICE_URL", "http://localhost:8001")
 
 
 def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
@@ -125,76 +121,78 @@ def _build_wellness_profile(patient, request_data: dict) -> dict:
 
 
 def _persist_wellness_plan(patient, plan_data: dict, profile: dict) -> WeeklyWellnessPlan:
-    week_start = date.fromisoformat(profile["week_start"])
-    plan, _ = WeeklyWellnessPlan.objects.update_or_create(
-        patient=patient,
-        week_start=week_start,
-        defaults={
-            "status":           WeeklyWellnessPlan.Status.READY,
-            "fitness_level":    profile.get("fitness_level", ""),
-            "goal":             profile.get("goal", ""),
-            "cuisine":          profile.get("cuisine", ""),
-            "generated_at":     timezone.now(),
-            "clinical_snapshot": profile,
-            "week_summary":     plan_data.get("week_summary", {}),
-            "generation_error": "",
-            "regenerating_day": None,
-        },
-    )
+    # One transaction: a payload that fails mid-write must not leave the old days deleted.
+    with transaction.atomic():
+        week_start = date.fromisoformat(profile["week_start"])
+        plan, _ = WeeklyWellnessPlan.objects.update_or_create(
+            patient=patient,
+            week_start=week_start,
+            defaults={
+                "status":           WeeklyWellnessPlan.Status.READY,
+                "fitness_level":    profile.get("fitness_level", ""),
+                "goal":             profile.get("goal", ""),
+                "cuisine":          profile.get("cuisine", ""),
+                "generated_at":     timezone.now(),
+                "clinical_snapshot": profile,
+                "week_summary":     plan_data.get("week_summary", {}),
+                "generation_error": "",
+                "regenerating_day": None,
+            },
+        )
 
-    days_in_payload = [day["day_index"] for day in plan_data.get("days", [])]
+        days_in_payload = [day["day_index"] for day in plan_data.get("days", [])]
 
-    # Wipe stale rows for every day we're about to write so re-generation is clean.
-    Meal.objects.filter(wellness_plan=plan, day_index__in=days_in_payload).delete()
-    ExerciseSession.objects.filter(wellness_plan=plan, day_index__in=days_in_payload).delete()
+        # Wipe stale rows for every day we're about to write so re-generation is clean.
+        Meal.objects.filter(wellness_plan=plan, day_index__in=days_in_payload).delete()
+        ExerciseSession.objects.filter(wellness_plan=plan, day_index__in=days_in_payload).delete()
 
-    meals_to_create:    list[Meal]            = []
-    sessions_to_create: list[ExerciseSession] = []
+        meals_to_create:    list[Meal]            = []
+        sessions_to_create: list[ExerciseSession] = []
 
-    for day in plan_data.get("days", []):
-        day_idx = day["day_index"]
+        for day in plan_data.get("days", []):
+            day_idx = day["day_index"]
 
-        for m in day.get("meals", []):
-            meals_to_create.append(Meal(
-                wellness_plan=plan,
-                day_index=day_idx,
-                meal_type=m.get("meal_type", "snack"),
-                name=m.get("name", ""),
-                description=m.get("description", ""),
-                ingredients=m.get("ingredients", []),
-                preparation_time_minutes=m.get("preparation_time_minutes", 20),
-                calories_kcal=m.get("calories_kcal", 0),
-                carbs_g=m.get("carbs_g", 0),
-                protein_g=m.get("protein_g", 0),
-                fat_g=m.get("fat_g", 0),
-                sugar_g=m.get("sugar_g", 0),
-                glycemic_index=m.get("glycemic_index", "medium"),
-                glycemic_load=m.get("glycemic_load", "medium"),
-                diabetes_rationale=m.get("diabetes_rationale", ""),
-            ))
+            for m in day.get("meals", []):
+                meals_to_create.append(Meal(
+                    wellness_plan=plan,
+                    day_index=day_idx,
+                    meal_type=m.get("meal_type", "snack"),
+                    name=m.get("name", ""),
+                    description=m.get("description", ""),
+                    ingredients=m.get("ingredients", []),
+                    preparation_time_minutes=m.get("preparation_time_minutes", 20),
+                    calories_kcal=m.get("calories_kcal", 0),
+                    carbs_g=m.get("carbs_g", 0),
+                    protein_g=m.get("protein_g", 0),
+                    fat_g=m.get("fat_g", 0),
+                    sugar_g=m.get("sugar_g", 0),
+                    glycemic_index=m.get("glycemic_index", "medium"),
+                    glycemic_load=m.get("glycemic_load", "medium"),
+                    diabetes_rationale=m.get("diabetes_rationale", ""),
+                ))
 
-        for s in day.get("exercise_sessions", []):
-            sessions_to_create.append(ExerciseSession(
-                patient=patient,
-                wellness_plan=plan,
-                day_index=day_idx,
-                title=s.get("name", "Session")[:255],
-                exercise_type=s.get("exercise_type", ""),
-                description=s.get("description", ""),
-                intensity=s.get("intensity", "moderate"),
-                duration_minutes=s.get("duration_minutes", 30),
-                sets=s.get("sets"),
-                reps=s.get("reps"),
-                equipment=s.get("equipment", []),
-                pre_exercise_glucose_check=s.get("pre_exercise_glucose_check", False),
-                post_exercise_snack_tip=s.get("post_exercise_snack_tip", ""),
-                diabetes_rationale=s.get("diabetes_rationale", ""),
-                scheduled_for=timezone.now(),
-            ))
+            for s in day.get("exercise_sessions", []):
+                sessions_to_create.append(ExerciseSession(
+                    patient=patient,
+                    wellness_plan=plan,
+                    day_index=day_idx,
+                    title=s.get("name", "Session")[:255],
+                    exercise_type=s.get("exercise_type", ""),
+                    description=s.get("description", ""),
+                    intensity=s.get("intensity", "moderate"),
+                    duration_minutes=s.get("duration_minutes", 30),
+                    sets=s.get("sets"),
+                    reps=s.get("reps"),
+                    equipment=s.get("equipment", []),
+                    pre_exercise_glucose_check=s.get("pre_exercise_glucose_check", False),
+                    post_exercise_snack_tip=s.get("post_exercise_snack_tip", ""),
+                    diabetes_rationale=s.get("diabetes_rationale", ""),
+                    scheduled_for=timezone.now(),
+                ))
 
-    Meal.objects.bulk_create(meals_to_create)
-    ExerciseSession.objects.bulk_create(sessions_to_create)
-    return plan
+        Meal.objects.bulk_create(meals_to_create)
+        ExerciseSession.objects.bulk_create(sessions_to_create)
+        return plan
 
 
 def _serialize_wellness_plan(plan: WeeklyWellnessPlan) -> dict:
@@ -315,10 +313,13 @@ class WellnessPlanRegenerateDayView(APIView):
             return Response({"detail": "day_index must be 0–6."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Atomic claim: only one request can flip the flag from NULL.
-        claimed = WeeklyWellnessPlan.objects.filter(pk=plan.pk, regenerating_day__isnull=True).update(
-            regenerating_day=day_index, generation_error="", updated_at=timezone.now()
-        )
+        claimed = WeeklyWellnessPlan.objects.filter(
+            pk=plan.pk, status=WeeklyWellnessPlan.Status.READY, regenerating_day__isnull=True
+        ).update(regenerating_day=day_index, generation_error="", updated_at=timezone.now())
         if not claimed:
+            plan.refresh_from_db()
+            if plan.status != WeeklyWellnessPlan.Status.READY:
+                return Response({"detail": "Plan is not ready."}, status=status.HTTP_409_CONFLICT)
             return Response({"detail": "A day is already being regenerated."}, status=status.HTTP_409_CONFLICT)
         enqueue_after_commit(regenerate_day, plan.id, day_index)
         plan.refresh_from_db()
