@@ -116,6 +116,40 @@ jobs:
       - run: pnpm build
         working-directory: frontend
 
+  api-schema:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SECRET_KEY: ci-only
+      JWT_SHARED_SECRET: ci-only
+      INTERNAL_API_KEY: ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: "0.9.17"
+          python-version: "3.12"
+          enable-cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: uv sync --frozen --all-packages --group dev
+        working-directory: backend
+      - run: echo "$GITHUB_WORKSPACE/backend/.venv/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: python manage.py spectacular --format openapi-json --file ../../frontend/lib/api/schema/django.json --validate --fail-on-warn
+        working-directory: backend/django_app
+      - run: python scripts/dump_openapi.py ../../frontend/lib/api/schema/fastapi.json
+        working-directory: backend/fastapi_ai
+      - run: pnpm gen:api-types
+        working-directory: frontend
+      - run: git diff --exit-code frontend/lib/api
+
   images:
     runs-on: ubuntu-latest
     steps:
