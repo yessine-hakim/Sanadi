@@ -37,7 +37,8 @@ class MedicalDocumentSerializer(serializers.ModelSerializer):
     def get_raw_ocr_text(self, obj: MedicalDocument) -> str | None:
         request = self.context.get("request")
         user = getattr(request, "user", None) if request else None
-        if user and getattr(user, "role", None) == "caregiver":
+        # Fail closed: without a request there is no one to check, so the OCR text is withheld.
+        if user is None or getattr(user, "role", None) == "caregiver":
             return None
         return obj.raw_ocr_text or None
 
