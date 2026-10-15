@@ -1,6 +1,7 @@
-import { QueryClient, QueryObserver, environmentManager } from '@tanstack/react-query'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
 import { pollWhile } from './polling'
+import { useFakeTimersAsClient } from './test-env'
 
 type Job = { status: 'pending' | 'done' }
 const isPending = (d: Job) => d.status === 'pending'
@@ -23,15 +24,7 @@ function observe(responses: Array<Job | Error>, opts: { intervalMs?: number; tim
 }
 
 describe('pollWhile', () => {
-  beforeEach(() => {
-    // TanStack disables refetchInterval when it thinks it runs on a server (no `window`, as in vitest's node env).
-    environmentManager.setIsServer(() => false)
-    vi.useFakeTimers()
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-    environmentManager.setIsServer(() => typeof window === 'undefined')
-  })
+  useFakeTimersAsClient()
 
   it('polls while pending and stops on a final status', async () => {
     const { queryFn, observer, unsubscribe } = observe(
