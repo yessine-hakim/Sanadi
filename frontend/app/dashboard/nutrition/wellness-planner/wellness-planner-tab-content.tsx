@@ -915,8 +915,11 @@ export function WellnessPlannerTabContent({
   const pidKey = pid ? String(pid) : undefined
   const [selectedDay, setSelectedDay] = useState(0)
   const [showSheet, setShowSheet] = useState(false)
-  const [job, setJob] = useState<({ token: number; planId: number } & PlanJob) | null>(null)
+  const [storedJob, setJob] = useState<({ token: number; planId: number; pidKey: string | undefined } & PlanJob) | null>(null)
+  // A job belongs to the patient it started under; after switching patients it is ignored.
+  const job = storedJob && storedJob.pidKey === pidKey ? storedJob : null
   const tokens = useRef(0)
+  const regenInFlight = useRef(false)
   const announced = useRef(0)
 
   const current = useCurrentWellnessPlan(pidKey)
@@ -926,21 +929,28 @@ export function WellnessPlannerTabContent({
   const polled = useWellnessPlan(job?.planId ?? resumeId, pidKey)
   const polledPlan = polled.data
   const polling = !!polledPlan && isPlanPending(polledPlan)
-  const timedOut = useTimedOut(polling, POLL_TIMEOUT_MS)
-
   const generateMutation = useGeneratePlan()
   const regenerateMutation = useRegenerateDay()
+  // Not while a mutation is pending: that restarts the timeout for each new job (the last job's plan may still read pending).
+  const timedOut = useTimedOut(
+    polling && !generateMutation.isPending && !regenerateMutation.isPending,
+    POLL_TIMEOUT_MS,
+  )
+
   const setItemStatus = useSetItemStatus(pidKey)
 
   const generating =
     generateMutation.isPending || (job?.kind === 'generate' && polling && !timedOut)
-  const regenDay: number | null = timedOut
-    ? null
-    : regenerateMutation.isPending
-      ? (regenerateMutation.variables?.dayIndex ?? null)
+  // A failed detail fetch (e.g. a caregiver cannot read the plan by id) must not leave the spinner stuck on the current plan's flag.
+  const regenDay: number | null = regenerateMutation.isPending
+    ? (regenerateMutation.variables?.dayIndex ?? null)
+    : timedOut
+      ? null
       : polledPlan
         ? polledPlan.regenerating_day
-        : (plan?.regenerating_day ?? null)
+        : polled.isError
+          ? null
+          : (plan?.regenerating_day ?? null)
 
   // Announce each job's outcome once: the token changes per job, so a reused plan id cannot repeat a toast.
   useEffect(() => {
@@ -963,19 +973,22 @@ export function WellnessPlannerTabContent({
     try {
       // A plan already pending for this patient comes back as-is, so polling it is the same flow.
       const pending = await generateMutation.mutateAsync(opts)
-      setJob({ kind: 'generate', planId: pending.id, token: ++tokens.current })
+      setJob({ kind: 'generate', planId: pending.id, pidKey, token: ++tokens.current })
     } catch (e) {
       toast.error('Generation failed: ' + errorDetail(e))
     }
   }
 
   const handleRegenDay = async (dayIdx: number) => {
-    if (!plan || regenDay !== null) return
+    if (!plan || regenDay !== null || regenInFlight.current) return
+    regenInFlight.current = true
     try {
       const next = await regenerateMutation.mutateAsync({ planId: plan.id, dayIndex: dayIdx })
-      setJob({ kind: 'regenerate', dayIndex: dayIdx, planId: next.id, token: ++tokens.current })
+      setJob({ kind: 'regenerate', dayIndex: dayIdx, planId: next.id, pidKey, token: ++tokens.current })
     } catch (e) {
       toast.error('Regeneration failed: ' + errorDetail(e))
+    } finally {
+      regenInFlight.current = false
     }
   }
 
