@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { errorDetail } from '@/lib/error-detail'
 import { requestDocumentDownload, type ExtractedDocument, type MedicationExtractionRow } from '@/lib/documents-api'
 import { isDocumentPending, useDocument, useDocuments, useUploadDocument } from '@/lib/queries/documents'
 import { POLL_TIMEOUT_MS, useTimedOut } from '@/lib/queries/polling'
@@ -72,16 +73,24 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
   const selected = detail.data ?? items.find((d) => d.id === effectiveId) ?? null
 
   const upload = useUploadDocument(patientId)
+  const { reset: resetUpload } = upload // stable: bound once per observer
   const uploading = upload.isPending
   const selectedPending = !!selected && isDocumentPending(selected)
-  const timedOut = useTimedOut(selectedPending, POLL_TIMEOUT_MS)
+  const timedOut = useTimedOut(selectedPending, POLL_TIMEOUT_MS, effectiveId)
+
+  // A patient switch clears the old patient's errors and detaches the upload observer; the in-flight upload still completes.
+  useEffect(() => {
+    resetUpload()
+    setDownloadError(null)
+  }, [patientId, resetUpload])
 
   const failureMessage =
     selected?.processing_status === 'failed' ? selected.error_message || 'Document processing failed' : null
   const error =
     downloadError ??
-    upload.error?.message ??
-    list.error?.message ??
+    (upload.error ? errorDetail(upload.error) : null) ??
+    (list.error ? errorDetail(list.error) : null) ??
+    (detail.error ? errorDetail(detail.error) : null) ??
     failureMessage ??
     (timedOut ? 'Still processing — check back later' : null)
 
@@ -89,6 +98,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
     if (!selected) return
     setDownloadBusy(true)
     setDownloadError(null)
+    resetUpload()
     try {
       const result = await requestDocumentDownload(selected.id)
       if (result.kind === 'url') {
@@ -165,7 +175,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
             disabled={uploading || !patientId}
             onChange={(e) => void onUpload(e)}
           />
-          {(uploading || selectedPending) && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Analyzing Document...</p>}
+          {(uploading || (selectedPending && !timedOut)) && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Analyzing Document...</p>}
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -180,7 +190,10 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
                   <button
                     type="button"
                     className={`text-left w-full text-sm p-2 rounded hover:bg-muted ${effectiveId === d.id ? 'bg-muted' : ''}`}
-                    onClick={() => setSelectedId(d.id)}
+                    onClick={() => {
+                      resetUpload()
+                      setSelectedId(d.id)
+                    }}
                   >
                     <span className="font-medium truncate block">{d.original_filename}</span>
                     <span className="text-xs text-muted-foreground flex gap-2 flex-wrap">
