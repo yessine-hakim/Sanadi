@@ -220,7 +220,7 @@ async def achat(
     max_tokens: int | None = None,
 ) -> ChatResult:
     # The sync client is thread-safe and loop-agnostic; an async client's connection pool is bound to the
-    # loop that opened it, and crisis coordination runs asyncio.run in fresh daemon-thread loops.
+    # loop that opened it, and callers may run in different event loops.
     return await asyncio.to_thread(
         chat, tier, messages, user_id=user_id, feature=feature, response_format=response_format,
         images=images, temperature=temperature, max_tokens=max_tokens,

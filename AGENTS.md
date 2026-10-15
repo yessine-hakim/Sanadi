@@ -16,7 +16,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 
 - Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Phase 1 (lockfiles and CD) is implemented. Where each remaining phase stands:
   - Phase 2, observability: paused at brainstorm; [notes](docs/superpowers/specs/2026-10-15-observability-brainstorm.md).
-  - Phase 3, background jobs (Redis + Celery): spec and plan approved, **not implemented**; [spec](docs/superpowers/specs/2026-10-15-background-jobs-design.md), [plan](docs/superpowers/plans/2026-10-15-background-jobs.md).
+  - Phase 3, background jobs (Redis + Celery): implemented; [spec](docs/superpowers/specs/2026-10-15-background-jobs-design.md), [plan](docs/superpowers/plans/2026-10-15-background-jobs.md).
   - Phase 4, typed API client + TanStack Query: notes only; [notes](docs/superpowers/specs/2026-10-15-typed-api-client-brainstorm.md).
   - Phase 5, audit log, asymmetric JWT, pgvector: notes only; [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
@@ -31,7 +31,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - The kids module. It will be rebuilt later with a new stack.
   - ElevenLabs TTS.
   - Any Hugging Face Inference API path.
-- **Background jobs:** Celery in the Django image, with Redis as the broker (`REDIS_URL`) and no result backend. The compose services `redis`, `worker` and `beat` run it; the app is `backend/django_app/core/celery.py`. Tasks are `acks_late` (a crash redelivers them, so they must be idempotent), with a 900 s hard limit under a 1800 s visibility timeout. Enqueue only through `transaction.on_commit`. Redis is not persistent; job state lives in database rows. Phase 3 adds the tasks one by one.
+- **Background jobs:** Celery in the Django image, with Redis as the broker (`REDIS_URL`) and no result backend. The compose services `redis`, `worker` and `beat` run it; the app is `backend/django_app/core/celery.py`. Tasks are `acks_late` (a crash redelivers them, so they must be idempotent), with a 900 s hard limit under a 1800 s visibility timeout. Django views enqueue only through `core.ai_tasks.enqueue_after_commit` (on-commit, broker errors logged, never a 500). FastAPI publishes only through `core/jobs.enqueue`; every task name it sends must be in `PUBLISHED_TASKS`, which the contract test checks against the worker's registry. Redis is not persistent; job state lives in database rows.
 - **Patient-access rule:** defined in `backend/django_app/users/access.py`, and mirrored in FastAPI `core/patient_access.py`. A parity test in `backend/contract_tests/` proves they agree. Change both together, and add matrix rows for any new relationship type.
 - **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
 - **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
@@ -58,7 +58,7 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 
 | What | Command |
 |---|---|
-| Postgres + LiteLLM (Docker) | `make db-up` |
+| Postgres + LiteLLM + Redis (Docker) | `make db-up` |
 | Django + FastAPI locally | `make backend-local` |
 | Redis + Celery worker + beat (Docker) | `docker compose up -d --wait redis worker beat` |
 | Celery worker locally (Windows needs the solo pool) | `cd backend/django_app && ../.venv/Scripts/python.exe -m celery -A core worker --pool=solo --loglevel=info`, with Redis up |
