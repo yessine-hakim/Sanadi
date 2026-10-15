@@ -9,7 +9,8 @@ from main import app  # noqa: E402  (importing main registers routers; models lo
 
 
 def main(out: str) -> None:
-    Path(out).write_text(json.dumps(app.openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:  # newline="\n": same bytes on Windows and Linux
+        f.write(json.dumps(app.openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

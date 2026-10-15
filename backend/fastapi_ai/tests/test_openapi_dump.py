@@ -34,7 +34,8 @@ def test_dump_is_valid_openapi_and_deterministic(tmp_path):
     assert first["paths"]
     again = tmp_path / "again.json"
     subprocess.run([sys.executable, str(ROOT / "scripts" / "dump_openapi.py"), str(again)], check=True, cwd=ROOT)
-    assert again.read_text(encoding="utf-8") == (tmp_path / "openapi.json").read_text(encoding="utf-8")
+    assert again.read_bytes() == (tmp_path / "openapi.json").read_bytes()
+    assert b"\r" not in again.read_bytes()  # LF on every platform, so Windows and Linux dumps match
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +49,6 @@ def test_routes_used_by_the_frontend_declare_a_response_model(schema):
 
 def test_response_model_check_flags_missing_models_and_unknown_routes(schema):
     # Real routes: /nutrition/analyse has no response_model today, /agent/coordinate has one.
-    # If either changes, pick another route from the generated schema.
+    # If /nutrition/analyse gains a response_model, pick another route without one from the generated schema.
     routes = [("POST", "/nutrition/analyse"), ("POST", "/agent/coordinate"), ("GET", "/no/such/route")]
     assert routes_missing_response_model(schema, routes) == ["POST /nutrition/analyse", "GET /no/such/route"]
