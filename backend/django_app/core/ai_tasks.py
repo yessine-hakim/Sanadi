@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import random
 from typing import Callable
 
 import httpx
+from django.db import transaction
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
+
+logger = logging.getLogger(__name__)
 
 AI_TASK_OPTIONS = {"bind": True, "max_retries": 3}
 
@@ -32,3 +36,15 @@ def retry_or_fail(task, exc: BaseException, fail: Callable[[str], None]) -> None
     if is_transient(exc) and task.request.retries < task.max_retries:
         task.retry(exc=exc, countdown=30 * 2**task.request.retries + random.uniform(0, 10))
     fail(_reason(exc))
+
+
+def enqueue_after_commit(task, *args, **kwargs) -> None:
+    """Queue `task` once the surrounding transaction commits; a broker outage is logged, never raised into the request."""
+
+    def _enqueue() -> None:
+        try:
+            task.delay(*args, **kwargs)
+        except Exception:
+            logger.exception("could not enqueue %s", task.name)
+
+    transaction.on_commit(_enqueue)

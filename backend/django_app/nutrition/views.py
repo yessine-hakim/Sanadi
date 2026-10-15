@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 import httpx
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
+from core.ai_tasks import enqueue_after_commit
 from monitoring.tasks import coordinate_patient
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
@@ -23,7 +23,7 @@ FASTAPI_BASE = getattr(settings, "AI_SERVICE_URL", "http://localhost:8001")
 
 
 def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
-    transaction.on_commit(lambda: coordinate_patient.delay(patient_id, "nutrition_skip"))
+    enqueue_after_commit(coordinate_patient, patient_id, "nutrition_skip")
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
