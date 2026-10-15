@@ -1,37 +1,18 @@
 from __future__ import annotations
 
-import logging
-import threading
 from datetime import date, timedelta
 
 import httpx
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-
-logger = logging.getLogger(__name__)
-
-def _fire_nutrition_agent(patient_id: int) -> None:
-    ai_url = getattr(settings, "AI_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/")
-    try:
-        httpx.post(
-            f"{ai_url}/agent/coordinate",
-            json={"patient_id": int(patient_id), "trigger": "nutrition_skip"},
-            headers={"X-Internal-Key": settings.INTERNAL_API_KEY},
-            timeout=120.0,
-        )
-        logger.info("[nutrition.views] Agent triggered for patient %s (skip)", patient_id)
-    except Exception as exc:
-        logger.warning("[nutrition.views] Agent trigger failed for patient %s: %s", patient_id, exc)
-
-
-def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
-    threading.Thread(target=_fire_nutrition_agent, args=(patient_id,), daemon=True).start()
 from rest_framework.views import APIView
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
+from monitoring.tasks import coordinate_patient
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
@@ -39,6 +20,10 @@ from users.models import PatientCaregiverLink
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
 
 FASTAPI_BASE = getattr(settings, "AI_SERVICE_URL", "http://localhost:8001")
+
+
+def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
+    transaction.on_commit(lambda: coordinate_patient.delay(patient_id, "nutrition_skip"))
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 

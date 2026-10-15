@@ -12,8 +12,9 @@ from __future__ import annotations
 import logging
 
 import httpx
-from django.conf import settings
 from django.core.management.base import BaseCommand
+
+from monitoring.tasks import run_coordinate_all
 
 logger = logging.getLogger(__name__)
 
@@ -31,21 +32,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         trigger = options["trigger"]
-        ai_url = getattr(settings, "AI_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/")
-        url = f"{ai_url}/agent/coordinate/all"
 
-        self.stdout.write(f"[run_coordination_agent] POST {url} trigger={trigger}")
-        logger.info("[run_coordination_agent] POST %s trigger=%s", url, trigger)
+        self.stdout.write(f"[run_coordination_agent] POST /agent/coordinate/all trigger={trigger}")
+        logger.info("[run_coordination_agent] POST /agent/coordinate/all trigger=%s", trigger)
 
         try:
-            resp = httpx.post(
-                url,
-                json={"trigger": trigger},
-                headers={"X-Internal-Key": settings.INTERNAL_API_KEY},
-                timeout=120.0,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+            data = run_coordinate_all(trigger)
             self.stdout.write(
                 self.style.SUCCESS(
                     f"[run_coordination_agent] done — "
