@@ -6,25 +6,42 @@ export const POLL_TIMEOUT_MS = 600_000
 
 export type PollOptions = { intervalMs?: number; timeoutMs?: number }
 
+// Module-level, keyed by Query: TanStack re-evaluates `refetchInterval` with fresh options on every render, so a
+// clock held per `pollWhile(...)` call would restart whenever a screen calls it inline.
+const clocks = new WeakMap<object, { start: number; stoppedAt?: number }>()
+
 /**
  * `refetchInterval` for a job that is polled while `isPending(data)`: the interval until the data is final or
  * the timeout passes (measured from the first tick of that query), then `false`. Fetch errors keep polling.
+ * Safe to call inline on every render: the clock lives with the Query, not with this call. After a timeout the
+ * query stays stopped through re-renders; a newer fetch result (manual refetch) opens a fresh window.
  */
 export function pollWhile<TData>(
   isPending: (data: TData) => boolean,
   { intervalMs = POLL_INTERVAL_MS, timeoutMs = POLL_TIMEOUT_MS }: PollOptions = {},
 ) {
-  const startedAt = new WeakMap<object, number>()
   return (query: Query<TData, Error, TData, QueryKey>): number | false => {
     const data = query.state.data
     if (data !== undefined && !isPending(data)) {
-      startedAt.delete(query)
+      clocks.delete(query)
       return false
     }
+    let clock = clocks.get(query)
+    if (clock?.stoppedAt !== undefined) {
+      if (clock.stoppedAt === query.state.dataUpdatedAt) return false
+      clock = undefined
+    }
     const now = Date.now()
-    const start = startedAt.get(query) ?? now
-    startedAt.set(query, start)
-    return now - start >= timeoutMs ? false : intervalMs
+    if (!clock) {
+      clock = { start: now }
+      clocks.set(query, clock)
+    }
+    if (now - clock.start >= timeoutMs) {
+      // Not while a fetch is in flight: its result will land with a newer dataUpdatedAt and must not reopen the window.
+      if (query.state.fetchStatus !== 'fetching') clock.stoppedAt = query.state.dataUpdatedAt
+      return false
+    }
+    return intervalMs
   }
 }
 
@@ -37,5 +54,5 @@ export function useTimedOut(active: boolean, ms: number): boolean {
     const timer = setTimeout(() => setTimedOut(true), ms)
     return () => clearTimeout(timer)
   }, [active, ms])
-  return timedOut
+  return active && timedOut
 }

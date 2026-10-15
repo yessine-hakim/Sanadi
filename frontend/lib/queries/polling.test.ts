@@ -80,4 +80,78 @@ describe('pollWhile', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(queryFn).toHaveBeenCalledTimes(calls)
   })
+
+  it('keeps the timeout clock when pollWhile is called anew on every evaluation (inline in a render)', async () => {
+    let call = 0
+    const queryFn = vi.fn(async () => {
+      call++
+      return { status: 'pending' } as Job
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+    const observer = new QueryObserver<Job>(client, {
+      queryKey: ['job-inline'],
+      queryFn,
+      refetchInterval: (q) => pollWhile<Job>(isPending, { intervalMs: 1000, timeoutMs: 3500 })(q),
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    for (let i = 0; i < 10; i++) {
+      // a re-render hands the observer a brand new pollWhile instance
+      observer.setOptions({
+        queryKey: ['job-inline'],
+        queryFn,
+        refetchInterval: pollWhile<Job>(isPending, { intervalMs: 1000, timeoutMs: 3500 }),
+      })
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    const calls = queryFn.mock.calls.length
+    expect(call).toBe(calls)
+    expect(calls).toBeLessThanOrEqual(6)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(queryFn).toHaveBeenCalledTimes(calls)
+    unsubscribe()
+  })
+
+  it('opens a fresh window when the same query goes pending -> final -> pending again', async () => {
+    let response: Job = { status: 'pending' }
+    const queryFn = vi.fn(async () => response)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+    const observer = new QueryObserver<Job>(client, {
+      queryKey: ['job-reset'],
+      queryFn,
+      refetchInterval: pollWhile<Job>(isPending, { intervalMs: 1000, timeoutMs: 3500 }),
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(3000)
+    response = { status: 'done' }
+    await vi.advanceTimersByTimeAsync(1000)
+    const afterDone = queryFn.mock.calls.length
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(queryFn).toHaveBeenCalledTimes(afterDone)
+    response = { status: 'pending' }
+    await observer.refetch()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(queryFn.mock.calls.length).toBeGreaterThanOrEqual(afterDone + 3)
+    unsubscribe()
+  })
+
+  it('stays stopped through re-renders after a timeout, and resumes on a newer fetch result', async () => {
+    const queryFn = vi.fn(async () => ({ status: 'pending' }) as Job)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+    const options = () => ({
+      queryKey: ['job-timeout-reset'],
+      queryFn,
+      refetchInterval: pollWhile<Job>(isPending, { intervalMs: 1000, timeoutMs: 3500 }),
+    })
+    const observer = new QueryObserver<Job>(client, options())
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10_000)
+    const stopped = queryFn.mock.calls.length
+    observer.setOptions(options()) // a re-render must not restart polling
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(queryFn).toHaveBeenCalledTimes(stopped)
+    await observer.refetch() // a manual refetch that is still pending opens a fresh window
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(queryFn.mock.calls.length).toBeGreaterThanOrEqual(stopped + 3)
+    unsubscribe()
+  })
 })
