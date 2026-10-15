@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from documents.models import MedicalDocument
-from documents.services.pipeline import process_document_upload
+from documents.services.pipeline import extract_document
 
 User = get_user_model()
 
@@ -23,14 +23,14 @@ class PipelineObservabilityTests(TestCase):
             processing_status=MedicalDocument.ProcessingStatus.PENDING,
         )
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_pipeline_persists_top_level_raw_ocr_and_ocr_meta(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ) -> None:
-        mock_upload_medical_file.return_value = None
+        mock_read_medical_file.return_value = b"%PDF"
 
         mock_response = Mock()
         mock_response.json.return_value = {
@@ -54,7 +54,7 @@ class PipelineObservabilityTests(TestCase):
         mock_client.post.return_value = mock_response
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        extract_document(self.doc)
 
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.raw_ocr_text, "[page 1]\nscanned text")

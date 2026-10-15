@@ -30,7 +30,7 @@ class UploadErrorTests(TestCase):
         self.assertEqual(MedicalDocument.objects.count(), 0)
 
     def test_unexpected_failure_hides_the_exception_text(self) -> None:
-        with patch("documents.views.process_document_upload", side_effect=RuntimeError("db password is hunter2")):
+        with patch("documents.views.store_upload", side_effect=RuntimeError("db password is hunter2")):
             response = self._upload()
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.data["detail"], "Upload failed.")

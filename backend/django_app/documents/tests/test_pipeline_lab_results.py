@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from documents.models import MedicalDocument
-from documents.services.pipeline import process_document_upload
+from documents.services.pipeline import extract_document
 from monitoring.models import PatientLabResult
 
 User = get_user_model()
@@ -25,14 +25,14 @@ class PipelineLabResultPersistenceTests(TestCase):
             processing_status=MedicalDocument.ProcessingStatus.PENDING,
         )
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_pipeline_persists_lab_results_for_monitoring(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ) -> None:
-        mock_upload_medical_file.return_value = None
+        mock_read_medical_file.return_value = b"%PDF"
 
         mock_response = Mock()
         mock_response.json.return_value = {
@@ -58,7 +58,7 @@ class PipelineLabResultPersistenceTests(TestCase):
         mock_client.post.return_value = mock_response
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        extract_document(self.doc)
 
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)
@@ -70,14 +70,14 @@ class PipelineLabResultPersistenceTests(TestCase):
         self.assertEqual(glucose.numeric_value, 5.83)
         self.assertIsNotNone(glucose.observed_at)
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_reprocessing_updates_matching_lab_result_in_place(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ) -> None:
-        mock_upload_medical_file.return_value = None
+        mock_read_medical_file.return_value = b"%PDF"
 
         first_response = Mock()
         first_response.json.return_value = {
@@ -113,20 +113,20 @@ class PipelineLabResultPersistenceTests(TestCase):
         mock_client.post.side_effect = [first_response, second_response]
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        extract_document(self.doc)
+        extract_document(self.doc)
 
         rows = list(PatientLabResult.objects.filter(source_document=self.doc))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].value, "80.2")
         self.assertEqual(rows[0].unit, "µmol/L")
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_undated_lab_reprocessed_late_in_utc_day_updates_in_place(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ) -> None:
         # 23:30 UTC is 00:30 the next day in Africa/Tunis: the UTC and local dates differ.
         MedicalDocument.objects.filter(pk=self.doc.pk).update(
@@ -155,19 +155,19 @@ class PipelineLabResultPersistenceTests(TestCase):
         mock_client.post.side_effect = [response_for("8.1"), response_for("9.4")]
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        extract_document(self.doc)
+        extract_document(self.doc)
 
         rows = list(PatientLabResult.objects.filter(source_document=self.doc))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].value, "9.4")
 
-    @patch("documents.services.pipeline.upload_medical_file")
+    @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
     def test_impossible_extracted_date_is_treated_as_no_date(
         self,
         mock_client_class: Mock,
-        mock_upload_medical_file: Mock,
+        mock_read_medical_file: Mock,
     ) -> None:
         response = Mock()
         response.json.return_value = {
@@ -188,7 +188,7 @@ class PipelineLabResultPersistenceTests(TestCase):
         mock_client.post.return_value = response
         mock_client_class.return_value = mock_client
 
-        process_document_upload(self.doc, b"%PDF", "application/pdf")
+        extract_document(self.doc)
 
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)

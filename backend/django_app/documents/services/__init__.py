@@ -1,3 +1,3 @@
-from .pipeline import process_document_upload, safe_filename
+from .pipeline import extract_document, safe_filename, store_upload
 
-__all__ = ["process_document_upload", "safe_filename"]
+__all__ = ["extract_document", "safe_filename", "store_upload"]

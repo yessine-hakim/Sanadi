@@ -15,10 +15,11 @@ from django.utils.dateparse import parse_date
 import jwt
 
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
+from core.ai_tasks import is_transient
 from documents.models import MedicalDocument
 from monitoring.models import PatientLabResult, PatientMedication
 
-from .storage import upload_medical_file
+from .storage import read_medical_file, upload_medical_file
 
 logger = logging.getLogger(__name__)
 
@@ -216,7 +217,7 @@ def _get_service_token(user_id: int) -> str:
     return jwt.encode(payload, secret, algorithm="HS256")
 
 
-def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: str) -> None:
+def store_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: str) -> None:
     if mime_type not in _ALLOWED_MIMES:
         raise UploadRejected(f"Unsupported MIME type: {mime_type}")
 
@@ -226,20 +227,16 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
 
     upload_medical_file(doc.storage_path, file_bytes, mime_type)
 
-    # Delegate to FastAPI AI Engine
-    extraction_url = f"{settings.AI_SERVICE_URL}/extraction/extract"
-    token = _get_service_token(doc.patient.id)
 
-    llm_status = MedicalDocument.LlmRefinementStatus.SKIPPED
-    llm_provider = None
-    merged = {}
-    rules_snapshot = {}
-    field_evidence = {}
-    raw_ocr = ""
+def extract_document(doc: MedicalDocument) -> None:
+    """Send the stored file to FastAPI and persist the result. A transient failure re-raises for the task to retry."""
+    file_bytes = read_medical_file(doc.storage_path)
+    extraction_url = f"{settings.AI_SERVICE_URL}/extraction/extract"
+    token = _get_service_token(doc.patient_id)
 
     try:
         with httpx.Client(timeout=120.0) as client:
-            files = {"file": (safe_filename(doc.original_filename), file_bytes, mime_type)}
+            files = {"file": (safe_filename(doc.original_filename), file_bytes, doc.mime_type)}
             response = client.post(
                 extraction_url,
                 files=files,
@@ -247,18 +244,10 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
             )
             response.raise_for_status()
             data = response.json()
-            
-            merged = data.get("extracted_json", {})
-            rules_snapshot = data.get("extracted_json_rules", {})
-            field_evidence = data.get("field_evidence", {})
-            raw_ocr = data.get("raw_ocr_text", "")
-            
-            llm_status = MedicalDocument.LlmRefinementStatus.OK
-            llm_provider = getattr(settings, "LLM_MODEL_SMALL", "")
-            
     except Exception as exc:
+        if is_transient(exc):
+            raise
         logger.error("FastAPI extraction failed: %s", exc, exc_info=True)
-        llm_status = MedicalDocument.LlmRefinementStatus.FAILED
         if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in AI_PASSTHROUGH_STATUSES:
             doc.error_message = ai_error_detail(exc.response)
         else:
@@ -266,6 +255,12 @@ def process_document_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: 
         doc.processing_status = MedicalDocument.ProcessingStatus.FAILED
         doc.save(update_fields=["processing_status", "error_message", "updated_at"])
         return
+
+    merged = data.get("extracted_json", {})
+    rules_snapshot = data.get("extracted_json_rules", {})
+    raw_ocr = data.get("raw_ocr_text", "")
+    llm_status = MedicalDocument.LlmRefinementStatus.OK
+    llm_provider = getattr(settings, "LLM_MODEL_SMALL", "")
 
     doc_type = merged.get("document_type") or rules_snapshot.get("document_type")
 

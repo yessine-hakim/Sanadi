@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from documents.models import MedicalDocument
-from documents.services.pipeline import process_document_upload
+from documents.tasks import process_upload
 
 User = get_user_model()
 
@@ -35,10 +35,12 @@ class PipelineAiErrorTests(TestCase):
         )
 
     def _run(self, response: httpx.Response) -> MedicalDocument:
-        with patch("documents.services.pipeline.upload_medical_file"), patch(
-            "documents.services.pipeline.httpx.Client", _client_returning(response)
+        with (
+            patch("documents.services.pipeline.read_medical_file", return_value=b"%PDF"),
+            patch("documents.services.pipeline.httpx.Client", _client_returning(response)),
+            patch("core.ai_tasks.random.uniform", return_value=0),  # a 503 is retried before it is stored
         ):
-            process_document_upload(self.doc, b"%PDF", "application/pdf")
+            process_upload.delay(str(self.doc.pk))
         self.doc.refresh_from_db()
         return self.doc
 
