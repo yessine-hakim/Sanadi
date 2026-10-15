@@ -216,7 +216,7 @@ class DocumentListCreateView(APIView):
             store_upload(doc, file_bytes, mime_type)
             enqueue_after_commit(process_upload, str(doc.pk))
 
-            serializer = MedicalDocumentSerializer(doc)
+            serializer = MedicalDocumentSerializer(doc, context={"request": request})
             return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
         except FileExistsError as e:
             return Response({"detail": str(e)}, status=status.HTTP_409_CONFLICT)
@@ -239,7 +239,7 @@ class DocumentDetailView(APIView):
         if not can_access_patient_documents(request.user, doc.patient_id):
             return Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
              
-        serializer = MedicalDocumentSerializer(doc)
+        serializer = MedicalDocumentSerializer(doc, context={"request": request})
         return Response(serializer.data)
 
 
