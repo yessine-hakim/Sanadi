@@ -1,5 +1,7 @@
 import logging
+import socket
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from unittest.mock import MagicMock
@@ -28,14 +30,25 @@ def test_enqueue_swallows_broker_errors(monkeypatch, caplog):
 
 
 def test_enqueue_rejects_unpublished_task_name():
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):
         jobs.enqueue("not.a.published.task", 1)
 
 
-def test_client_fails_fast_when_broker_is_down():
-    conf = jobs._client().conf
-    assert conf.task_publish_retry is False
-    assert conf.broker_transport_options["socket_connect_timeout"] <= 5
+def test_enqueue_fails_fast_when_broker_is_down(monkeypatch, caplog):
+    with socket.socket() as sock:  # bind then close: a free port with nothing listening
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    monkeypatch.setattr(jobs.settings, "redis_url", f"redis://127.0.0.1:{port}/0")
+    jobs._client.cache_clear()
+    try:
+        with caplog.at_level(logging.WARNING, logger=jobs.logger.name):
+            started = time.monotonic()
+            jobs.enqueue(jobs.COORDINATE_PATIENT, 7, "crisis")
+            elapsed = time.monotonic() - started
+    finally:
+        jobs._client.cache_clear()
+    assert elapsed < 4
+    assert any(r.levelno == logging.WARNING for r in caplog.records)
 
 
 class _Cursor:

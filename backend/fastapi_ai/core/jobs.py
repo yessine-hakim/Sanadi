@@ -19,17 +19,19 @@ PUBLISHED_TASKS = frozenset({COORDINATE_PATIENT})
 def _client() -> Celery:
     app = Celery("sanadi-fastapi-publisher", broker=settings.redis_url)
     app.conf.update(
-        # A down Redis must not hold a request: fail on the first connect error (2 s) instead of
-        # celery's default publish retry loop; enqueue() logs it and the caller carries on.
+        # A down Redis must not hold a request: fail on the first connect error (2 s). task_publish_retry
+        # stops publish-level retries; max_retries=0 stops kombu's ensure_connection retries on top of
+        # the socket timeout (measured 6.3 s without it, 2 s with it). enqueue() logs it and carries on.
         task_publish_retry=False,
-        broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2},
+        broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2, "max_retries": 0},
     )
     return app
 
 
 def enqueue(name: str, *args) -> None:
     """Send task ``name`` to the worker. Blocking (one Redis round trip): call it from sync code only."""
-    assert name in PUBLISHED_TASKS, f"{name!r} is not a published task; add it to PUBLISHED_TASKS"
+    if name not in PUBLISHED_TASKS:  # a programming error: raised outside the try, and survives python -O
+        raise ValueError(f"{name!r} is not a published task; add it to PUBLISHED_TASKS")
     try:
         _client().send_task(name, args=list(args))
     except Exception as exc:  # the broker being down must not fail the caller's request
