@@ -27,23 +27,28 @@ import {
   type CuisineOption,
   type FitnessGoal,
   type FitnessLevel,
+  type GenerateWellnessPlanOptions,
   type ItemStatus,
   type WeeklyWellnessPlan,
   type WellnessDay,
   type WellnessExerciseSession,
   type WellnessMealItem,
-  generateWellnessPlan,
-  getWellnessPlan,
-  getWellnessPlanById,
-  regenerateWellnessDay,
-  updateExerciseStatus,
-  updateMealStatus,
 } from '@/lib/wellness-api'
 import { MealPhoto } from '@/components/nutrition/meal-photo'
 import { ExerciseGif, SetTracker } from '@/components/nutrition/exercise-visual'
 import { cn } from '@/lib/utils'
-import { pollUntil } from '@/lib/poll'
 import { errorDetail } from '@/lib/error-detail'
+import { POLL_TIMEOUT_MS, useTimedOut } from '@/lib/queries/polling'
+import {
+  describePlanOutcome,
+  isPlanPending,
+  useCurrentWellnessPlan,
+  useGeneratePlan,
+  useRegenerateDay,
+  useSetItemStatus,
+  useWellnessPlan,
+  type PlanJob,
+} from '@/lib/queries/wellness'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -548,7 +553,7 @@ function SessionCard({
   onStatusChange,
 }: {
   s: WellnessExerciseSession
-  onStatusChange: (id: number, status: ItemStatus) => void
+  onStatusChange: (id: number, status: ItemStatus) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -557,8 +562,7 @@ function SessionCard({
     if (!s.id || saving) return
     setSaving(true)
     try {
-      await updateExerciseStatus(s.id, next)
-      onStatusChange(s.id, next)
+      await onStatusChange(s.id, next)
     } catch {
       toast.error('Could not save — try again')
     } finally {
@@ -656,7 +660,7 @@ function MealCard({
   onStatusChange,
 }: {
   m: WellnessMealItem
-  onStatusChange: (id: number, status: ItemStatus) => void
+  onStatusChange: (id: number, status: ItemStatus) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -666,8 +670,7 @@ function MealCard({
     if (!m.id || saving) return
     setSaving(true)
     try {
-      await updateMealStatus(m.id, next)
-      onStatusChange(m.id, next)
+      await onStatusChange(m.id, next)
     } catch {
       toast.error('Could not save — try again')
     } finally {
@@ -753,8 +756,8 @@ function DayDetail({
   onMealStatusChange,
 }: {
   day: WellnessDay
-  onExerciseStatusChange: (id: number, status: ItemStatus) => void
-  onMealStatusChange: (id: number, status: ItemStatus) => void
+  onExerciseStatusChange: (id: number, status: ItemStatus) => Promise<void>
+  onMealStatusChange: (id: number, status: ItemStatus) => Promise<void>
 }) {
   const isRest = !day.exercise_sessions || day.exercise_sessions.length === 0
   const glucoseReminders = day.meals
@@ -908,110 +911,84 @@ export function WellnessPlannerTabContent({
   isPatient: boolean
 }) {
   const { user } = useAuth()
-  const [plan, setPlan]           = useState<WeeklyWellnessPlan | null>(null)
-  const [loading, setLoading]     = useState(true)
-  const [generating, setGenerating] = useState(false)
-  const [selectedDay, setSelectedDay] = useState(0)
-  const [regenDay, setRegenDay]   = useState<number | null>(null)
-  const [showSheet, setShowSheet] = useState(false)
-  const pollAbort = useRef<AbortController | null>(null)
-
-  // Leaving the page stops polling and keeps the handlers below from setting state afterwards.
-  useEffect(() => () => pollAbort.current?.abort(), [])
-
   const pid = patientId || user?.id
+  const pidKey = pid ? String(pid) : undefined
+  const [selectedDay, setSelectedDay] = useState(0)
+  const [showSheet, setShowSheet] = useState(false)
+  const [job, setJob] = useState<({ token: number; planId: number } & PlanJob) | null>(null)
+  const tokens = useRef(0)
+  const announced = useRef(0)
 
+  const current = useCurrentWellnessPlan(pidKey)
+  const plan = current.data ?? null
+  // A plan reloaded mid-regeneration carries regenerating_day, so polling resumes without a local job.
+  const resumeId = plan && plan.regenerating_day !== null ? plan.id : null
+  const polled = useWellnessPlan(job?.planId ?? resumeId, pidKey)
+  const polledPlan = polled.data
+  const polling = !!polledPlan && isPlanPending(polledPlan)
+  const timedOut = useTimedOut(polling, POLL_TIMEOUT_MS)
+
+  const generateMutation = useGeneratePlan()
+  const regenerateMutation = useRegenerateDay()
+  const setItemStatus = useSetItemStatus(pidKey)
+
+  const generating =
+    generateMutation.isPending || (job?.kind === 'generate' && polling && !timedOut)
+  const regenDay: number | null = timedOut
+    ? null
+    : regenerateMutation.isPending
+      ? (regenerateMutation.variables?.dayIndex ?? null)
+      : polledPlan
+        ? polledPlan.regenerating_day
+        : (plan?.regenerating_day ?? null)
+
+  // Announce each job's outcome once: the token changes per job, so a reused plan id cannot repeat a toast.
   useEffect(() => {
-    if (!pid) { setLoading(false); return }
-    setLoading(true)
-    getWellnessPlan(String(pid)).then(setPlan).finally(() => setLoading(false))
-  }, [pid])
+    if (!job || announced.current === job.token) return
+    if (timedOut) {
+      announced.current = job.token
+      toast.error('Still processing — check back later')
+      return
+    }
+    if (!polledPlan || isPlanPending(polledPlan)) return
+    announced.current = job.token
+    const outcome = describePlanOutcome(job, polledPlan)
+    if (outcome.ok) toast.success(outcome.message)
+    else toast.error(outcome.message)
+    if (job.kind === 'generate' && polledPlan.status === 'ready') setSelectedDay(0)
+  }, [job, polledPlan, timedOut])
 
-  const handleGenerate = async (opts: Parameters<typeof generateWellnessPlan>[0]) => {
-    pollAbort.current?.abort() // supersedes any day regeneration still polling
-    const ctrl = new AbortController()
-    pollAbort.current = ctrl
-    setRegenDay(null)
-    setGenerating(true)
+  const handleGenerate = async (opts: GenerateWellnessPlanOptions) => {
     setShowSheet(false)
     try {
       // A plan already pending for this patient comes back as-is, so polling it is the same flow.
-      const pending = await generateWellnessPlan(opts)
-      const done = await pollUntil(() => getWellnessPlanById(pending.id), (p) => p.status !== 'pending', {
-        signal: ctrl.signal,
-      })
-      if (done.status === 'failed') {
-        toast.error('Generation failed: ' + (done.generation_error || 'unknown error'))
-        return
-      }
-      setPlan(done)
-      setSelectedDay(0)
-      // A failed regeneration over an existing plan leaves that plan ready with the error attached.
-      if (done.generation_error) toast.error('Generation failed: ' + done.generation_error)
-      else toast.success('Wellness plan ready!')
+      const pending = await generateMutation.mutateAsync(opts)
+      setJob({ kind: 'generate', planId: pending.id, token: ++tokens.current })
     } catch (e) {
-      if (ctrl.signal.aborted) return
       toast.error('Generation failed: ' + errorDetail(e))
-    } finally {
-      if (!ctrl.signal.aborted) setGenerating(false)
     }
   }
 
   const handleRegenDay = async (dayIdx: number) => {
     if (!plan || regenDay !== null) return
-    pollAbort.current?.abort()
-    const ctrl = new AbortController()
-    pollAbort.current = ctrl
-    setRegenDay(dayIdx)
     try {
-      await regenerateWellnessDay(plan.id, dayIdx)
-      const done = await pollUntil(() => getWellnessPlanById(plan.id), (p) => p.regenerating_day === null, {
-        signal: ctrl.signal,
-      })
-      setPlan(done)
-      if (done.generation_error) toast.error('Regeneration failed: ' + done.generation_error)
-      else toast.success(`${done.days[dayIdx]?.day_name} regenerated`)
+      const next = await regenerateMutation.mutateAsync({ planId: plan.id, dayIndex: dayIdx })
+      setJob({ kind: 'regenerate', dayIndex: dayIdx, planId: next.id, token: ++tokens.current })
     } catch (e) {
-      if (ctrl.signal.aborted) return
       toast.error('Regeneration failed: ' + errorDetail(e))
-    } finally {
-      if (!ctrl.signal.aborted) setRegenDay(null)
     }
   }
 
-  const handleExerciseStatusChange = (sessionId: number, newStatus: ItemStatus) => {
-    setPlan(prev => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        days: prev.days.map(day => ({
-          ...day,
-          exercise_sessions: day.exercise_sessions.map(s =>
-            s.id === sessionId ? { ...s, status: newStatus } : s
-          ),
-        })),
-      }
-    })
+  const handleExerciseStatusChange = async (id: number, status: ItemStatus) => {
+    await setItemStatus.mutateAsync({ kind: 'exercise', id, status })
   }
-
-  const handleMealStatusChange = (mealId: number, newStatus: ItemStatus) => {
-    setPlan(prev => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        days: prev.days.map(day => ({
-          ...day,
-          meals: day.meals.map(m =>
-            m.id === mealId ? { ...m, status: newStatus } : m
-          ),
-        })),
-      }
-    })
+  const handleMealStatusChange = async (id: number, status: ItemStatus) => {
+    await setItemStatus.mutateAsync({ kind: 'meal', id, status })
   }
 
   const selectedDayData = plan?.days.find(d => d.day_index === selectedDay) ?? plan?.days[0]
 
-  if (loading) return <WellnessSkeleton />
+  if (current.isLoading) return <WellnessSkeleton />
   if (generating) return <GeneratingState />
 
   return (
