@@ -28,7 +28,8 @@ async function sent(call = 0) {
   const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
   const method = request?.method ?? init?.method ?? 'GET'
   const body = request ? await request.clone().text() : (init?.body as string | undefined)
-  return { url, method, body: body ? JSON.parse(body) : undefined }
+  const contentType = request?.headers.get('content-type') ?? new Headers(init?.headers).get('content-type')
+  return { url, method, contentType, body: body ? JSON.parse(body) : undefined }
 }
 
 describe('wellness-api', () => {
@@ -38,6 +39,7 @@ describe('wellness-api', () => {
     const s = await sent()
     expect(s.url.pathname).toBe('/api/v1/nutrition/wellness-plan/generate')
     expect(s.method).toBe('POST')
+    expect(s.contentType).toBe('application/json')
     expect(s.body).toEqual({ cuisine: 'maghreb' })
   })
 
@@ -69,13 +71,14 @@ describe('wellness-api', () => {
     const s = await sent()
     expect(s.url.pathname).toBe('/api/v1/nutrition/wellness-plan/5/regenerate-day')
     expect(s.method).toBe('POST')
+    expect(s.contentType).toBe('application/json')
     expect(s.body).toEqual({ day_index: 2 })
   })
 
   it('a 409 on regenerate rejects with the raw body text', async () => {
     const body = JSON.stringify({ detail: 'busy' })
     fetchMock.mockResolvedValue(new Response(body, { status: 409, headers: { 'Content-Type': 'application/json' } }))
-    await expect(regenerateWellnessDay(5, 2)).rejects.toThrow(body)
+    await expect(regenerateWellnessDay(5, 2)).rejects.toThrow(new Error(body))
   })
 
   it('updateMealStatus patches the meal status', async () => {
@@ -84,6 +87,7 @@ describe('wellness-api', () => {
     const s = await sent()
     expect(s.url.pathname).toBe('/api/v1/nutrition/meal/3/status')
     expect(s.method).toBe('PATCH')
+    expect(s.contentType).toBe('application/json')
     expect(s.body).toEqual({ status: 'completed' })
   })
 
@@ -93,6 +97,7 @@ describe('wellness-api', () => {
     const s = await sent()
     expect(s.url.pathname).toBe('/api/v1/nutrition/exercise/4/status')
     expect(s.method).toBe('PATCH')
+    expect(s.contentType).toBe('application/json')
     expect(s.body).toEqual({ status: 'skipped' })
   })
 })

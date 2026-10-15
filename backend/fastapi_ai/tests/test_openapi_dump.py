@@ -18,12 +18,19 @@ def _dump(tmp_path: Path) -> dict:
 
 
 def routes_missing_response_model(schema: dict, routes: list[tuple[str, str]]) -> list[str]:
-    """`"METHOD path"` of each route whose 200 JSON response has no schema, or that is not in the schema."""
+    """`"METHOD path"` of each route not in the schema or with no 2xx response carrying a JSON schema.
+
+    Any 2xx code counts (200, 201, 202, ...). A 2xx without content (204) does not, so a route that only
+    returns 204 is reported: the frontend types its body from a response_model, and 204 has none.
+    """
     missing = []
     for method, path in routes:
-        operation = schema["paths"].get(path, {}).get(method.lower())
-        content = (operation or {}).get("responses", {}).get("200", {}).get("content", {}).get("application/json", {})
-        if content.get("schema") in (None, {}):
+        responses = schema["paths"].get(path, {}).get(method.lower(), {}).get("responses", {})
+        has_json_model = any(
+            code.startswith("2") and body.get("content", {}).get("application/json", {}).get("schema") not in (None, {})
+            for code, body in responses.items()
+        )
+        if not has_json_model:
             missing.append(f"{method} {path}")
     return missing
 
@@ -45,6 +52,24 @@ def schema(tmp_path_factory) -> dict:
 
 def test_routes_used_by_the_frontend_declare_a_response_model(schema):
     assert routes_missing_response_model(schema, FRONTEND_ROUTES) == []
+
+
+def test_response_model_check_accepts_any_2xx_json_schema():
+    def op(*responses):
+        return {"responses": {code: body for code, body in responses}}
+
+    json_body = {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/X"}}}}
+    schema = {
+        "paths": {
+            "/created": {"post": op(("201", json_body))},
+            "/accepted": {"post": op(("202", json_body), ("422", {}))},
+            "/no-content": {"delete": op(("204", {"description": "No Content"}))},
+            "/error-only": {"get": op(("404", json_body))},
+        }
+    }
+    routes = [("POST", "/created"), ("POST", "/accepted"), ("DELETE", "/no-content"), ("GET", "/error-only")]
+    # A 2xx without a JSON schema, or a schema only on a non-2xx code, counts as no response_model.
+    assert routes_missing_response_model(schema, routes) == ["DELETE /no-content", "GET /error-only"]
 
 
 def test_response_model_check_flags_missing_models_and_unknown_routes(schema):
