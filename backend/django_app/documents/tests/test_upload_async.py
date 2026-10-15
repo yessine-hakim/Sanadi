@@ -12,7 +12,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from documents.models import MedicalDocument
 from documents.tasks import process_upload
-from documents.views import DocumentListCreateView
+from documents.views import DocumentDetailView, DocumentListCreateView
 
 User = get_user_model()
 
@@ -105,8 +105,26 @@ class UploadAsyncTests(TestCase):
             process_upload.delay(str(self.doc.pk))
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.FAILED)
-        self.assertTrue(self.doc.error_message)
-        self.assertNotIn("Traceback", self.doc.error_message)
+        self.assertEqual(self.doc.error_message, "AI extraction failed (HTTP 422)")
+        self.assertNotIn("ai.test", self.doc.error_message)  # the internal URL never reaches the user
+
+    def test_non_http_error_stores_fixed_message(self) -> None:
+        post = Mock(side_effect=ValueError("bad body from http://ai.test/extraction/extract"))
+        with patch("documents.services.pipeline.httpx.Client", _client(post)):
+            process_upload.delay(str(self.doc.pk))
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.FAILED)
+        self.assertEqual(self.doc.error_message, "AI extraction failed.")
+
+    def test_detail_exposes_error_message_of_failed_document(self) -> None:
+        self.doc.processing_status = MedicalDocument.ProcessingStatus.FAILED
+        self.doc.error_message = "AI extraction failed (HTTP 422)"
+        self.doc.save()
+        request = APIRequestFactory().get(f"/documents/{self.doc.pk}")
+        force_authenticate(request, user=self.patient)
+        response = DocumentDetailView.as_view()(request, pk=self.doc.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["error_message"], "AI extraction failed (HTTP 422)")
 
     def test_transient_error_retries_then_fails(self) -> None:
         post = Mock(side_effect=httpx.ConnectError("refused"))

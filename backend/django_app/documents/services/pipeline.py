@@ -250,8 +250,10 @@ def extract_document(doc: MedicalDocument) -> None:
         logger.error("FastAPI extraction failed: %s", exc, exc_info=True)
         if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in AI_PASSTHROUGH_STATUSES:
             doc.error_message = ai_error_detail(exc.response)
+        elif isinstance(exc, httpx.HTTPStatusError):
+            doc.error_message = f"AI extraction failed (HTTP {exc.response.status_code})"
         else:
-            doc.error_message = f"AI extraction failed: {str(exc)}"
+            doc.error_message = "AI extraction failed."  # never store str(exc): it carries the internal URL
         doc.processing_status = MedicalDocument.ProcessingStatus.FAILED
         doc.save(update_fields=["processing_status", "error_message", "updated_at"])
         return
