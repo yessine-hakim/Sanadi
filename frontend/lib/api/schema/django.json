@@ -1,0 +1,1084 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Sanadi Django API",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/api/v1/documents": {
+            "get": {
+                "operationId": "documents_list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "patient_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "documents"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DocumentListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "documents_create",
+                "tags": [
+                    "documents"
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DocumentUploadRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MedicalDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/documents/{id}": {
+            "get": {
+                "operationId": "documents_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "documents"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MedicalDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/exercise/{id}/status": {
+            "patch": {
+                "operationId": "nutrition_exercise_status_partial_update",
+                "description": "PATCH /api/v1/nutrition/exercise/<pk>/status",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "nutrition"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ItemStatusResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/meal/{id}/status": {
+            "patch": {
+                "operationId": "nutrition_meal_status_partial_update",
+                "description": "PATCH /api/v1/nutrition/meal/<pk>/status",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "nutrition"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ItemStatusResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/wellness-plan/{id}": {
+            "get": {
+                "operationId": "nutrition_wellness_plan_retrieve",
+                "description": "GET /api/v1/nutrition/wellness-plan/<pk>",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "nutrition"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WellnessPlan"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/wellness-plan/{id}/regenerate-day": {
+            "post": {
+                "operationId": "nutrition_wellness_plan_regenerate_day_create",
+                "description": "POST /api/v1/nutrition/wellness-plan/<pk>/regenerate-day",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "nutrition"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WellnessPlan"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/wellness-plan/current": {
+            "get": {
+                "operationId": "nutrition_wellness_plan_current_retrieve",
+                "description": "GET /api/v1/nutrition/wellness-plan/current",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "patient_id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "nutrition"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WellnessPlan"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/nutrition/wellness-plan/generate": {
+            "post": {
+                "operationId": "nutrition_wellness_plan_generate_create",
+                "description": "POST /api/v1/nutrition/wellness-plan/generate",
+                "tags": [
+                    "nutrition"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WellnessPlan"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/users/me": {
+            "get": {
+                "operationId": "users_me_retrieve",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "DocumentListResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MedicalDocumentList"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total"
+                ]
+            },
+            "DocumentUploadRequest": {
+                "type": "object",
+                "properties": {
+                    "patient_id": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                },
+                "required": [
+                    "file",
+                    "patient_id"
+                ]
+            },
+            "GenerateWellnessPlanRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "cuisine": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "fitness_level": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "goal": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "sessions_per_week": {
+                        "type": "integer"
+                    },
+                    "minutes_per_session": {
+                        "type": "integer"
+                    },
+                    "available_equipment": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "injuries_or_limits": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    }
+                }
+            },
+            "GlycemicLevelEnum": {
+                "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                ],
+                "type": "string",
+                "description": "* `low` - Low\n* `medium` - Medium\n* `high` - High"
+            },
+            "IntensityEnum": {
+                "enum": [
+                    "low",
+                    "moderate",
+                    "high"
+                ],
+                "type": "string",
+                "description": "* `low` - Low\n* `moderate` - Moderate\n* `high` - High"
+            },
+            "ItemStatusEnum": {
+                "enum": [
+                    "planned",
+                    "completed",
+                    "skipped"
+                ],
+                "type": "string",
+                "description": "* `planned` - Planned\n* `completed` - Completed\n* `skipped` - Skipped"
+            },
+            "ItemStatusResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ItemStatusEnum"
+                    }
+                },
+                "required": [
+                    "id",
+                    "status"
+                ]
+            },
+            "LlmRefinementStatusEnum": {
+                "enum": [
+                    "ok",
+                    "skipped",
+                    "failed"
+                ],
+                "type": "string",
+                "description": "* `ok` - Ok\n* `skipped` - Skipped\n* `failed` - Failed"
+            },
+            "Me": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "username": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "profile_picture": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "age": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "gender": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "weight_kg": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "height_cm": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "hypertension": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "heart_disease": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "smoking_status": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "hba1c_level": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "blood_glucose_level": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "diabetes_type": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "allergies": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "nullable": true
+                    },
+                    "last_glucose": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "carb_limit_per_meal_g": {
+                        "type": "integer"
+                    },
+                    "is_verified": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "email",
+                    "full_name",
+                    "id",
+                    "profile_picture",
+                    "role",
+                    "username"
+                ]
+            },
+            "MealTypeEnum": {
+                "enum": [
+                    "breakfast",
+                    "lunch",
+                    "dinner",
+                    "snack",
+                    "pre_workout_snack",
+                    "post_workout_snack"
+                ],
+                "type": "string",
+                "description": "* `breakfast` - Breakfast\n* `lunch` - Lunch\n* `dinner` - Dinner\n* `snack` - Snack\n* `pre_workout_snack` - Pre-Workout Snack\n* `post_workout_snack` - Post-Workout Snack"
+            },
+            "MedicalDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "patient_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "original_filename": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "mime_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "document_type_detected": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "processing_status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ProcessingStatusEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "llm_refinement_status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/LlmRefinementStatusEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "extracted_json": {
+                        "readOnly": true
+                    },
+                    "error_message": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "raw_ocr_text": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "document_type_detected",
+                    "error_message",
+                    "extracted_json",
+                    "id",
+                    "llm_refinement_status",
+                    "mime_type",
+                    "original_filename",
+                    "patient_id",
+                    "processing_status",
+                    "raw_ocr_text"
+                ]
+            },
+            "MedicalDocumentList": {
+                "type": "object",
+                "description": "Lightweight serializer for document lists (excludes heavy OCR text and extraction).",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "patient_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "original_filename": {
+                        "type": "string",
+                        "maxLength": 512
+                    },
+                    "mime_type": {
+                        "type": "string",
+                        "maxLength": 128
+                    },
+                    "document_type_detected": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 64
+                    },
+                    "processing_status": {
+                        "$ref": "#/components/schemas/ProcessingStatusEnum"
+                    },
+                    "llm_refinement_status": {
+                        "$ref": "#/components/schemas/LlmRefinementStatusEnum"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "mime_type",
+                    "original_filename",
+                    "patient_id"
+                ]
+            },
+            "PatchedItemStatusRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/ItemStatusEnum"
+                    }
+                }
+            },
+            "ProcessingStatusEnum": {
+                "enum": [
+                    "pending",
+                    "completed",
+                    "failed"
+                ],
+                "type": "string",
+                "description": "* `pending` - Pending\n* `completed` - Completed\n* `failed` - Failed"
+            },
+            "RegenerateDayRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "day_index": {
+                        "type": "integer",
+                        "maximum": 6,
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "day_index"
+                ]
+            },
+            "WellnessDay": {
+                "type": "object",
+                "properties": {
+                    "day_index": {
+                        "type": "integer"
+                    },
+                    "day_name": {
+                        "type": "string"
+                    },
+                    "exercise_sessions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WellnessExerciseSession"
+                        }
+                    },
+                    "meals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WellnessMeal"
+                        }
+                    }
+                },
+                "required": [
+                    "day_index",
+                    "day_name",
+                    "exercise_sessions",
+                    "meals"
+                ]
+            },
+            "WellnessExerciseSession": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "exercise_type": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "intensity": {
+                        "$ref": "#/components/schemas/IntensityEnum"
+                    },
+                    "duration_minutes": {
+                        "type": "integer"
+                    },
+                    "sets": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "reps": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "equipment": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "pre_exercise_glucose_check": {
+                        "type": "boolean"
+                    },
+                    "post_exercise_snack_tip": {
+                        "type": "string"
+                    },
+                    "diabetes_rationale": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ItemStatusEnum"
+                    }
+                },
+                "required": [
+                    "description",
+                    "diabetes_rationale",
+                    "duration_minutes",
+                    "equipment",
+                    "exercise_type",
+                    "id",
+                    "intensity",
+                    "name",
+                    "post_exercise_snack_tip",
+                    "pre_exercise_glucose_check",
+                    "reps",
+                    "sets",
+                    "status"
+                ]
+            },
+            "WellnessMeal": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "meal_type": {
+                        "$ref": "#/components/schemas/MealTypeEnum"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "ingredients": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "preparation_time_minutes": {
+                        "type": "integer"
+                    },
+                    "calories_kcal": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "carbs_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "protein_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "fat_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "sugar_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "glycemic_index": {
+                        "$ref": "#/components/schemas/GlycemicLevelEnum"
+                    },
+                    "glycemic_load": {
+                        "$ref": "#/components/schemas/GlycemicLevelEnum"
+                    },
+                    "diabetes_rationale": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ItemStatusEnum"
+                    }
+                },
+                "required": [
+                    "calories_kcal",
+                    "carbs_g",
+                    "description",
+                    "diabetes_rationale",
+                    "fat_g",
+                    "glycemic_index",
+                    "glycemic_load",
+                    "id",
+                    "ingredients",
+                    "meal_type",
+                    "name",
+                    "preparation_time_minutes",
+                    "protein_g",
+                    "status",
+                    "sugar_g"
+                ]
+            },
+            "WellnessPlan": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "week_start": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/WellnessPlanStatusEnum"
+                    },
+                    "generation_error": {
+                        "type": "string"
+                    },
+                    "regenerating_day": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "fitness_level": {
+                        "type": "string"
+                    },
+                    "goal": {
+                        "type": "string"
+                    },
+                    "cuisine": {
+                        "type": "string"
+                    },
+                    "generated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "week_summary": {
+                        "$ref": "#/components/schemas/WellnessWeekSummary"
+                    },
+                    "days": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WellnessDay"
+                        }
+                    }
+                },
+                "required": [
+                    "cuisine",
+                    "days",
+                    "fitness_level",
+                    "generated_at",
+                    "generation_error",
+                    "goal",
+                    "id",
+                    "regenerating_day",
+                    "status",
+                    "week_start",
+                    "week_summary"
+                ]
+            },
+            "WellnessPlanStatusEnum": {
+                "enum": [
+                    "pending",
+                    "ready",
+                    "failed"
+                ],
+                "type": "string",
+                "description": "* `pending` - Pending\n* `ready` - Ready\n* `failed` - Failed"
+            },
+            "WellnessWeekSummary": {
+                "type": "object",
+                "properties": {
+                    "total_active_days": {
+                        "type": "integer"
+                    },
+                    "total_load_minutes": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "avg_intensity_score": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "fitness_philosophy": {
+                        "type": "string"
+                    },
+                    "avg_daily_calories": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "avg_daily_carbs_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "avg_daily_protein_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "avg_daily_fat_g": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "dietary_philosophy": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "cookieAuth": {
+                "type": "apiKey",
+                "in": "cookie",
+                "name": "access_token"
+            }
+        }
+    }
+}
