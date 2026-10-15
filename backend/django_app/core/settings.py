@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from datetime import timedelta
 import dj_database_url
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -146,7 +147,13 @@ CELERY_TASK_SOFT_TIME_LIMIT = 840
 # Must exceed the hard time limit, or Redis redelivers a task that is still running.
 CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 1800}
 CELERY_TIMEZONE = TIME_ZONE
-CELERY_BEAT_SCHEDULE = {}
+CELERY_BEAT_SCHEDULE = {
+    "coordinate-all-nightly": {
+        "task": "monitoring.coordinate_all",
+        "schedule": crontab(hour=2, minute=0),
+        "kwargs": {"trigger": "cron"},
+    },
+}
 CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False
 if "test" in sys.argv:
     CELERY_TASK_ALWAYS_EAGER = True

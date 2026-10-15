@@ -1,0 +1,34 @@
+"""Retry policy shared by every Celery task that calls FastAPI."""
+
+from __future__ import annotations
+
+import random
+from typing import Callable
+
+import httpx
+
+from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
+
+AI_TASK_OPTIONS = {"bind": True, "max_retries": 3}
+
+
+def is_transient(exc: BaseException) -> bool:
+    """Worth retrying: a timeout, a refused connection, or FastAPI answering 502/503."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in (502, 503)
+    return isinstance(exc, (httpx.TimeoutException, httpx.ConnectError))
+
+
+def _reason(exc: BaseException) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        if exc.response.status_code in AI_PASSTHROUGH_STATUSES:  # ai_error_detail only knows these
+            return ai_error_detail(exc.response)
+        return f"AI service error: HTTP {exc.response.status_code}"
+    return f"AI service unavailable: {type(exc).__name__}"
+
+
+def retry_or_fail(task, exc: BaseException, fail: Callable[[str], None]) -> None:
+    """Re-queue `task` with backoff while `exc` is transient and retries remain (raises Retry); else call `fail(reason)`."""
+    if is_transient(exc) and task.request.retries < task.max_retries:
+        task.retry(exc=exc, countdown=30 * 2**task.request.retries + random.uniform(0, 10))
+    fail(_reason(exc))
