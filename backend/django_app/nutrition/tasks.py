@@ -29,7 +29,7 @@ def generate_plan(self, plan_id: int) -> None:
         return
 
     def fail(reason: str) -> None:
-        plan.status = WeeklyWellnessPlan.Status.FAILED
+        plan.status = plan.status_after_failed_generation()
         plan.generation_error = reason
         plan.save(update_fields=["status", "generation_error", "updated_at"])
 

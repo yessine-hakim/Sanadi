@@ -8,6 +8,7 @@ from .models import MedicalDocument
 class MedicalDocumentSerializer(serializers.ModelSerializer):
     patient_id = serializers.SerializerMethodField()
     raw_ocr_text = serializers.SerializerMethodField()
+    error_message = serializers.SerializerMethodField()
 
     class Meta:
         model = MedicalDocument
@@ -28,6 +29,10 @@ class MedicalDocumentSerializer(serializers.ModelSerializer):
 
     def get_patient_id(self, obj: MedicalDocument) -> str:
         return str(obj.patient_id)
+
+    def get_error_message(self, obj: MedicalDocument) -> str:
+        # Rows written before sanitisation hold raw str(exc), which carries the internal FastAPI URL.
+        return "AI extraction failed." if "://" in obj.error_message else obj.error_message
 
     def get_raw_ocr_text(self, obj: MedicalDocument) -> str | None:
         request = self.context.get("request")

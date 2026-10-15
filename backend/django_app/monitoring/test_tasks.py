@@ -52,7 +52,7 @@ class CoordinationTaskTests(TestCase):
             coordinate_patient.delay(7, "nutrition_skip")
         self.assertEqual(post.call_count, 4)  # 1 try + 3 retries
         self.assertEqual(len(logs.records), 1)  # fail() ran once, at exhaustion
-        self.assertIn("ConnectTimeout", logs.output[0])
+        self.assertIn("AI service temporarily unavailable.", logs.output[0])
         self.assertNotIn("Traceback", logs.output[0])
 
     def test_transient_error_then_success_stops_retrying(self) -> None:
@@ -90,6 +90,31 @@ class CoordinationTaskTests(TestCase):
             coordinate_all.delay("manual")
         self.assertEqual(post.call_args.args[0], "http://ai.test/agent/coordinate/all")
         self.assertEqual(post.call_args.kwargs["json"], {"trigger": "manual"})
+
+    def test_read_timeout_is_not_retried_on_either_task(self) -> None:
+        req = httpx.Request("POST", "http://ai.test/agent/coordinate")
+        for run in (lambda: coordinate_patient.delay(7, "nutrition_skip"), lambda: coordinate_all.delay("cron")):
+            with (
+                patch("monitoring.tasks.httpx.post", side_effect=httpx.ReadTimeout("slow", request=req)) as post,
+                self.assertLogs("monitoring.tasks", level="WARNING") as logs,
+            ):
+                run()
+            self.assertEqual(post.call_count, 1)  # FastAPI already has the request; a retry would run it twice
+            self.assertIn("not retried", logs.output[0])
+
+    def test_connect_error_on_coordinate_all_still_retries(self) -> None:
+        with (
+            patch("monitoring.tasks.httpx.post", side_effect=httpx.ConnectError("refused")) as post,
+            patch("core.ai_tasks.random.uniform", return_value=0),
+            self.assertLogs("monitoring.tasks", level="WARNING"),
+        ):
+            coordinate_all.delay("cron")
+        self.assertEqual(post.call_count, 4)
+
+    def test_coordinate_all_waits_longer_than_a_single_patient(self) -> None:
+        with patch("monitoring.tasks.httpx.post", return_value=_ok()) as post:
+            coordinate_all.delay("cron")
+        self.assertEqual(post.call_args.kwargs["timeout"], 780.0)
 
     def test_is_transient_classes(self) -> None:
         req = httpx.Request("POST", "http://ai.test/")

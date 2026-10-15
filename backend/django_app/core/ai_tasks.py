@@ -24,11 +24,17 @@ def is_transient(exc: BaseException) -> bool:
 
 
 def _reason(exc: BaseException) -> str:
+    """User-facing failure text: never `str(exc)`, which can carry the internal FastAPI URL."""
     if isinstance(exc, httpx.HTTPStatusError):
-        if exc.response.status_code in AI_PASSTHROUGH_STATUSES:  # ai_error_detail only knows these
+        code = exc.response.status_code
+        if code in AI_PASSTHROUGH_STATUSES:  # ai_error_detail only knows these
             return ai_error_detail(exc.response)
-        return f"AI service error: HTTP {exc.response.status_code}"
-    return f"AI service unavailable: {type(exc).__name__}"
+        if not is_transient(exc):
+            return f"AI service error: HTTP {code}"
+    if is_transient(exc):
+        return "AI service temporarily unavailable."
+    logger.warning("job failed with %s", type(exc).__name__, exc_info=exc)
+    return "Processing failed."
 
 
 def retry_or_fail(task, exc: BaseException, fail: Callable[[str], None]) -> None:
