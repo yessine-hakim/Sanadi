@@ -196,15 +196,15 @@ These invoke coordination **directly or via HTTP** (often `AI_SERVICE_URL` in Dj
 
 | Source | Trigger | Notes |
 |--------|---------|--------|
-| `django_app/nutrition/views.py` | `nutrition_skip` | After PATCH transitions meal/exercise to `skipped`; daemon thread + `httpx` → `POST …/agent/coordinate`. |
-| `fastapi_ai/psychology/repositories.py` | `crisis` | After crisis persistence; thread + `asyncio.run(run_coordination(...))` **in-process** on the FastAPI side. |
-| `fastapi_ai/psychology/service.py` → `spawn_therapy_session_coordination` in `repositories.py` | `therapy_session` | After session end persistence; daemon thread + `asyncio.run(run_coordination(...))`. |
+| `django_app/nutrition/views.py` | `nutrition_skip` | After PATCH transitions meal/exercise to `skipped`; enqueues the Celery task `monitoring.coordinate_patient` on commit, which POSTs `…/agent/coordinate`. |
+| `fastapi_ai/psychology/repositories.py` | `crisis` | After crisis persistence; FastAPI publishes `monitoring.coordinate_patient` through `core/jobs.enqueue`. |
+| `fastapi_ai/psychology/service.py` → `spawn_therapy_session_coordination` in `repositories.py` | `therapy_session` | After session end persistence; FastAPI publishes `monitoring.coordinate_patient` through `core/jobs.enqueue`. |
 
 **Batch / cron:**
 
-- `django_app/monitoring/management/commands/run_coordination_agent.py` → **`POST …/agent/coordinate/all`** with JSON `{"trigger": "cron"}` or `{"trigger": "manual"}`.
+- Celery beat runs `monitoring.coordinate_all` nightly (`CELERY_BEAT_SCHEDULE`), and the management command `run_coordination_agent` runs the same `run_coordinate_all`: **`POST …/agent/coordinate/all`** with JSON `{"trigger": "cron"}` or `{"trigger": "manual"}`.
 
-**Known gap:** these fire-and-forget triggers (`crisis`, `therapy_session`, `nutrition_skip`) have no durability — if the process restarts mid-flight, that coordination run simply never happens and nothing records it should have. Not addressed here; would need a durable queue (DB-backed task table or a real task queue) to fix properly.
+**Durability:** the triggers (`crisis`, `therapy_session`, `nutrition_skip`) are Celery tasks with retries (`acks_late`, so a crash redelivers them) and the nightly run is scheduled by beat. Redis is not persistent, so a Redis restart can still drop a queued trigger.
 
 ---
 
@@ -244,6 +244,6 @@ Relevant FastAPI / agent settings:
 - **No subprocess, no MCP:** all DB access runs in-process via the shared pool, wrapped in `asyncio.to_thread` since `core.db`'s pool is synchronous.
 - **Caregiver duplicates:** impossible by construction now — DispatchAgent builds one call per unique caregiver id straight from `care_team` data (defensively deduplicated by id), no model in the loop to double-emit one.
 - **Single-patient errors:** `POST /coordinate` returns **500** with detail on failure; batch mode records errors in `CoordinateAllResponse.errors`.
-- **Fire-and-forget triggers have no durability** — see §10.
+- **Trigger durability** — see §10.
 
 For wider backend split (Django vs FastAPI), see `backend/ARCHITECTURE.md` at the repo level.

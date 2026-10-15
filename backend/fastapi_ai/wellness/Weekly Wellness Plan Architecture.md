@@ -76,8 +76,8 @@ Routes: `backend/django_app/nutrition/urls.py`. Base path: **`/api/v1`** + prefi
 
 | Method | Path | Actor | Behavior |
 |--------|------|-------|----------|
-| POST | `/nutrition/wellness-plan/generate` | **Patient only** | Build profile → FastAPI → `_persist_wellness_plan` → serialized plan (**201**). |
-| POST | `/nutrition/wellness-plan/<pk>/regenerate-day` | Patient (owner) | Merge stored `clinical_snapshot` with `day_index` → FastAPI → persist overlapping days → **200**. |
+| POST | `/nutrition/wellness-plan/generate` | **Patient only** | Build profile, store a `pending` plan and enqueue `nutrition.generate_plan` → serialized plan (**202**); the client polls the plan until it is no longer `pending`. |
+| POST | `/nutrition/wellness-plan/<pk>/regenerate-day` | Patient (owner) | Flags `regenerating_day` and enqueues `nutrition.regenerate_day` (merges stored `clinical_snapshot` with `day_index`) → **202**; the client polls until `regenerating_day` is null. |
 | GET | `/nutrition/wellness-plan/current` | Patient, doctor, caregiver | **`patient_id` query** optional for staff/caregiver scope. Returns latest **READY** plan by `week_start` or **404**. |
 | GET | `/nutrition/wellness-plan/<pk>` | Same scope | Detail by primary key. |
 | PATCH | `/nutrition/exercise/<pk>/status` | Patient | Update session `planned` / `completed` / `skipped`. On transition to **skipped**, may trigger care agent (see §8). |
@@ -149,7 +149,7 @@ Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`Welln
 
 ### 8.1 Care coordination agent
 
-- Skipping a **meal** or **exercise** session triggers `_maybe_trigger_agent_on_skip` → `POST {AI_SERVICE_URL}/agent/coordinate` with `trigger: "nutrition_skip"` (fire-and-forget thread).
+- Skipping a **meal** or **exercise** session triggers `_maybe_trigger_agent_on_skip` → `POST {AI_SERVICE_URL}/agent/coordinate` with `trigger: "nutrition_skip"` (Celery task `monitoring.coordinate_patient`).
 - **MCP tool** `get_nutrition_summary` (`agent/mcp_server.py`) reads `nutrition_weeklywellnessplan` and related counts; exposes `last_agent_run` from **`clinical_snapshot`** JSON for orchestrator logic.
 - **Orchestrator** (`agent/orchestrator.py`): **cooldown** (default 30 minutes) uses wellness plan snapshot **`last_agent_run`** to avoid duplicate dispatches; **`nutrition_skip`** bypasses cooldown among other triggers.
 

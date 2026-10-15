@@ -74,7 +74,7 @@ MIN_RETRIEVAL_SCORE = 0.16
 
 
 def _schedule_post_therapy_coordination(patient_id: int) -> None:
-    """Fire-and-forget care agent after a therapy session row is saved (Postgres-backed deployments)."""
+    """Best-effort enqueue of the care agent after a therapy session row is saved (a broker error is logged, not raised)."""
     from psychology.repositories import spawn_therapy_session_coordination
 
     spawn_therapy_session_coordination(patient_id)
