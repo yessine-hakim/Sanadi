@@ -12,7 +12,7 @@ fi
 
 REPO="${SANADI_DIR:-$HOME/sanadi}"
 DOMAIN="${DEMO_DOMAIN:-sanadi.duckdns.org}"
-SERVICES=(caddy litellm django_app fastapi_ai)
+SERVICES=(caddy litellm django_app worker beat redis fastapi_ai)
 
 docker compose version
 

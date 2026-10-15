@@ -17,7 +17,7 @@ services:
       fastapi_ai:
         condition: service_healthy
 
-  # Celery broker only: no persistence, queued jobs are rebuilt from database rows. Not published.
+  # Celery broker only: no persistence. A Redis restart drops queued jobs; their pending rows are swept to failed by jobs.fail_stuck and the user retries. Not published.
   redis:
     image: redis:7.4.11-alpine
     container_name: sanadi-redis
