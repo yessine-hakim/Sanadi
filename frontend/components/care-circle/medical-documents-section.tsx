@@ -15,7 +15,7 @@ import {
   uploadDocument,
   type ExtractedDocument,
   type MedicationExtractionRow,
-  type MedicalDocumentRow,
+  type MedicalDocumentListRow,
 } from '@/lib/documents-api'
 import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picker'
 import { useAuth } from '@/components/auth-context'
@@ -56,8 +56,8 @@ export type MedicalDocumentsSectionProps = {
 export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSectionProps) {
   const { user } = useAuth()
   const [internalPatientId, setInternalPatientId] = useState('')
-  const [items, setItems] = useState<MedicalDocumentRow[]>([])
-  const [selected, setSelected] = useState<MedicalDocumentRow | null>(null)
+  const [items, setItems] = useState<MedicalDocumentListRow[]>([])
+  const [selected, setSelected] = useState<MedicalDocumentListRow | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
