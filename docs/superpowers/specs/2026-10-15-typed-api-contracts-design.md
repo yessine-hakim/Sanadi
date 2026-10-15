@@ -68,7 +68,7 @@ backend/fastapi_ai/scripts/dump_openapi.py writes fastapi.json
 
 - Add `drf-spectacular` with `uv add --package sanadi-django`, commit `backend/uv.lock`, add `drf_spectacular` to `INSTALLED_APPS`, and set `DEFAULT_SCHEMA_CLASS` in `REST_FRAMEWORK`.
 - `core/api_schema.py` defines `ALLOWED_PATHS`, a list of path templates (for example `/api/v1/documents`, `/api/v1/nutrition/wellness-plan/{id}`), and a spectacular preprocessing hook that drops every other endpoint. `SPECTACULAR_SETTINGS` points to the hook.
-- Each allowlisted view declares its schema. Views that return hand-built dicts get a response serializer, and the view returns through it. Where a view cannot easily use a serializer, `@extend_schema` declares the shape explicitly. A view whose output changes because of this must be covered by a test that compares the before and after JSON.
+- Each allowlisted view declares its schema with `@extend_schema`. Views that return hand-built dicts get a documenting serializer (used only for the schema), and the view itself is not rewired, so its output cannot change. A conformance test serializes real data through the view and fails on any undeclared or missing key.
 - `manage.py spectacular --file frontend/lib/api/schema/django.json` writes the schema with a stable key order. The command runs without a database.
 - `core/test_api_schema.py` generates the schema in memory and fails on any spectacular warning or error (unresolved serializer, missing response). It also asserts that every `ALLOWED_PATHS` entry exists in the router, so a stale allowlist entry fails.
 - The allowlist starts with the pilot modules' paths and grows with each module conversion.
@@ -82,7 +82,7 @@ backend/fastapi_ai/scripts/dump_openapi.py writes fastapi.json
 ### 4. The typed client (`frontend/lib/api/client.ts`)
 
 - Two `openapi-fetch` instances, `djangoApi` and `fastapiApi`, typed with `paths` from the generated files. Base URLs come from the existing `getApiUrls()`/`base()` logic: relative URLs in the browser so rewrites proxy to the backend.
-- A shared fetch wrapper adds `credentials: 'include'` and the refresh behaviour of `fetchWithAuthRefresh`.
+- The client sends `credentials: 'include'` and uses plain `fetch`, as the pilot modules do today. `fetchWithAuthRefresh` cannot be passed in unchanged: it re-sends its `input`, and `openapi-fetch` passes `Request` objects whose body is consumed after the first attempt. Refresh-on-401 for the typed client needs an `auth.ts` refactor and is out of scope.
 - Errors keep today's contract: a non-OK response throws an `Error` whose message is the raw response text, so `errorDetail` and the 409 handling keep working.
 - The `/api/v1` prefix is part of the generated paths, so callers pass the full path template.
 
@@ -122,4 +122,4 @@ backend/fastapi_ai/scripts/dump_openapi.py writes fastapi.json
 ## Open items for the plan
 
 - The exact allowlist for the two pilot modules (the implementer reads each module's calls).
-- Whether `fetchWithAuthRefresh` can be passed to `openapi-fetch` as its `fetch` option unchanged.
+- Refresh-on-401 for the typed client (see section 4); a follow-up, not part of 4a.
