@@ -130,20 +130,21 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "security": [
                     {
@@ -185,20 +186,21 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedItemStatusRequestRequest"
+                                "$ref": "#/components/schemas/ItemStatusUpdateRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "security": [
                     {
@@ -276,17 +278,17 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                                "$ref": "#/components/schemas/RegenerateDayRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                                "$ref": "#/components/schemas/RegenerateDayRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/RegenerateDayRequestRequest"
+                                "$ref": "#/components/schemas/RegenerateDayRequest"
                             }
                         }
                     },
@@ -357,17 +359,17 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/GenerateWellnessPlanRequestRequest"
+                                "$ref": "#/components/schemas/GenerateWellnessPlanRequest"
                             }
                         }
                     }
@@ -454,7 +456,7 @@
                     "patient_id"
                 ]
             },
-            "GenerateWellnessPlanRequestRequest": {
+            "GenerateWellnessPlanRequest": {
                 "type": "object",
                 "properties": {
                     "cuisine": {
@@ -530,6 +532,17 @@
                 },
                 "required": [
                     "id",
+                    "status"
+                ]
+            },
+            "ItemStatusUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/ItemStatusEnum"
+                    }
+                },
+                "required": [
                     "status"
                 ]
             },
@@ -738,22 +751,32 @@
                     },
                     "original_filename": {
                         "type": "string",
-                        "maxLength": 512
+                        "readOnly": true
                     },
                     "mime_type": {
                         "type": "string",
-                        "maxLength": 128
+                        "readOnly": true
                     },
                     "document_type_detected": {
                         "type": "string",
-                        "nullable": true,
-                        "maxLength": 64
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "processing_status": {
-                        "$ref": "#/components/schemas/ProcessingStatusEnum"
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ProcessingStatusEnum"
+                            }
+                        ],
+                        "readOnly": true
                     },
                     "llm_refinement_status": {
-                        "$ref": "#/components/schemas/LlmRefinementStatusEnum"
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/LlmRefinementStatusEnum"
+                            }
+                        ],
+                        "readOnly": true
                     },
                     "created_at": {
                         "type": "string",
@@ -763,19 +786,14 @@
                 },
                 "required": [
                     "created_at",
+                    "document_type_detected",
                     "id",
+                    "llm_refinement_status",
                     "mime_type",
                     "original_filename",
-                    "patient_id"
+                    "patient_id",
+                    "processing_status"
                 ]
-            },
-            "PatchedItemStatusRequestRequest": {
-                "type": "object",
-                "properties": {
-                    "status": {
-                        "$ref": "#/components/schemas/ItemStatusEnum"
-                    }
-                }
             },
             "ProcessingStatusEnum": {
                 "enum": [
@@ -786,7 +804,7 @@
                 "type": "string",
                 "description": "* `pending` - Pending\n* `completed` - Completed\n* `failed` - Failed"
             },
-            "RegenerateDayRequestRequest": {
+            "RegenerateDayRequest": {
                 "type": "object",
                 "properties": {
                     "day_index": {

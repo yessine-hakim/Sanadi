@@ -167,7 +167,7 @@ export interface components {
             /** Format: binary */
             file: string;
         };
-        GenerateWellnessPlanRequestRequest: {
+        GenerateWellnessPlanRequest: {
             cuisine?: string;
             fitness_level?: string;
             goal?: string;
@@ -199,6 +199,9 @@ export interface components {
         ItemStatusEnum: "planned" | "completed" | "skipped";
         ItemStatusResponse: {
             id: number;
+            status: components["schemas"]["ItemStatusEnum"];
+        };
+        ItemStatusUpdateRequest: {
             status: components["schemas"]["ItemStatusEnum"];
         };
         /**
@@ -264,16 +267,13 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly patient_id: string;
-            original_filename: string;
-            mime_type: string;
-            document_type_detected?: string | null;
-            processing_status?: components["schemas"]["ProcessingStatusEnum"];
-            llm_refinement_status?: components["schemas"]["LlmRefinementStatusEnum"];
+            readonly original_filename: string;
+            readonly mime_type: string;
+            readonly document_type_detected: string | null;
+            readonly processing_status: components["schemas"]["ProcessingStatusEnum"];
+            readonly llm_refinement_status: components["schemas"]["LlmRefinementStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
-        };
-        PatchedItemStatusRequestRequest: {
-            status?: components["schemas"]["ItemStatusEnum"];
         };
         /**
          * @description * `pending` - Pending
@@ -282,7 +282,7 @@ export interface components {
          * @enum {string}
          */
         ProcessingStatusEnum: "pending" | "completed" | "failed";
-        RegenerateDayRequestRequest: {
+        RegenerateDayRequest: {
             day_index: number;
         };
         WellnessDay: {
@@ -450,11 +450,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["PatchedItemStatusRequestRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedItemStatusRequestRequest"];
-                "multipart/form-data": components["schemas"]["PatchedItemStatusRequestRequest"];
+                "application/json": components["schemas"]["ItemStatusUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemStatusUpdateRequest"];
+                "multipart/form-data": components["schemas"]["ItemStatusUpdateRequest"];
             };
         };
         responses: {
@@ -477,11 +477,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["PatchedItemStatusRequestRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedItemStatusRequestRequest"];
-                "multipart/form-data": components["schemas"]["PatchedItemStatusRequestRequest"];
+                "application/json": components["schemas"]["ItemStatusUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemStatusUpdateRequest"];
+                "multipart/form-data": components["schemas"]["ItemStatusUpdateRequest"];
             };
         };
         responses: {
@@ -527,9 +527,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegenerateDayRequestRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["RegenerateDayRequestRequest"];
-                "multipart/form-data": components["schemas"]["RegenerateDayRequestRequest"];
+                "application/json": components["schemas"]["RegenerateDayRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegenerateDayRequest"];
+                "multipart/form-data": components["schemas"]["RegenerateDayRequest"];
             };
         };
         responses: {
@@ -573,9 +573,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["GenerateWellnessPlanRequestRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["GenerateWellnessPlanRequestRequest"];
-                "multipart/form-data": components["schemas"]["GenerateWellnessPlanRequestRequest"];
+                "application/json": components["schemas"]["GenerateWellnessPlanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["GenerateWellnessPlanRequest"];
+                "multipart/form-data": components["schemas"]["GenerateWellnessPlanRequest"];
             };
         };
         responses: {

@@ -174,7 +174,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,  # multipart uploads get their own request component
+    "COMPONENT_SPLIT_PATCH": False,  # PATCH status bodies keep `status` required (no Patched* split)
     "PREPROCESSING_HOOKS": ["core.api_schema.keep_allowlisted"],
+    # Name enums so --fail-on-warn passes; these names flow into the generated TypeScript types.
     "ENUM_NAME_OVERRIDES": {
         "WellnessPlanStatusEnum": "nutrition.models.WeeklyWellnessPlan.Status",
         "ItemStatusEnum": "nutrition.models.Meal.Status",
