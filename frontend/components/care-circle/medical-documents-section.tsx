@@ -69,6 +69,9 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
 
   const patientId = isPatient ? (user?.id ?? '') : useLinkedScope ? linkedPatientId : internalPatientId
 
+  const currentPatientId = useRef(patientId.trim())
+  currentPatientId.current = patientId.trim() // lets a long poll see a patient switch
+
   useEffect(() => {
     if (user && isPatient) {
       setInternalPatientId('')
@@ -140,7 +143,9 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
       })
       setItems((prev) => prev.map((d) => (d.id === doc.id ? doc : d)))
       setSelected((prev) => (prev?.id === doc.id ? doc : prev))
-      if (doc.processing_status === 'failed') setError(doc.error_message || 'Document processing failed')
+      if (doc.processing_status === 'failed' && doc.patient_id === currentPatientId.current) {
+        setError(doc.error_message || 'Document processing failed')
+      }
     } catch (err) {
       if (ctrl.signal.aborted) return
       setError(err instanceof Error ? err.message : 'Upload failed')

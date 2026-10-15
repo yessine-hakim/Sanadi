@@ -43,6 +43,7 @@ import { MealPhoto } from '@/components/nutrition/meal-photo'
 import { ExerciseGif, SetTracker } from '@/components/nutrition/exercise-visual'
 import { cn } from '@/lib/utils'
 import { pollUntil } from '@/lib/poll'
+import { errorDetail } from '@/lib/error-detail'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -374,13 +375,14 @@ function GenerateSheet({
 // ── Day Column (week scroll) ───────────────────────────────────────────────────
 
 function DayColumn({
-  day, weekStart, selected, regenLoading,
+  day, weekStart, selected, regenLoading, regenDisabled,
   onSelect, onRegen,
 }: {
   day: WellnessDay
   weekStart: string
   selected: boolean
   regenLoading: boolean
+  regenDisabled: boolean
   onSelect: () => void
   onRegen: () => void
 }) {
@@ -414,7 +416,7 @@ function DayColumn({
           </div>
           <button
             onClick={e => { e.stopPropagation(); onRegen() }}
-            disabled={regenLoading}
+            disabled={regenDisabled}
             className="text-muted-foreground hover:text-primary transition-colors p-0.5 rounded"
             title="Regenerate this day"
           >
@@ -897,17 +899,6 @@ function GeneratingState() {
   )
 }
 
-// The API client throws the response body; show the backend's `detail` when it is JSON.
-function errorDetail(e: unknown): string {
-  const text = e instanceof Error ? e.message : 'unknown error'
-  try {
-    const detail = (JSON.parse(text) as { detail?: unknown }).detail
-    return typeof detail === 'string' ? detail : text
-  } catch {
-    return text
-  }
-}
-
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function WellnessPlannerTabContent({
@@ -937,8 +928,10 @@ export function WellnessPlannerTabContent({
   }, [pid])
 
   const handleGenerate = async (opts: Parameters<typeof generateWellnessPlan>[0]) => {
+    pollAbort.current?.abort() // supersedes any day regeneration still polling
     const ctrl = new AbortController()
     pollAbort.current = ctrl
+    setRegenDay(null)
     setGenerating(true)
     setShowSheet(false)
     try {
@@ -963,7 +956,8 @@ export function WellnessPlannerTabContent({
   }
 
   const handleRegenDay = async (dayIdx: number) => {
-    if (!plan) return
+    if (!plan || regenDay !== null) return
+    pollAbort.current?.abort()
     const ctrl = new AbortController()
     pollAbort.current = ctrl
     setRegenDay(dayIdx)
@@ -1076,6 +1070,7 @@ export function WellnessPlannerTabContent({
                   weekStart={plan.week_start}
                   selected={selectedDay === day.day_index}
                   regenLoading={regenDay === day.day_index}
+                  regenDisabled={regenDay !== null}
                   onSelect={() => setSelectedDay(day.day_index)}
                   onRegen={() => handleRegenDay(day.day_index)}
                 />

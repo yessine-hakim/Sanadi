@@ -66,4 +66,15 @@ describe('pollUntil', () => {
     await expect(p).resolves.toBe('done')
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
+
+  it('rejects when isDone throws instead of retrying', async () => {
+    const fetcher = vi.fn().mockResolvedValue('x')
+    const boom = new Error('bad predicate')
+    await expect(
+      pollUntil(fetcher, () => {
+        throw boom
+      }),
+    ).rejects.toBe(boom)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
 })
