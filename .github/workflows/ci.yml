@@ -148,7 +148,13 @@ jobs:
         working-directory: backend/fastapi_ai
       - run: pnpm gen:api-types
         working-directory: frontend
-      - run: git diff --exit-code frontend/lib/api
+      - name: Fail if generated files differ from the committed ones
+        run: |
+          if [ -n "$(git status --porcelain frontend/lib/api)" ]; then
+            git status --porcelain frontend/lib/api
+            echo "Generated API schemas or types are stale or untracked: run make api-schema and commit the result." >&2
+            exit 1
+          fi
 
   images:
     runs-on: ubuntu-latest
