@@ -1,13 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, FileUp, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { pollUntil } from '@/lib/poll'
 import {
+  getDocument,
   listDocuments,
   requestDocumentDownload,
   uploadDocument,
@@ -60,6 +62,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [downloadBusy, setDownloadBusy] = useState(false)
+  const pollAbort = useRef<AbortController | null>(null)
 
   const isPatient = user?.role === 'patient'
   const useLinkedScope = typeof linkedPatientId === 'string' && !isPatient
@@ -93,6 +96,9 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
     }
   }, [patientId, resolveDocuments])
 
+  // Leaving the page stops polling; the abort also keeps onUpload from setting state afterwards.
+  useEffect(() => () => pollAbort.current?.abort(), [])
+
   const onDownload = async () => {
     if (!selected) return
     setDownloadBusy(true)
@@ -117,19 +123,30 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
   }
 
   const onUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const input = e.target
+    const file = input.files?.[0]
     if (!file || !patientId.trim()) return
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
     setUploading(true)
     setError(null)
     try {
-      const doc = await uploadDocument(patientId.trim(), file)
-      setItems((prev) => [doc, ...prev])
-      setSelected(doc)
+      const pending = await uploadDocument(patientId.trim(), file)
+      if (ctrl.signal.aborted) return
+      setItems((prev) => [pending, ...prev])
+      setSelected(pending)
+      const doc = await pollUntil(() => getDocument(pending.id), (d) => d.processing_status !== 'pending', {
+        signal: ctrl.signal,
+      })
+      setItems((prev) => prev.map((d) => (d.id === doc.id ? doc : d)))
+      setSelected((prev) => (prev?.id === doc.id ? doc : prev))
+      if (doc.processing_status === 'failed') setError(doc.error_message || 'Document processing failed')
     } catch (err) {
+      if (ctrl.signal.aborted) return
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
-      setUploading(false)
-      e.target.value = ''
+      if (!ctrl.signal.aborted) setUploading(false)
+      input.value = ''
     }
   }
 

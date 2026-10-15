@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import {
   Activity, AlertTriangle, Apple, Check, ChevronDown, ChevronRight,
@@ -34,6 +34,7 @@ import {
   type WellnessMealItem,
   generateWellnessPlan,
   getWellnessPlan,
+  getWellnessPlanById,
   regenerateWellnessDay,
   updateExerciseStatus,
   updateMealStatus,
@@ -41,6 +42,7 @@ import {
 import { MealPhoto } from '@/components/nutrition/meal-photo'
 import { ExerciseGif, SetTracker } from '@/components/nutrition/exercise-visual'
 import { cn } from '@/lib/utils'
+import { pollUntil } from '@/lib/poll'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -895,6 +897,17 @@ function GeneratingState() {
   )
 }
 
+// The API client throws the response body; show the backend's `detail` when it is JSON.
+function errorDetail(e: unknown): string {
+  const text = e instanceof Error ? e.message : 'unknown error'
+  try {
+    const detail = (JSON.parse(text) as { detail?: unknown }).detail
+    return typeof detail === 'string' ? detail : text
+  } catch {
+    return text
+  }
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function WellnessPlannerTabContent({
@@ -910,6 +923,10 @@ export function WellnessPlannerTabContent({
   const [selectedDay, setSelectedDay] = useState(0)
   const [regenDay, setRegenDay]   = useState<number | null>(null)
   const [showSheet, setShowSheet] = useState(false)
+  const pollAbort = useRef<AbortController | null>(null)
+
+  // Leaving the page stops polling and keeps the handlers below from setting state afterwards.
+  useEffect(() => () => pollAbort.current?.abort(), [])
 
   const pid = patientId || user?.id
 
@@ -920,31 +937,49 @@ export function WellnessPlannerTabContent({
   }, [pid])
 
   const handleGenerate = async (opts: Parameters<typeof generateWellnessPlan>[0]) => {
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
     setGenerating(true)
     setShowSheet(false)
     try {
-      const newPlan = await generateWellnessPlan(opts)
-      setPlan(newPlan)
+      // A plan already pending for this patient comes back as-is, so polling it is the same flow.
+      const pending = await generateWellnessPlan(opts)
+      const done = await pollUntil(() => getWellnessPlanById(pending.id), (p) => p.status !== 'pending', {
+        signal: ctrl.signal,
+      })
+      if (done.status === 'failed') {
+        toast.error('Generation failed: ' + (done.generation_error || 'unknown error'))
+        return
+      }
+      setPlan(done)
       setSelectedDay(0)
       toast.success('Wellness plan ready!')
     } catch (e) {
-      toast.error('Generation failed: ' + (e instanceof Error ? e.message : 'unknown error'))
+      if (ctrl.signal.aborted) return
+      toast.error('Generation failed: ' + errorDetail(e))
     } finally {
-      setGenerating(false)
+      if (!ctrl.signal.aborted) setGenerating(false)
     }
   }
 
   const handleRegenDay = async (dayIdx: number) => {
     if (!plan) return
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
     setRegenDay(dayIdx)
     try {
-      const updated = await regenerateWellnessDay(plan.id, dayIdx)
-      setPlan(updated)
-      toast.success(`${updated.days[dayIdx]?.day_name} regenerated`)
+      await regenerateWellnessDay(plan.id, dayIdx)
+      const done = await pollUntil(() => getWellnessPlanById(plan.id), (p) => p.regenerating_day === null, {
+        signal: ctrl.signal,
+      })
+      setPlan(done)
+      if (done.generation_error) toast.error('Regeneration failed: ' + done.generation_error)
+      else toast.success(`${done.days[dayIdx]?.day_name} regenerated`)
     } catch (e) {
-      toast.error('Regeneration failed')
+      if (ctrl.signal.aborted) return
+      toast.error('Regeneration failed: ' + errorDetail(e))
     } finally {
-      setRegenDay(null)
+      if (!ctrl.signal.aborted) setRegenDay(null)
     }
   }
 
