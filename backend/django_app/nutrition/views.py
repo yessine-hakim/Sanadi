@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -11,6 +12,13 @@ from rest_framework.views import APIView
 
 from core.ai_tasks import enqueue_after_commit
 from monitoring.tasks import coordinate_patient
+from nutrition.api_schemas import (
+    GenerateWellnessPlanRequestSerializer,
+    ItemStatusRequestSerializer,
+    ItemStatusResponseSerializer,
+    RegenerateDayRequestSerializer,
+    WellnessPlanSerializer,
+)
 from nutrition.tasks import generate_plan, regenerate_day
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
@@ -267,6 +275,7 @@ class WellnessPlanGenerateView(APIView):
     """POST /api/v1/nutrition/wellness-plan/generate"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=GenerateWellnessPlanRequestSerializer, responses={202: WellnessPlanSerializer})
     def post(self, request):
         if getattr(request.user, "role", None) != "patient":
             return Response({"detail": "Only patients can generate wellness plans."}, status=status.HTTP_403_FORBIDDEN)
@@ -304,6 +313,7 @@ class WellnessPlanRegenerateDayView(APIView):
     """POST /api/v1/nutrition/wellness-plan/<pk>/regenerate-day"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=RegenerateDayRequestSerializer, responses={202: WellnessPlanSerializer})
     def post(self, request, pk):
         try:
             plan = WeeklyWellnessPlan.objects.get(pk=pk, patient=request.user)
@@ -337,6 +347,7 @@ class WellnessPlanCurrentView(APIView):
     """GET /api/v1/nutrition/wellness-plan/current"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(parameters=[OpenApiParameter("patient_id", str, required=False)], responses=WellnessPlanSerializer)
     def get(self, request):
         patient_ids, error = _resolve_patient_scope(request.user, request.query_params.get("patient_id"))
         if error is not None:
@@ -360,6 +371,7 @@ class WellnessPlanDetailView(APIView):
     """GET /api/v1/nutrition/wellness-plan/<pk>"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses=WellnessPlanSerializer)
     def get(self, request, pk):
         patient_ids, error = _resolve_patient_scope(request.user, None)
         if error is not None:
@@ -378,6 +390,7 @@ class ExerciseStatusView(APIView):
     """PATCH /api/v1/nutrition/exercise/<pk>/status"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=ItemStatusRequestSerializer, responses=ItemStatusResponseSerializer)
     def patch(self, request, pk):
         new_status = request.data.get("status")
         if new_status not in _VALID_STATUSES:
@@ -398,6 +411,7 @@ class MealStatusView(APIView):
     """PATCH /api/v1/nutrition/meal/<pk>/status"""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=ItemStatusRequestSerializer, responses=ItemStatusResponseSerializer)
     def patch(self, request, pk):
         new_status = request.data.get("status")
         if new_status not in _VALID_STATUSES:
