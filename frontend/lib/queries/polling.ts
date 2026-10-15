@@ -45,14 +45,17 @@ export function pollWhile<TData>(
   }
 }
 
-/** True once `active` has stayed true for `ms`; resets when `active` goes false. */
-export function useTimedOut(active: boolean, ms: number): boolean {
-  const [timedOut, setTimedOut] = useState(false)
+/**
+ * True once `active` has stayed true for `ms`; resets when `active` goes false. A changed `resetKey` (e.g. a job's
+ * token) restarts the window and clears the result in the same render, so a new job never reads the last one's timeout.
+ */
+export function useTimedOut(active: boolean, ms: number, resetKey?: unknown): boolean {
+  const [expired, setExpired] = useState<{ key: unknown } | null>(null)
   useEffect(() => {
-    setTimedOut(false)
+    setExpired(null)
     if (!active) return
-    const timer = setTimeout(() => setTimedOut(true), ms)
+    const timer = setTimeout(() => setExpired({ key: resetKey }), ms)
     return () => clearTimeout(timer)
-  }, [active, ms])
-  return active && timedOut
+  }, [active, ms, resetKey])
+  return active && expired !== null && Object.is(expired.key, resetKey)
 }

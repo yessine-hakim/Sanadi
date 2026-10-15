@@ -931,24 +931,22 @@ export function WellnessPlannerTabContent({
   const polling = !!polledPlan && isPlanPending(polledPlan)
   const generateMutation = useGeneratePlan()
   const regenerateMutation = useRegenerateDay()
-  // Not while a mutation is pending: that restarts the timeout for each new job (the last job's plan may still read pending).
-  const timedOut = useTimedOut(
-    polling && !generateMutation.isPending && !regenerateMutation.isPending,
-    POLL_TIMEOUT_MS,
-  )
+  // The token restarts the timeout per job: after a timeout the last job's plan still reads pending.
+  const timedOut = useTimedOut(polling, POLL_TIMEOUT_MS, job?.token)
 
   const setItemStatus = useSetItemStatus(pidKey)
 
   const generating =
     generateMutation.isPending || (job?.kind === 'generate' && polling && !timedOut)
   // A failed detail fetch (e.g. a caregiver cannot read the plan by id) must not leave the spinner stuck on the current plan's flag.
+  // errorUpdateCount only grows; isError flips back to false on every retry of a query that has no data.
   const regenDay: number | null = regenerateMutation.isPending
     ? (regenerateMutation.variables?.dayIndex ?? null)
     : timedOut
       ? null
       : polledPlan
         ? polledPlan.regenerating_day
-        : polled.isError
+        : polled.errorUpdateCount > 0
           ? null
           : (plan?.regenerating_day ?? null)
 
