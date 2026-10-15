@@ -13,10 +13,10 @@ from rest_framework.views import APIView
 from core.ai_tasks import enqueue_after_commit
 from monitoring.tasks import coordinate_patient
 from nutrition.api_schemas import (
-    GenerateWellnessPlanRequestSerializer,
-    ItemStatusRequestSerializer,
+    GenerateWellnessPlanSerializer,
+    ItemStatusUpdateSerializer,
     ItemStatusResponseSerializer,
-    RegenerateDayRequestSerializer,
+    RegenerateDaySerializer,
     WellnessPlanSerializer,
 )
 from nutrition.tasks import generate_plan, regenerate_day
@@ -275,7 +275,7 @@ class WellnessPlanGenerateView(APIView):
     """POST /api/v1/nutrition/wellness-plan/generate"""
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=GenerateWellnessPlanRequestSerializer, responses={202: WellnessPlanSerializer})
+    @extend_schema(request=GenerateWellnessPlanSerializer, responses={202: WellnessPlanSerializer})
     def post(self, request):
         if getattr(request.user, "role", None) != "patient":
             return Response({"detail": "Only patients can generate wellness plans."}, status=status.HTTP_403_FORBIDDEN)
@@ -313,7 +313,7 @@ class WellnessPlanRegenerateDayView(APIView):
     """POST /api/v1/nutrition/wellness-plan/<pk>/regenerate-day"""
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=RegenerateDayRequestSerializer, responses={202: WellnessPlanSerializer})
+    @extend_schema(request=RegenerateDaySerializer, responses={202: WellnessPlanSerializer})
     def post(self, request, pk):
         try:
             plan = WeeklyWellnessPlan.objects.get(pk=pk, patient=request.user)
@@ -390,7 +390,7 @@ class ExerciseStatusView(APIView):
     """PATCH /api/v1/nutrition/exercise/<pk>/status"""
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=ItemStatusRequestSerializer, responses=ItemStatusResponseSerializer)
+    @extend_schema(request=ItemStatusUpdateSerializer, responses=ItemStatusResponseSerializer)
     def patch(self, request, pk):
         new_status = request.data.get("status")
         if new_status not in _VALID_STATUSES:
@@ -411,7 +411,7 @@ class MealStatusView(APIView):
     """PATCH /api/v1/nutrition/meal/<pk>/status"""
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=ItemStatusRequestSerializer, responses=ItemStatusResponseSerializer)
+    @extend_schema(request=ItemStatusUpdateSerializer, responses=ItemStatusResponseSerializer)
     def patch(self, request, pk):
         new_status = request.data.get("status")
         if new_status not in _VALID_STATUSES:

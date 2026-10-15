@@ -74,7 +74,7 @@ class WellnessPlanSerializer(serializers.Serializer):
     days = WellnessDaySerializer(many=True)
 
 
-class GenerateWellnessPlanRequestSerializer(serializers.Serializer):
+class GenerateWellnessPlanSerializer(serializers.Serializer):
     cuisine = serializers.CharField(required=False)
     fitness_level = serializers.CharField(required=False)
     goal = serializers.CharField(required=False)
@@ -84,11 +84,11 @@ class GenerateWellnessPlanRequestSerializer(serializers.Serializer):
     injuries_or_limits = serializers.ListField(child=serializers.CharField(), required=False)
 
 
-class RegenerateDayRequestSerializer(serializers.Serializer):
+class RegenerateDaySerializer(serializers.Serializer):
     day_index = serializers.IntegerField(min_value=0, max_value=6)
 
 
-class ItemStatusRequestSerializer(serializers.Serializer):
+class ItemStatusUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=_ITEM_STATUS)
 
 

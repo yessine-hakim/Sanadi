@@ -59,6 +59,7 @@ class MedicalDocumentListSerializer(serializers.ModelSerializer):
             "llm_refinement_status",
             "created_at",
         )
+        read_only_fields = fields  # output-only: the generated schema marks every field required
 
     def get_patient_id(self, obj: MedicalDocument) -> str:
         return str(obj.patient_id)
