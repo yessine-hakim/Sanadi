@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     upload_max_mb: int = 10
     database_url: str = "postgresql+psycopg://sanadi:sanadi@localhost:5432/sanadi"
     db_pool_max_size: int = 16
+    redis_url: str = "redis://localhost:6379/0"  # Celery broker; same REDIS_URL Django reads
     # LLM gateway (core/llm.py) -> LiteLLM proxy. llm_model_* are proxy aliases; empty = that capability is off.
     llm_base_url: str = ""
     llm_api_key: str = ""
