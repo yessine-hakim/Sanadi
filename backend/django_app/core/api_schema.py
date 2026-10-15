@@ -2,7 +2,8 @@
 from django.conf import settings
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 
-# (METHOD, path template). Add entries when a frontend module is converted to the typed client.
+# (METHOD, path template) in the form the schema reports: path params are post-coercion
+# ("{id}", never the raw route's "{pk}"). Add entries when a frontend module is converted to the typed client.
 ALLOWED_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/api/v1/users/me"),
@@ -13,10 +14,14 @@ ALLOWED_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
 )
 
 
+def schema_path(raw_path: str) -> str:
+    """Hooks see the raw route; spectacular later renames "{pk}" to the model's pk field "{id}"."""
+    return raw_path.replace("{pk}", "{id}")
+
+
 def keep_allowlisted(endpoints, **kwargs):
-    # Each endpoint is (path, path_regex, method, callback). Hooks see the raw route ("{pk}");
-    # spectacular later renames it to the model's pk field ("{id}"), so the allowlist uses the final form.
-    return [e for e in endpoints if (e[2].upper(), e[0].replace("{pk}", "{id}")) in ALLOWED_OPERATIONS]
+    # Each endpoint is (path, path_regex, method, callback).
+    return [e for e in endpoints if (e[2].upper(), schema_path(e[0])) in ALLOWED_OPERATIONS]
 
 
 class JWTCookieAuthenticationScheme(OpenApiAuthenticationExtension):

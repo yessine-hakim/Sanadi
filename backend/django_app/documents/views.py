@@ -11,7 +11,7 @@ from django.http import FileResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from uuid import uuid4
 
-from .api_schemas import DocumentListResponseSerializer, DocumentUploadRequestSerializer, MeSerializer
+from .api_schemas import DocumentListResponseSerializer, DocumentUploadSerializer, MeSerializer
 from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
@@ -169,7 +169,7 @@ class DocumentListCreateView(APIView):
         return Response({"items": serializer.data, "total": docs.count()})
 
     @extend_schema(
-        request={"multipart/form-data": DocumentUploadRequestSerializer},
+        request={"multipart/form-data": DocumentUploadSerializer},
         responses={202: MedicalDocumentSerializer},
     )
     def post(self, request):

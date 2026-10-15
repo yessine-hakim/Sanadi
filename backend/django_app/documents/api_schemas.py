@@ -20,7 +20,7 @@ class MeSerializer(serializers.Serializer):
     heart_disease = serializers.BooleanField(required=False, allow_null=True)
     smoking_status = serializers.CharField(required=False, allow_null=True)
     hba1c_level = serializers.FloatField(required=False, allow_null=True)
-    blood_glucose_level = serializers.FloatField(required=False, allow_null=True)
+    blood_glucose_level = serializers.IntegerField(required=False, allow_null=True)
     diabetes_type = serializers.CharField(required=False, allow_null=True)
     allergies = serializers.ListField(child=serializers.CharField(), required=False, allow_null=True)
     last_glucose = serializers.CharField(required=False, allow_null=True)
@@ -34,6 +34,6 @@ class DocumentListResponseSerializer(serializers.Serializer):
     total = serializers.IntegerField()
 
 
-class DocumentUploadRequestSerializer(serializers.Serializer):
+class DocumentUploadSerializer(serializers.Serializer):
     patient_id = serializers.CharField()
     file = serializers.FileField()
