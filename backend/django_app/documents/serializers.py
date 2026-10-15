@@ -20,6 +20,7 @@ class MedicalDocumentSerializer(serializers.ModelSerializer):
             "processing_status",
             "llm_refinement_status",
             "extracted_json",
+            "error_message",
             "raw_ocr_text",
             "created_at",
         )
