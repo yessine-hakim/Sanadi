@@ -33,12 +33,13 @@ class FailStuckTests(TestCase):
         MedicalDocument.objects.filter(pk=doc.pk).update(updated_at=timezone.now() - age)
         return doc
 
-    def _plan(self, status=WeeklyWellnessPlan.Status.PENDING, age=STALE, regenerating_day=None, week=12):
+    def _plan(self, status=WeeklyWellnessPlan.Status.PENDING, age=STALE, regenerating_day=None, week=12, generated_at=None):
         plan = WeeklyWellnessPlan.objects.create(
             patient=self.patient,
             week_start=date(2026, 10, week),
             status=status,
             regenerating_day=regenerating_day,
+            generated_at=generated_at,
         )
         WeeklyWellnessPlan.objects.filter(pk=plan.pk).update(updated_at=timezone.now() - age)
         return plan
@@ -78,6 +79,14 @@ class FailStuckTests(TestCase):
         counts = fail_stuck()
         plan.refresh_from_db()
         self.assertEqual(plan.status, WeeklyWellnessPlan.Status.FAILED)
+        self.assertEqual(plan.generation_error, "Generation timed out.")
+        self.assertEqual(counts, {"documents": 0, "plans": 1, "regenerations": 0})
+
+    def test_old_pending_plan_with_prior_content_goes_back_to_ready(self) -> None:
+        plan = self._plan(generated_at=timezone.now() - timedelta(days=1))
+        counts = fail_stuck()
+        plan.refresh_from_db()
+        self.assertEqual(plan.status, WeeklyWellnessPlan.Status.READY)
         self.assertEqual(plan.generation_error, "Generation timed out.")
         self.assertEqual(counts, {"documents": 0, "plans": 1, "regenerations": 0})
 

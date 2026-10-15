@@ -126,6 +126,15 @@ class UploadAsyncTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["error_message"], "AI extraction failed (HTTP 422)")
 
+    def test_detail_hides_legacy_raw_error_with_internal_url(self) -> None:
+        self.doc.processing_status = MedicalDocument.ProcessingStatus.FAILED
+        self.doc.error_message = "Client error '422' for url 'http://ai.internal:8001/extraction/extract'"
+        self.doc.save()
+        request = APIRequestFactory().get(f"/documents/{self.doc.pk}")
+        force_authenticate(request, user=self.patient)
+        response = DocumentDetailView.as_view()(request, pk=self.doc.pk)
+        self.assertEqual(response.data["error_message"], "AI extraction failed.")
+
     def test_transient_error_retries_then_fails(self) -> None:
         post = Mock(side_effect=httpx.ConnectError("refused"))
         with (

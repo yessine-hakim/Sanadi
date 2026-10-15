@@ -278,10 +278,17 @@ class WellnessPlanGenerateView(APIView):
             return Response(_serialize_wellness_plan(existing), status=status.HTTP_202_ACCEPTED)
 
         profile = _build_wellness_profile(request.user, request.data)
+        week_start = date.fromisoformat(profile["week_start"])
+        if WeeklyWellnessPlan.objects.filter(
+            patient=request.user, week_start=week_start, regenerating_day__isnull=False
+        ).exists():  # the day task's result would be overwritten by (or race with) a full regeneration
+            return Response(
+                {"detail": "A day is being regenerated; try again shortly."}, status=status.HTTP_409_CONFLICT
+            )
         # Overwrites a same-week plan: the current-plan view falls back to older ready plans meanwhile.
         plan, _ = WeeklyWellnessPlan.objects.update_or_create(
             patient=request.user,
-            week_start=date.fromisoformat(profile["week_start"]),
+            week_start=week_start,
             defaults={
                 "status": WeeklyWellnessPlan.Status.PENDING,
                 "clinical_snapshot": profile,

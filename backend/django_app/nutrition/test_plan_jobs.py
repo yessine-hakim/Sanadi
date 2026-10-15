@@ -6,11 +6,12 @@ from unittest.mock import Mock, patch
 import httpx
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
 from nutrition.tasks import generate_plan, regenerate_day
-from nutrition.views import WellnessPlanGenerateView, WellnessPlanRegenerateDayView
+from nutrition.views import WellnessPlanCurrentView, WellnessPlanGenerateView, WellnessPlanRegenerateDayView
 
 User = get_user_model()
 
@@ -230,7 +231,8 @@ class PlanJobTests(TestCase):
     def test_generate_over_ready_plan_that_fails_keeps_old_meals(self) -> None:
         monday = date.today() - timedelta(days=date.today().weekday())
         old = WeeklyWellnessPlan.objects.create(
-            patient=self.patient, week_start=monday, status=WeeklyWellnessPlan.Status.READY
+            patient=self.patient, week_start=monday, status=WeeklyWellnessPlan.Status.READY,
+            generated_at=timezone.now(),
         )
         _old_meal(old)
         with patch.object(generate_plan, "delay"), self.captureOnCommitCallbacks(execute=True):
@@ -240,9 +242,50 @@ class PlanJobTests(TestCase):
         with patch("nutrition.tasks.httpx.post", return_value=_failing(422)):
             generate_plan.delay(old.id)
         old.refresh_from_db()
-        self.assertEqual(old.status, WeeklyWellnessPlan.Status.FAILED)
+        # The plan had content: it stays visible (READY) with the error attached.
+        self.assertEqual(old.status, WeeklyWellnessPlan.Status.READY)
         self.assertTrue(old.generation_error)
         self.assertEqual(list(Meal.objects.filter(wellness_plan=old).values_list("name", flat=True)), ["Old salad"])
+        request = self.factory.get("/wellness-plan/current")
+        force_authenticate(request, user=self.patient)
+        current = WellnessPlanCurrentView.as_view()(request)
+        self.assertEqual(current.status_code, 200)
+        self.assertEqual(current.data["id"], old.id)
+        self.assertEqual(current.data["generation_error"], old.generation_error)
+
+    def test_generate_exhausted_retries_over_ready_plan_keeps_it_ready(self) -> None:
+        old = WeeklyWellnessPlan.objects.create(
+            patient=self.patient, week_start=date(2026, 10, 12), status=WeeklyWellnessPlan.Status.PENDING,
+            generated_at=timezone.now(),
+        )
+        with patch("nutrition.tasks.httpx.post", return_value=_failing(422)):
+            generate_plan.delay(old.id)
+        old.refresh_from_db()
+        self.assertEqual(old.status, WeeklyWellnessPlan.Status.READY)
+
+    def test_generate_over_failed_new_plan_stays_failed(self) -> None:
+        plan = self._pending_plan()
+        with patch("nutrition.tasks.httpx.post", return_value=_failing(422)):
+            generate_plan.delay(plan.id)
+        plan.refresh_from_db()
+        self.assertEqual(plan.status, WeeklyWellnessPlan.Status.FAILED)
+
+    # ── generate vs an in-flight day regeneration ──────────────────────────────
+
+    def test_generate_while_day_regenerating_409(self) -> None:
+        monday = date.today() - timedelta(days=date.today().weekday())
+        plan = WeeklyWellnessPlan.objects.create(
+            patient=self.patient, week_start=monday, status=WeeklyWellnessPlan.Status.READY,
+            generated_at=timezone.now(), regenerating_day=3,
+        )
+        with patch.object(generate_plan, "delay") as delay, self.captureOnCommitCallbacks(execute=True):
+            response = self._generate()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["detail"], "A day is being regenerated; try again shortly.")
+        delay.assert_not_called()
+        plan.refresh_from_db()
+        self.assertEqual(plan.status, WeeklyWellnessPlan.Status.READY)
+        self.assertEqual(plan.regenerating_day, 3)
 
     def test_generate_persist_error_rolls_back_and_fails(self) -> None:
         plan = self._pending_plan()
