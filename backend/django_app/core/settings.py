@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
+    "drf_spectacular",
     "rest_framework_simplejwt.token_blacklist",
     "users",
     "clinical",
@@ -165,6 +166,15 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     # Applied only where a view sets throttle_scope = "auth" (login, register).
     "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Sanadi Django API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,  # multipart uploads get their own request component
+    "PREPROCESSING_HOOKS": ["core.api_schema.keep_allowlisted"],
 }
 
 SIMPLE_JWT = {
