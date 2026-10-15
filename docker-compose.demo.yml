@@ -17,6 +17,18 @@ services:
       fastapi_ai:
         condition: service_healthy
 
+  # Celery broker only: no persistence. A Redis restart drops queued jobs; their pending rows are swept to failed by jobs.fail_stuck and the user retries. Not published.
+  redis:
+    image: redis:7.4.11-alpine
+    container_name: sanadi-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   litellm:
     image: ghcr.io/berriai/litellm:v1.103.0
     container_name: sanadi-litellm
@@ -36,6 +48,7 @@ services:
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
+      REDIS_URL: redis://redis:6379/0
       DJANGO_DEBUG: "false"
     command: ["python", "manage.py", "migrate", "--noinput"]
 
@@ -50,6 +63,7 @@ services:
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
+      REDIS_URL: redis://redis:6379/0
       DJANGO_DEBUG: "false"
     volumes:
       - django_media:/app/media
@@ -57,12 +71,57 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 60s
+
+  # Same image and env as django_app; runs the Celery worker. It never migrates.
+  worker:
+    image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
+    pull_policy: never
+    container_name: sanadi-worker
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      FASTAPI_BASE_URL: http://fastapi_ai:8001
+      REDIS_URL: redis://redis:6379/0
+      DJANGO_DEBUG: "false"
+    command: celery -A core worker --loglevel=info --concurrency=4
+    volumes:
+      - django_private_media:/app/private_media
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A core inspect ping -d celery@$$HOSTNAME"]  # shell form: exec form would not expand the hostname
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  beat:
+    image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
+    pull_policy: never
+    container_name: sanadi-beat
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      FASTAPI_BASE_URL: http://fastapi_ai:8001
+      REDIS_URL: redis://redis:6379/0
+      DJANGO_DEBUG: "false"
+    command: celery -A core beat --loglevel=info
+    depends_on:
+      redis:
+        condition: service_started
 
   fastapi_ai:
     build:
@@ -75,6 +134,7 @@ services:
     environment:
       FASTAPI_SKIP_STARTUP_WARMUP: "false"
       LLM_BASE_URL: http://litellm:4000/v1
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - ./models/screening:/app/screening/models:ro
       - ./models/clinic:/app/clinic/models:ro

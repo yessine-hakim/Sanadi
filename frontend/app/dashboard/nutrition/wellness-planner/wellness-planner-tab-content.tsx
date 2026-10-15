@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import {
   Activity, AlertTriangle, Apple, Check, ChevronDown, ChevronRight,
@@ -34,6 +34,7 @@ import {
   type WellnessMealItem,
   generateWellnessPlan,
   getWellnessPlan,
+  getWellnessPlanById,
   regenerateWellnessDay,
   updateExerciseStatus,
   updateMealStatus,
@@ -41,6 +42,8 @@ import {
 import { MealPhoto } from '@/components/nutrition/meal-photo'
 import { ExerciseGif, SetTracker } from '@/components/nutrition/exercise-visual'
 import { cn } from '@/lib/utils'
+import { pollUntil } from '@/lib/poll'
+import { errorDetail } from '@/lib/error-detail'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -372,13 +375,14 @@ function GenerateSheet({
 // ── Day Column (week scroll) ───────────────────────────────────────────────────
 
 function DayColumn({
-  day, weekStart, selected, regenLoading,
+  day, weekStart, selected, regenLoading, regenDisabled,
   onSelect, onRegen,
 }: {
   day: WellnessDay
   weekStart: string
   selected: boolean
   regenLoading: boolean
+  regenDisabled: boolean
   onSelect: () => void
   onRegen: () => void
 }) {
@@ -412,7 +416,7 @@ function DayColumn({
           </div>
           <button
             onClick={e => { e.stopPropagation(); onRegen() }}
-            disabled={regenLoading}
+            disabled={regenDisabled}
             className="text-muted-foreground hover:text-primary transition-colors p-0.5 rounded"
             title="Regenerate this day"
           >
@@ -910,6 +914,10 @@ export function WellnessPlannerTabContent({
   const [selectedDay, setSelectedDay] = useState(0)
   const [regenDay, setRegenDay]   = useState<number | null>(null)
   const [showSheet, setShowSheet] = useState(false)
+  const pollAbort = useRef<AbortController | null>(null)
+
+  // Leaving the page stops polling and keeps the handlers below from setting state afterwards.
+  useEffect(() => () => pollAbort.current?.abort(), [])
 
   const pid = patientId || user?.id
 
@@ -920,31 +928,54 @@ export function WellnessPlannerTabContent({
   }, [pid])
 
   const handleGenerate = async (opts: Parameters<typeof generateWellnessPlan>[0]) => {
+    pollAbort.current?.abort() // supersedes any day regeneration still polling
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
+    setRegenDay(null)
     setGenerating(true)
     setShowSheet(false)
     try {
-      const newPlan = await generateWellnessPlan(opts)
-      setPlan(newPlan)
+      // A plan already pending for this patient comes back as-is, so polling it is the same flow.
+      const pending = await generateWellnessPlan(opts)
+      const done = await pollUntil(() => getWellnessPlanById(pending.id), (p) => p.status !== 'pending', {
+        signal: ctrl.signal,
+      })
+      if (done.status === 'failed') {
+        toast.error('Generation failed: ' + (done.generation_error || 'unknown error'))
+        return
+      }
+      setPlan(done)
       setSelectedDay(0)
-      toast.success('Wellness plan ready!')
+      // A failed regeneration over an existing plan leaves that plan ready with the error attached.
+      if (done.generation_error) toast.error('Generation failed: ' + done.generation_error)
+      else toast.success('Wellness plan ready!')
     } catch (e) {
-      toast.error('Generation failed: ' + (e instanceof Error ? e.message : 'unknown error'))
+      if (ctrl.signal.aborted) return
+      toast.error('Generation failed: ' + errorDetail(e))
     } finally {
-      setGenerating(false)
+      if (!ctrl.signal.aborted) setGenerating(false)
     }
   }
 
   const handleRegenDay = async (dayIdx: number) => {
-    if (!plan) return
+    if (!plan || regenDay !== null) return
+    pollAbort.current?.abort()
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
     setRegenDay(dayIdx)
     try {
-      const updated = await regenerateWellnessDay(plan.id, dayIdx)
-      setPlan(updated)
-      toast.success(`${updated.days[dayIdx]?.day_name} regenerated`)
+      await regenerateWellnessDay(plan.id, dayIdx)
+      const done = await pollUntil(() => getWellnessPlanById(plan.id), (p) => p.regenerating_day === null, {
+        signal: ctrl.signal,
+      })
+      setPlan(done)
+      if (done.generation_error) toast.error('Regeneration failed: ' + done.generation_error)
+      else toast.success(`${done.days[dayIdx]?.day_name} regenerated`)
     } catch (e) {
-      toast.error('Regeneration failed')
+      if (ctrl.signal.aborted) return
+      toast.error('Regeneration failed: ' + errorDetail(e))
     } finally {
-      setRegenDay(null)
+      if (!ctrl.signal.aborted) setRegenDay(null)
     }
   }
 
@@ -1000,12 +1031,12 @@ export function WellnessPlannerTabContent({
         </div>
         <div className="flex gap-2">
           {plan && (
-            <Button variant="outline" size="sm" onClick={() => setShowSheet(true)}>
+            <Button variant="outline" size="sm" onClick={() => setShowSheet(true)} disabled={regenDay !== null}>
               <Settings2 className="h-4 w-4 mr-1.5" />Regenerate
             </Button>
           )}
           {(!plan || !generating) && (
-            <Button size="sm" onClick={() => setShowSheet(true)} disabled={!isPatient}>
+            <Button size="sm" onClick={() => setShowSheet(true)} disabled={!isPatient || regenDay !== null}>
               <Sparkles className="h-4 w-4 mr-1.5" />
               {plan ? 'New plan' : 'Generate plan'}
             </Button>
@@ -1041,6 +1072,7 @@ export function WellnessPlannerTabContent({
                   weekStart={plan.week_start}
                   selected={selectedDay === day.day_index}
                   regenLoading={regenDay === day.day_index}
+                  regenDisabled={regenDay !== null}
                   onSelect={() => setSelectedDay(day.day_index)}
                   onRegen={() => handleRegenDay(day.day_index)}
                 />
@@ -1063,7 +1095,7 @@ export function WellnessPlannerTabContent({
         open={showSheet}
         onOpenChange={setShowSheet}
         onGenerate={handleGenerate}
-        generating={generating}
+        generating={generating || regenDay !== null}
       />
     </div>
   )

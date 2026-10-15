@@ -1,3 +1,6 @@
+import { djangoApi, unwrap } from '@/lib/api/client'
+import type { components } from '@/lib/api/django'
+
 const base = () => {
   const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '')
   if (configured) return configured
@@ -29,55 +32,45 @@ export type MedicationExtractionRow = Record<string, unknown> & {
   verification?: MedicationVerification
 }
 
-export type MedicalDocumentRow = {
-  id: string
-  patient_id: string
-  original_filename: string
-  mime_type: string
-  document_type_detected: string | null
-  processing_status: string
-  llm_refinement_status: string | null
+type Schemas = components['schemas']
+
+// The schema leaves extracted_json untyped; ExtractedDocument describes it.
+export type MedicalDocumentRow = Omit<Schemas['MedicalDocument'], 'extracted_json'> & {
   extracted_json: ExtractedDocument | null
-  raw_ocr_text?: string | null
-  created_at: string
 }
 
-export async function fetchCurrentUser() {
-  const r = await fetch(`${base()}${apiPrefix()}/users/me`, {
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-  })
-  if (!r.ok) throw new Error(await r.text())
-  return r.json() as Promise<{ id: string; role: string; full_name: string }>
-}
+// List rows omit the heavy fields until the detail fetch fills them in.
+export type MedicalDocumentListRow = Schemas['MedicalDocumentList'] &
+  Partial<Pick<MedicalDocumentRow, 'extracted_json' | 'raw_ocr_text' | 'error_message'>>
 
-export async function listDocuments(patientId: string, page = 1, pageSize = 20) {
-  const q = new URLSearchParams({ patient_id: patientId, page: String(page), page_size: String(pageSize) })
-  const r = await fetch(`${base()}${apiPrefix()}/documents?${q}`, {
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-  })
-  if (!r.ok) throw new Error(await r.text())
-  return r.json() as Promise<{ items: MedicalDocumentRow[]; total: number }>
-}
+export const fetchCurrentUser = () => unwrap(djangoApi.GET('/api/v1/users/me'))
 
-export async function uploadDocument(patientId: string, file: File) {
-  const fd = new FormData()
-  fd.append('patient_id', patientId)
-  fd.append('file', file)
-  const r = await fetch(`${base()}${apiPrefix()}/documents`, {
-    method: 'POST',
-    credentials: 'include',
-    body: fd,
-  })
-  if (!r.ok) throw new Error(await r.text())
-  return r.json() as Promise<MedicalDocumentRow>
-}
+// page and pageSize are kept for callers; the backend ignores them.
+export const listDocuments = (patientId: string, _page = 1, _pageSize = 20) =>
+  unwrap(djangoApi.GET('/api/v1/documents', { params: { query: { patient_id: patientId } } }))
+
+export const uploadDocument = (patientId: string, file: File) =>
+  unwrap(
+    djangoApi.POST('/api/v1/documents', {
+      // The generated type models the binary file as a string; bodySerializer sends the real File.
+      body: { patient_id: patientId, file: file as unknown as string },
+      bodySerializer: (body) => {
+        const fd = new FormData()
+        fd.append('patient_id', body.patient_id)
+        fd.append('file', file)
+        return fd
+      },
+    }),
+  ) as Promise<MedicalDocumentRow>
+
+export const getDocument = (id: string) =>
+  unwrap(djangoApi.GET('/api/v1/documents/{id}', { params: { path: { id } } })) as Promise<MedicalDocumentRow>
 
 export type DocumentDownloadResult =
   | { kind: 'url'; url: string }
   | { kind: 'blob'; blob: Blob; filename: string }
 
+// Raw fetch: the download response is JSON ({url}) or a blob, which the typed client cannot express.
 export async function requestDocumentDownload(docId: string): Promise<DocumentDownloadResult> {
   const r = await fetch(`${base()}${apiPrefix()}/documents/${docId}/download`, {
     credentials: 'include',

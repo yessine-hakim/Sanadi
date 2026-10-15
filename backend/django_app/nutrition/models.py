@@ -35,6 +35,9 @@ class WeeklyWellnessPlan(models.Model):
     generated_at       = models.DateTimeField(null=True, blank=True)
     clinical_snapshot  = models.JSONField(default=dict)
     week_summary       = models.JSONField(default=dict)
+    generation_error   = models.TextField(blank=True, default="")
+    regenerating_day   = models.PositiveSmallIntegerField(null=True, blank=True)  # 0-6 while a day regenerates
+    updated_at         = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-week_start"]
@@ -42,6 +45,10 @@ class WeeklyWellnessPlan(models.Model):
 
     def __str__(self):
         return f"WellnessPlan({self.patient_id}, week={self.week_start})"
+
+    def status_after_failed_generation(self) -> str:
+        """A plan that was generated before stays READY (its meals still exist); a brand-new one is FAILED."""
+        return self.Status.READY if self.generated_at else self.Status.FAILED
 
 
 class ExerciseSession(models.Model):

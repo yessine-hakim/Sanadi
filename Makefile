@@ -1,4 +1,4 @@
-.PHONY: backend-up backend-down backend-logs backend-rebuild backend-local backend-local-unix db-up test contract
+.PHONY: backend-up backend-down backend-logs backend-rebuild backend-local backend-local-unix db-up test contract api-schema
 
 backend-up:
 	docker compose up django_app fastapi_ai
@@ -16,7 +16,7 @@ backend-local:
 	scripts\\start_backends_local.bat
 
 db-up:
-	docker compose up -d --wait db litellm
+	docker compose up -d --wait db litellm redis
 
 test:
 	cd backend/django_app && ../.venv/Scripts/python.exe manage.py test
@@ -30,3 +30,8 @@ contract:
 	-docker exec sanadi-db psql -U sanadi -c "CREATE DATABASE sanadi_contract"
 	cd backend/django_app && DATABASE_URL=$(CONTRACT_DB_URL) ../.venv/Scripts/python.exe manage.py migrate --noinput
 	cd backend && DATABASE_URL=$(CONTRACT_DB_URL) .venv/Scripts/python.exe -m pytest contract_tests -q
+
+api-schema:
+	cd backend/django_app && ../.venv/Scripts/python.exe manage.py spectacular --format openapi-json --file ../../frontend/lib/api/schema/django.json --validate --fail-on-warn
+	cd backend/fastapi_ai && ../.venv/Scripts/python.exe scripts/dump_openapi.py ../../frontend/lib/api/schema/fastapi.json
+	cd frontend && pnpm gen:api-types

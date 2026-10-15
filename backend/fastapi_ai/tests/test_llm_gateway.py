@@ -192,7 +192,7 @@ def test_achat_two_failures_raise_ai_unavailable(client):
 
 
 def test_achat_works_across_event_loops(client, usage):
-    """Daemon threads run asyncio.run per crisis; each call gets a fresh loop and must still work."""
+    """Each asyncio.run gets a fresh loop; every call must still work."""
     for text in ("one", "two"):
         client.chat.completions.create.return_value = _completion(text)
         assert asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t")).text == text

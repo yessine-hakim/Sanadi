@@ -1,7 +1,9 @@
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 import dj_database_url
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -38,6 +40,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
+    "drf_spectacular",
     "rest_framework_simplejwt.token_blacklist",
     "users",
     "clinical",
@@ -133,6 +136,29 @@ FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rst
 # user JWT (monitoring fusion refresh, agent coordination, wellness generation).
 # No default: unset means FastAPI rejects these calls (it fails closed).
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+# Background jobs: Celery worker + beat on a Redis broker (tasks are added per app in tasks.py).
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TASK_ACKS_LATE = True  # a crashed worker's task is redelivered, so tasks must be idempotent
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_IGNORE_RESULT = True  # job state lives in the database rows, not the result backend
+CELERY_TASK_TIME_LIMIT = 900
+CELERY_TASK_SOFT_TIME_LIMIT = 840
+# Must exceed the hard time limit, or Redis redelivers a task that is still running.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 1800}
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "coordinate-all-nightly": {
+        "task": "monitoring.coordinate_all",
+        "schedule": crontab(hour=2, minute=0),
+        "kwargs": {"trigger": "cron"},
+    },
+    "fail-stuck-jobs": {"task": "jobs.fail_stuck", "schedule": 300.0},
+}
+CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False
+if "test" in sys.argv:
+    CELERY_TASK_ALWAYS_EAGER = True
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "core.auth_authenticator.JWTCookieAuthentication",
@@ -140,6 +166,22 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     # Applied only where a view sets throttle_scope = "auth" (login, register).
     "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Sanadi Django API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,  # multipart uploads get their own request component
+    "COMPONENT_SPLIT_PATCH": False,  # PATCH status bodies keep `status` required (no Patched* split)
+    "PREPROCESSING_HOOKS": ["core.api_schema.keep_allowlisted"],
+    # Name enums so --fail-on-warn passes; these names flow into the generated TypeScript types.
+    "ENUM_NAME_OVERRIDES": {
+        "WellnessPlanStatusEnum": "nutrition.models.WeeklyWellnessPlan.Status",
+        "ItemStatusEnum": "nutrition.models.Meal.Status",
+        "GlycemicLevelEnum": "nutrition.models.Meal.GILevel",
+    },
 }
 
 SIMPLE_JWT = {

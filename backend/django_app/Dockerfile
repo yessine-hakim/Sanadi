@@ -24,5 +24,5 @@ RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-# Threads, not one sync worker: a document upload waits on OCR for up to minutes and must not block the API.
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "2", "--threads", "8", "--timeout", "600", "--graceful-timeout", "620"]
+# 8 threads keep normal requests concurrent; slow AI work runs in the Celery worker.
+CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "2", "--threads", "8", "--timeout", "30", "--graceful-timeout", "35"]

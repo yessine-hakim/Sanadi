@@ -1,50 +1,22 @@
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
-import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from core.jobs import COORDINATE_PATIENT, enqueue
 from psychology.schemas import CrisisEvent, TherapyMessageInput, TrendPoint
 from psychology.storage import CrisisStore, SessionRecord, SessionStore, TrendStore
 
 logger = logging.getLogger(__name__)
 
 
-def _fire_crisis_agent(patient_id: int) -> None:
-    try:
-        from agent.orchestrator import run_coordination
-        asyncio.run(run_coordination(patient_id, "crisis"))
-        logger.info("[psychology.repositories] Agent coordination completed for patient %s", patient_id)
-    except Exception as exc:
-        logger.warning("[psychology.repositories] Agent coordination failed for patient %s: %s", patient_id, exc)
-
-
-def _fire_therapy_session_agent(patient_id: int) -> None:
-    """Post–therapy care coordination: summaries to patient / caregivers / doctor."""
-    try:
-        from agent.orchestrator import run_coordination
-
-        asyncio.run(run_coordination(int(patient_id), "therapy_session"))
-        logger.info(
-            "[psychology.repositories] Therapy-session coordination completed for patient %s",
-            patient_id,
-        )
-    except Exception as exc:
-        logger.warning(
-            "[psychology.repositories] Therapy-session coordination failed for patient %s: %s",
-            patient_id,
-            exc,
-        )
-
-
 def spawn_therapy_session_coordination(patient_id: int) -> None:
-    threading.Thread(target=_fire_therapy_session_agent, args=(patient_id,), daemon=True).start()
+    enqueue(COORDINATE_PATIENT, int(patient_id), "therapy_session")
 
 
 def _parse_dt(value: Any) -> datetime:
@@ -237,12 +209,7 @@ class PsqlCrisisStore(CrisisStore):
                     (event.id, event.patient_id, event.session_id, event.probability, event.action_taken),
                 )
             conn.commit()
-        threading.Thread(
-            target=_fire_crisis_agent,
-            args=(event.patient_id,),
-            daemon=True,
-        ).start()
-        logger.info("[psychology.repositories] Agent thread spawned for crisis patient %s", event.patient_id)
+        enqueue(COORDINATE_PATIENT, event.patient_id, "crisis")
 
     def list(self, patient_id: int | None = None) -> list[CrisisEvent]:
         with self._pool.connection() as conn:

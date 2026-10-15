@@ -8,12 +8,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
 from django.http import FileResponse
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from uuid import uuid4
 
+from .api_schemas import DocumentListResponseSerializer, DocumentUploadSerializer, MeSerializer
 from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
-from .services.pipeline import UploadRejected, process_document_upload
+from core.ai_tasks import enqueue_after_commit
+from .services.pipeline import UploadRejected, store_upload
+from .tasks import process_upload
 from .services.storage import create_download_payload
 
 logger = logging.getLogger(__name__)
@@ -23,6 +27,7 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(responses=MeSerializer)
     def get(self, request):
         u = request.user
         data = {
@@ -141,6 +146,11 @@ class DocumentListCreateView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(
+        operation_id="documents_list",
+        parameters=[OpenApiParameter("patient_id", str, required=True)],
+        responses=DocumentListResponseSerializer,
+    )
     def get(self, request):
         raw_patient_id = request.query_params.get("patient_id")
         if not raw_patient_id:
@@ -158,6 +168,10 @@ class DocumentListCreateView(APIView):
         serializer = MedicalDocumentListSerializer(docs, many=True)
         return Response({"items": serializer.data, "total": docs.count()})
 
+    @extend_schema(
+        request={"multipart/form-data": DocumentUploadSerializer},
+        responses={202: MedicalDocumentSerializer},
+    )
     def post(self, request):
         raw_patient_id = request.data.get("patient_id")
         file = request.FILES.get("file")
@@ -198,11 +212,12 @@ class DocumentListCreateView(APIView):
                 processing_status=MedicalDocument.ProcessingStatus.PENDING,
             )
 
-            # Run the pipeline (storage, OCR, validation)
-            process_document_upload(doc, file_bytes, mime_type)
-            
-            serializer = MedicalDocumentSerializer(doc)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            # Validate and store now; extraction runs in the worker.
+            store_upload(doc, file_bytes, mime_type)
+            enqueue_after_commit(process_upload, str(doc.pk))
+
+            serializer = MedicalDocumentSerializer(doc, context={"request": request})
+            return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
         except FileExistsError as e:
             return Response({"detail": str(e)}, status=status.HTTP_409_CONFLICT)
         except UploadRejected as e:
@@ -218,12 +233,13 @@ class DocumentListCreateView(APIView):
 class DocumentDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses=MedicalDocumentSerializer)
     def get(self, request, pk):
         doc = get_object_or_404(MedicalDocument, pk=pk)
         if not can_access_patient_documents(request.user, doc.patient_id):
             return Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
              
-        serializer = MedicalDocumentSerializer(doc)
+        serializer = MedicalDocumentSerializer(doc, context={"request": request})
         return Response(serializer.data)
 
 

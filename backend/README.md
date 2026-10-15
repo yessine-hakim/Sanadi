@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/fastapi_ai-FastAPI-009688)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL-4169e1)](https://www.postgresql.org/)
 
-Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_ai`** (AI inference and multimodal routes) share one **PostgreSQL** database.
+Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_ai`** (AI inference and multimodal routes) share one **PostgreSQL** database. A Celery **worker** and **beat** (the Django image) run background jobs through a **Redis** broker; see [Background jobs](ARCHITECTURE.md#background-jobs).
 
 **Related:** [README](../README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [features.md](../features.md)
 
@@ -19,6 +19,8 @@ Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_
 ```bash
 docker compose up --build
 ```
+
+This also starts `redis`, `worker` and `beat`. To start just those: `docker compose up -d --wait redis worker beat`.
 
 ---
 

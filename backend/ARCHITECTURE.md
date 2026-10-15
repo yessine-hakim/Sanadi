@@ -148,6 +148,27 @@ This creates the throwaway database `sanadi_contract` if missing, runs `manage.p
 
 ---
 
+## Background jobs
+
+Slow work runs outside the request cycle in a Celery worker. It uses the Django image, so it shares settings and the database with `django_app`; Redis is the broker (`REDIS_URL`) and there is no result backend, because job state lives in the database rows.
+
+- Services: `redis` (not persistent, so a Redis restart drops queued jobs; their `pending` rows are swept to `failed` after 15 minutes by `jobs.fail_stuck` and the user retries), `worker` (`--concurrency=4`), and `beat` (one instance only; it holds the schedule in `CELERY_BEAT_SCHEDULE`).
+- Settings in `core/settings.py` under the `CELERY_` namespace: `acks_late` with prefetch 1, a 840 s soft and 900 s hard time limit, and a 1800 s `visibility_timeout`, which must stay above the hard limit or Redis redelivers a task that is still running. A crash redelivers the task, so tasks must be idempotent.
+- Views enqueue with `core.ai_tasks.enqueue_after_commit` (on commit; a broker error is logged, never raised into the request). Under `manage.py test`, tasks run eagerly.
+- Gunicorn runs `--worker-class gthread`, where `--timeout` (30 s) is a worker heartbeat limit, not a per-request kill. Requests are expected to be short because slow AI calls run in the worker.
+
+---
+
+## API contracts
+
+The frontend's API types are generated, not hand-written. `make api-schema` writes `frontend/lib/api/schema/django.json` (drf-spectacular) and `fastapi.json` (`backend/fastapi_ai/scripts/dump_openapi.py`), then `pnpm gen:api-types` turns them into `django.d.ts` and `fastapi.d.ts`. All four files are committed, and the CI `api-schema` job fails on any diff.
+
+- Django exposes only the operations listed in `core/api_schema.py` `ALLOWED_OPERATIONS` (method plus `{id}`-style path template). To add one, add the entry and a documenting serializer with `@extend_schema`; views are not rewired through it.
+- Each documented operation has a conformance test that calls the real view and checks its output keys against the declared serializer, so a new, renamed or missing key fails the test.
+- `frontend/lib/api/client.ts` wraps `openapi-fetch` for both schemas. A non-OK response rejects with an `Error` whose message is the raw response body.
+
+---
+
 ## 9. Known simplifications
 
 | Simplification | Why it's fine today | What a hardening pass would touch |
