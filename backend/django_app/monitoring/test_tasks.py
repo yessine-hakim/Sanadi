@@ -5,13 +5,15 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 import httpx
+from celery.schedules import crontab
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from kombu.exceptions import OperationalError
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from core.ai_tasks import is_transient
+from core.ai_tasks import enqueue_after_commit, is_transient
 from monitoring.tasks import coordinate_all, coordinate_patient
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
 from nutrition.views import ExerciseStatusView, MealStatusView
@@ -136,6 +138,22 @@ class NutritionSkipEnqueueTests(TestCase):
         )
         self._assert_skip_enqueues(MealStatusView, meal.pk)
 
+    def test_skip_survives_broker_outage(self) -> None:
+        session = ExerciseSession.objects.create(
+            patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
+            scheduled_for=timezone.now() + timedelta(days=1),
+        )
+        with (
+            patch("nutrition.views.coordinate_patient.delay", side_effect=OperationalError("redis down")),
+            self.assertLogs("core.ai_tasks", level="ERROR") as logs,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            resp = self._patch(ExerciseStatusView, session.pk, "skipped")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("could not enqueue monitoring.coordinate_patient", logs.output[0])
+        session.refresh_from_db()
+        self.assertEqual(session.status, "skipped")
+
     def test_non_skip_status_does_not_enqueue(self) -> None:
         session = ExerciseSession.objects.create(
             patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
@@ -164,3 +182,23 @@ class CoordinationCommandTests(TestCase):
         entry = settings.CELERY_BEAT_SCHEDULE["coordinate-all-nightly"]
         self.assertEqual(entry["task"], "monitoring.coordinate_all")
         self.assertEqual(entry["kwargs"], {"trigger": "cron"})
+        self.assertEqual(entry["schedule"], crontab(hour=2, minute=0))
+
+
+class EnqueueAfterCommitTests(TestCase):
+    def test_delays_only_after_commit(self) -> None:
+        task = MagicMock()
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            enqueue_after_commit(task, 1, key="v")
+            task.delay.assert_not_called()
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        task.delay.assert_called_once_with(1, key="v")
+
+    def test_swallows_and_logs_a_broker_error(self) -> None:
+        task = MagicMock()
+        task.name = "x.y"
+        task.delay.side_effect = OperationalError("redis down")
+        with self.assertLogs("core.ai_tasks", level="ERROR") as logs, self.captureOnCommitCallbacks(execute=True):
+            enqueue_after_commit(task, 1)
+        self.assertIn("could not enqueue x.y", logs.output[0])
