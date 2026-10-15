@@ -72,7 +72,7 @@ Django’s `_build_wellness_profile` assembles this from **`PatientProfile`**, *
 
 ## 5. Django REST API
 
-Routes: `backend/django_app/nutrition/urls.py`. Base path: **`/api/v1`** + prefixes below (also set `NEXT_PUBLIC_API_PREFIX` on the client).
+Routes: `backend/django_app/nutrition/urls.py`. Base path: **`/api/v1`** + prefixes below.
 
 | Method | Path | Actor | Behavior |
 |--------|------|-------|----------|
@@ -140,7 +140,7 @@ Mounted in `backend/fastapi_ai/main.py` with `app.include_router(wellness_router
 Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`WellnessPlannerTabContent`), embedded from the nutrition dashboard.
 
 - **`wellness-api.ts`**: typed `WeeklyWellnessPlan`, `generateWellnessPlan`, `getWellnessPlan(patientId?)`, `regenerateWellnessDay`, `updateExerciseStatus`, `updateMealStatus`.
-- Uses **`credentials: 'include'`** against Django (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_API_PREFIX`).
+- Uses the typed `djangoApi` client against Django (generated types, **`credentials: 'include'`**).
 - Patients **generate**; doctors/caregivers typically **view** via `patient_id` on `current`.
 
 ---
