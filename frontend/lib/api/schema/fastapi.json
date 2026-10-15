@@ -1,0 +1,4603 @@
+{
+  "components": {
+    "schemas": {
+      "Body_analyse_meal_nutrition_analyse_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "profil": {
+            "title": "Profil",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "profil"
+        ],
+        "title": "Body_analyse_meal_nutrition_analyse_post",
+        "type": "object"
+      },
+      "Body_cataract_gradcam_screening_cataract_gradcam_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_cataract_gradcam_screening_cataract_gradcam_post",
+        "type": "object"
+      },
+      "Body_dfu_segmentation_xai_clinic_dfu_segmentation_xai_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "threshold": {
+            "default": 0.5,
+            "description": "Mask threshold in [0, 1] when threshold_auto is false",
+            "title": "Threshold",
+            "type": "number"
+          },
+          "threshold_auto": {
+            "default": true,
+            "description": "Auto mask threshold from probability map (default)",
+            "title": "Threshold Auto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_dfu_segmentation_xai_clinic_dfu_segmentation_xai_post",
+        "type": "object"
+      },
+      "Body_extract_medical_data_extraction_extract_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_extract_medical_data_extraction_extract_post",
+        "type": "object"
+      },
+      "Body_infer_cataract_severity_screening_cataract_infer_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_infer_cataract_severity_screening_cataract_infer_post",
+        "type": "object"
+      },
+      "Body_infer_dfu_segmentation_clinic_dfu_segmentation_infer_post": {
+        "properties": {
+          "assumed_foot_span_mm": {
+            "default": 240.0,
+            "description": "Used when mm_per_pixel_auto is true: visible sole/foot span (mm) along the image longest side.",
+            "title": "Assumed Foot Span Mm",
+            "type": "number"
+          },
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "mm_per_pixel": {
+            "default": 0.5,
+            "description": "Millimeters per pixel when mm_per_pixel_auto is false",
+            "title": "Mm Per Pixel",
+            "type": "number"
+          },
+          "mm_per_pixel_auto": {
+            "default": true,
+            "description": "Estimate mm/pixel from image size using assumed foot span along the longest axis.",
+            "title": "Mm Per Pixel Auto",
+            "type": "boolean"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "threshold": {
+            "default": 0.5,
+            "description": "Mask threshold in [0, 1] when threshold_auto is false",
+            "title": "Threshold",
+            "type": "number"
+          },
+          "threshold_auto": {
+            "default": true,
+            "description": "If true (default), choose mask threshold from the model probability map per image.",
+            "title": "Threshold Auto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_infer_dfu_segmentation_clinic_dfu_segmentation_infer_post",
+        "type": "object"
+      },
+      "Body_infer_retinopathy_clinic_retinopathy_infer_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_infer_retinopathy_clinic_retinopathy_infer_post",
+        "type": "object"
+      },
+      "Body_infer_thermal_foot_diabetes_clinic_thermal_foot_infer_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_infer_thermal_foot_diabetes_clinic_thermal_foot_infer_post",
+        "type": "object"
+      },
+      "Body_infer_tongue_diabetes_screening_tongue_infer_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_infer_tongue_diabetes_screening_tongue_infer_post",
+        "type": "object"
+      },
+      "Body_retinopathy_gradcam_clinic_retinopathy_gradcam_post": {
+        "properties": {
+          "gradcam_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional JSON from the prior /retinopathy/infer response to skip rerun: {\"v51_dr_detected\":false,\"clinical_grade_label\":\"No DR\",\"confidence\":0.95} or with \"v8_grade_idx\":0-3 when v51_dr_detected is true.",
+            "title": "Gradcam Context"
+          },
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_retinopathy_gradcam_clinic_retinopathy_gradcam_post",
+        "type": "object"
+      },
+      "Body_thermal_foot_gradcam_clinic_thermal_foot_gradcam_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "patient_id": {
+            "description": "Patient record id this image belongs to",
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "image"
+        ],
+        "title": "Body_thermal_foot_gradcam_clinic_thermal_foot_gradcam_post",
+        "type": "object"
+      },
+      "Body_tongue_gradcam_screening_tongue_gradcam_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_tongue_gradcam_screening_tongue_gradcam_post",
+        "type": "object"
+      },
+      "Body_voice_transcribe_psychology_voice_transcribe_post": {
+        "properties": {
+          "audio": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Audio",
+            "type": "string"
+          },
+          "language_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Hint"
+          }
+        },
+        "required": [
+          "audio"
+        ],
+        "title": "Body_voice_transcribe_psychology_voice_transcribe_post",
+        "type": "object"
+      },
+      "CaseReviewRequest": {
+        "properties": {
+          "include_imaging": {
+            "default": false,
+            "title": "Include Imaging",
+            "type": "boolean"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "CaseReviewRequest",
+        "type": "object"
+      },
+      "CataractGradcamResponse": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "heatmap_base64": {
+            "title": "Heatmap Base64",
+            "type": "string"
+          },
+          "p_cataract": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "P Cataract",
+            "type": "number"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "heatmap_base64",
+          "prediction_label",
+          "confidence",
+          "p_cataract",
+          "probabilities"
+        ],
+        "title": "CataractGradcamResponse",
+        "type": "object"
+      },
+      "CataractInferenceResponse": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "p_cataract": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "P Cataract",
+            "type": "number"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_index": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Prediction Index",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Probabilities for each class",
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "model_name",
+          "model_version",
+          "prediction_index",
+          "prediction_label",
+          "confidence",
+          "p_cataract",
+          "probabilities"
+        ],
+        "title": "CataractInferenceResponse",
+        "type": "object"
+      },
+      "CataractModelHealthResponse": {
+        "properties": {
+          "model_file_exists": {
+            "title": "Model File Exists",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "model_path": {
+            "title": "Model Path",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model_file_exists",
+          "model_loaded",
+          "model_path"
+        ],
+        "title": "CataractModelHealthResponse",
+        "type": "object"
+      },
+      "CoordinateAllRequest": {
+        "properties": {
+          "trigger": {
+            "default": "cron",
+            "enum": [
+              "cron",
+              "manual"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "title": "CoordinateAllRequest",
+        "type": "object"
+      },
+      "CoordinateAllResponse": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "messages_dispatched": {
+            "title": "Messages Dispatched",
+            "type": "integer"
+          },
+          "patients_processed": {
+            "title": "Patients Processed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patients_processed",
+          "messages_dispatched",
+          "errors"
+        ],
+        "title": "CoordinateAllResponse",
+        "type": "object"
+      },
+      "CoordinateRequest": {
+        "properties": {
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "trigger": {
+            "default": "manual",
+            "enum": [
+              "cron",
+              "manual",
+              "nutrition_skip",
+              "crisis",
+              "therapy_session"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "CoordinateRequest",
+        "type": "object"
+      },
+      "CoordinateResponse": {
+        "properties": {
+          "messages_dispatched": {
+            "title": "Messages Dispatched",
+            "type": "integer"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "risk_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tier"
+          },
+          "skipped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "patient_id",
+          "messages_dispatched",
+          "trigger"
+        ],
+        "title": "CoordinateResponse",
+        "type": "object"
+      },
+      "CrisisAckRequest": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "patient_id"
+        ],
+        "title": "CrisisAckRequest",
+        "type": "object"
+      },
+      "CrisisEvent": {
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "action_taken": {
+            "title": "Action Taken",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "patient_id",
+          "session_id",
+          "probability",
+          "action_taken",
+          "created_at"
+        ],
+        "title": "CrisisEvent",
+        "type": "object"
+      },
+      "CrisisEventsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CrisisEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CrisisEventsResponse",
+        "type": "object"
+      },
+      "DFUSegmentationInferenceResponse": {
+        "properties": {
+          "bbox_height_mm": {
+            "minimum": 0.0,
+            "title": "Bbox Height Mm",
+            "type": "number"
+          },
+          "bbox_height_px": {
+            "minimum": 0.0,
+            "title": "Bbox Height Px",
+            "type": "integer"
+          },
+          "bbox_width_mm": {
+            "minimum": 0.0,
+            "title": "Bbox Width Mm",
+            "type": "number"
+          },
+          "bbox_width_px": {
+            "minimum": 0.0,
+            "title": "Bbox Width Px",
+            "type": "integer"
+          },
+          "bbox_x": {
+            "minimum": 0.0,
+            "title": "Bbox X",
+            "type": "integer"
+          },
+          "bbox_y": {
+            "minimum": 0.0,
+            "title": "Bbox Y",
+            "type": "integer"
+          },
+          "mask_base64": {
+            "title": "Mask Base64",
+            "type": "string"
+          },
+          "mm_per_pixel": {
+            "exclusiveMinimum": 0.0,
+            "title": "Mm Per Pixel",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "overlay_base64": {
+            "title": "Overlay Base64",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold_used": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold Used",
+            "type": "number"
+          },
+          "ulcer_area_mm2": {
+            "minimum": 0.0,
+            "title": "Ulcer Area Mm2",
+            "type": "number"
+          },
+          "ulcer_area_px": {
+            "minimum": 0.0,
+            "title": "Ulcer Area Px",
+            "type": "integer"
+          },
+          "ulcer_area_ratio": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ulcer Area Ratio",
+            "type": "number"
+          },
+          "ulcer_detected": {
+            "title": "Ulcer Detected",
+            "type": "boolean"
+          },
+          "ulcer_severity": {
+            "description": "Heuristic triage tier from ulcer area in mm² (none|mild|moderate|severe|critical).",
+            "enum": [
+              "none",
+              "mild",
+              "moderate",
+              "severe",
+              "critical"
+            ],
+            "title": "Ulcer Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "model_name",
+          "model_version",
+          "threshold_used",
+          "ulcer_detected",
+          "ulcer_severity",
+          "ulcer_area_ratio",
+          "ulcer_area_px",
+          "bbox_x",
+          "bbox_y",
+          "bbox_width_px",
+          "bbox_height_px",
+          "mm_per_pixel",
+          "ulcer_area_mm2",
+          "bbox_width_mm",
+          "bbox_height_mm",
+          "mask_base64",
+          "overlay_base64"
+        ],
+        "title": "DFUSegmentationInferenceResponse",
+        "type": "object"
+      },
+      "DFUSegmentationModelHealthResponse": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "model_file_exists": {
+            "title": "Model File Exists",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "model_path": {
+            "title": "Model Path",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model_file_exists",
+          "model_loaded",
+          "model_path"
+        ],
+        "title": "DFUSegmentationModelHealthResponse",
+        "type": "object"
+      },
+      "DFUSegmentationXAIResponse": {
+        "properties": {
+          "mask_base64": {
+            "title": "Mask Base64",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "ulcer_detected": {
+            "title": "Ulcer Detected",
+            "type": "boolean"
+          },
+          "xai_overlay_base64": {
+            "title": "Xai Overlay Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "xai_overlay_base64",
+          "mask_base64",
+          "ulcer_detected"
+        ],
+        "title": "DFUSegmentationXAIResponse",
+        "type": "object"
+      },
+      "EmotionFrameRequest": {
+        "properties": {
+          "frame_base64": {
+            "minLength": 20,
+            "title": "Frame Base64",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "frame_base64"
+        ],
+        "title": "EmotionFrameRequest",
+        "type": "object"
+      },
+      "EmotionFrameResponse": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "distress_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Distress Score",
+            "type": "number"
+          },
+          "label": {
+            "$ref": "#/components/schemas/EmotionLabel"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "label",
+          "confidence",
+          "distress_score"
+        ],
+        "title": "EmotionFrameResponse",
+        "type": "object"
+      },
+      "EmotionLabel": {
+        "enum": [
+          "neutral",
+          "happy",
+          "anxious",
+          "distressed",
+          "depressed"
+        ],
+        "title": "EmotionLabel",
+        "type": "string"
+      },
+      "ExtractionResponse": {
+        "properties": {
+          "confidence_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Score"
+          },
+          "extracted_json": {
+            "$ref": "#/components/schemas/ExtractionResult"
+          },
+          "extracted_json_rules": {
+            "additionalProperties": true,
+            "title": "Extracted Json Rules",
+            "type": "object"
+          },
+          "field_evidence": {
+            "additionalProperties": true,
+            "title": "Field Evidence",
+            "type": "object"
+          },
+          "raw_ocr_text": {
+            "title": "Raw Ocr Text",
+            "type": "string"
+          },
+          "review_required": {
+            "default": false,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_ocr_text",
+          "extracted_json",
+          "extracted_json_rules",
+          "field_evidence"
+        ],
+        "title": "ExtractionResponse",
+        "type": "object"
+      },
+      "ExtractionResult": {
+        "properties": {
+          "document_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the document",
+            "title": "Document Date"
+          },
+          "document_type": {
+            "default": "unknown",
+            "description": "prescription, lab_report, or unknown",
+            "title": "Document Type",
+            "type": "string"
+          },
+          "labs": {
+            "items": {
+              "$ref": "#/components/schemas/LabResult"
+            },
+            "title": "Labs",
+            "type": "array"
+          },
+          "medications": {
+            "items": {
+              "$ref": "#/components/schemas/Medication"
+            },
+            "title": "Medications",
+            "type": "array"
+          },
+          "patient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Name"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          }
+        },
+        "title": "ExtractionResult",
+        "type": "object"
+      },
+      "FusionOutput": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "distress_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Distress Score",
+            "type": "number"
+          },
+          "label": {
+            "$ref": "#/components/schemas/EmotionLabel"
+          },
+          "modalities_used": {
+            "items": {
+              "$ref": "#/components/schemas/Modality"
+            },
+            "title": "Modalities Used",
+            "type": "array"
+          },
+          "sentiment_score": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Sentiment Score",
+            "type": "number"
+          },
+          "stress_level": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Stress Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "distress_score",
+          "confidence",
+          "stress_level",
+          "sentiment_score",
+          "modalities_used"
+        ],
+        "title": "FusionOutput",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "azure_ready": {
+            "default": false,
+            "title": "Azure Ready",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "LabResult": {
+        "properties": {
+          "is_out_of_range": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Flagged as abnormal by the lab",
+            "title": "Is Out Of Range"
+          },
+          "name": {
+            "description": "Name of the test (e.g., HbA1c, Glucose)",
+            "title": "Name",
+            "type": "string"
+          },
+          "reference_range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Normal range provided by the lab",
+            "title": "Reference Range"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measurement unit (e.g., mg/dL, %)",
+            "title": "Unit"
+          },
+          "value": {
+            "description": "The numerical or qualitative result",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "LabResult",
+        "type": "object"
+      },
+      "Medication": {
+        "properties": {
+          "dosage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Strength and form (e.g., 500mg tablet)",
+            "title": "Dosage"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long to take (e.g., 7 days)",
+            "title": "Duration"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often to take (e.g., twice daily)",
+            "title": "Frequency"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Specific instructions (e.g., before food)",
+            "title": "Instructions"
+          },
+          "name": {
+            "description": "Drug name (Brand or Generic)",
+            "title": "Name",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Oral, IV, Topical, etc.",
+            "title": "Route"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MedicationVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Medication",
+        "type": "object"
+      },
+      "MedicationVerification": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "name_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Display"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rxcui": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rxcui"
+          },
+          "status": {
+            "default": "unverified",
+            "description": "matched, ambiguous, unverified, or failed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "MedicationVerification",
+        "type": "object"
+      },
+      "MentalState": {
+        "enum": [
+          "Neutral",
+          "Anxious",
+          "Distressed",
+          "Depressed",
+          "Crisis"
+        ],
+        "title": "MentalState",
+        "type": "string"
+      },
+      "MessageRequest": {
+        "properties": {
+          "face_confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Confidence"
+          },
+          "face_emotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmotionLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "face_frame_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Frame Base64"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "speech_audio_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Audio Base64"
+          },
+          "speech_confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Confidence"
+          },
+          "speech_emotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmotionLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "speech_transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Transcript"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "patient_id"
+        ],
+        "title": "MessageRequest",
+        "type": "object"
+      },
+      "MessageResponse": {
+        "properties": {
+          "anomaly_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Anomaly Flags",
+            "type": "array"
+          },
+          "crisis_detected": {
+            "title": "Crisis Detected",
+            "type": "boolean"
+          },
+          "distress_score": {
+            "title": "Distress Score",
+            "type": "number"
+          },
+          "emotion": {
+            "$ref": "#/components/schemas/EmotionLabel"
+          },
+          "fusion": {
+            "$ref": "#/components/schemas/FusionOutput"
+          },
+          "language_detected": {
+            "enum": [
+              "en",
+              "fr",
+              "ar",
+              "darija",
+              "mixed"
+            ],
+            "title": "Language Detected",
+            "type": "string"
+          },
+          "mental_state": {
+            "$ref": "#/components/schemas/MentalState"
+          },
+          "physician_review_required": {
+            "default": false,
+            "title": "Physician Review Required",
+            "type": "boolean"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "retrieval_quality": {
+            "default": "ok",
+            "title": "Retrieval Quality",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "technique_used": {
+            "title": "Technique Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "reply",
+          "emotion",
+          "distress_score",
+          "language_detected",
+          "technique_used",
+          "recommendation",
+          "crisis_detected",
+          "mental_state",
+          "fusion"
+        ],
+        "title": "MessageResponse",
+        "type": "object"
+      },
+      "Modality": {
+        "enum": [
+          "face",
+          "speech",
+          "text"
+        ],
+        "title": "Modality",
+        "type": "string"
+      },
+      "PhysicianClearGateRequest": {
+        "properties": {
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "PhysicianClearGateRequest",
+        "type": "object"
+      },
+      "RetinopathyGradcamResponse": {
+        "properties": {
+          "attention_area": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Attention Area",
+            "type": "number"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "grade_label": {
+            "title": "Grade Label",
+            "type": "string"
+          },
+          "heatmap_base64": {
+            "title": "Heatmap Base64",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "method",
+          "heatmap_base64",
+          "grade_label",
+          "confidence",
+          "attention_area"
+        ],
+        "title": "RetinopathyGradcamResponse",
+        "type": "object"
+      },
+      "RetinopathyInferenceResponse": {
+        "properties": {
+          "clinical_grade": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Clinical Grade",
+            "type": "integer"
+          },
+          "clinical_grade_label": {
+            "title": "Clinical Grade Label",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "v51": {
+            "$ref": "#/components/schemas/RetinopathyV51Detail"
+          },
+          "v8": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetinopathyV8Detail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "clinical_grade",
+          "clinical_grade_label",
+          "v51"
+        ],
+        "title": "RetinopathyInferenceResponse",
+        "type": "object"
+      },
+      "RetinopathyModelHealthResponse": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "v51_file_exists": {
+            "title": "V51 File Exists",
+            "type": "boolean"
+          },
+          "v51_loaded": {
+            "title": "V51 Loaded",
+            "type": "boolean"
+          },
+          "v51_path": {
+            "title": "V51 Path",
+            "type": "string"
+          },
+          "v8_file_exists": {
+            "title": "V8 File Exists",
+            "type": "boolean"
+          },
+          "v8_loaded": {
+            "title": "V8 Loaded",
+            "type": "boolean"
+          },
+          "v8_path": {
+            "title": "V8 Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "v51_file_exists",
+          "v51_loaded",
+          "v51_path",
+          "v8_file_exists",
+          "v8_loaded",
+          "v8_path"
+        ],
+        "title": "RetinopathyModelHealthResponse",
+        "type": "object"
+      },
+      "RetinopathyV51Detail": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "dr_detected": {
+            "title": "Dr Detected",
+            "type": "boolean"
+          },
+          "dr_probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Dr Probability",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "no_dr_probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "No Dr Probability",
+            "type": "number"
+          },
+          "threshold_used": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold Used",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dr_detected",
+          "dr_probability",
+          "no_dr_probability",
+          "threshold_used",
+          "confidence",
+          "model_name",
+          "model_version"
+        ],
+        "title": "RetinopathyV51Detail",
+        "type": "object"
+      },
+      "RetinopathyV8Detail": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "grade_idx": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Grade Idx",
+            "type": "integer"
+          },
+          "grade_label": {
+            "title": "Grade Label",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "grade_idx",
+          "grade_label",
+          "confidence",
+          "probabilities",
+          "model_name",
+          "model_version"
+        ],
+        "title": "RetinopathyV8Detail",
+        "type": "object"
+      },
+      "SessionEndRequest": {
+        "properties": {
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "patient_id"
+        ],
+        "title": "SessionEndRequest",
+        "type": "object"
+      },
+      "SessionEndResponse": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "stored_memory_items": {
+            "title": "Stored Memory Items",
+            "type": "integer"
+          },
+          "summary_stored": {
+            "title": "Summary Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "summary_stored",
+          "stored_memory_items"
+        ],
+        "title": "SessionEndResponse",
+        "type": "object"
+      },
+      "SessionHistoryItem": {
+        "properties": {
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "has_risk_flags": {
+            "default": false,
+            "title": "Has Risk Flags",
+            "type": "boolean"
+          },
+          "last_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last State"
+          },
+          "preferred_language": {
+            "default": "en",
+            "title": "Preferred Language",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "techniques": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Techniques",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "SessionHistoryItem",
+        "type": "object"
+      },
+      "SessionHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionHistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "items"
+        ],
+        "title": "SessionHistoryResponse",
+        "type": "object"
+      },
+      "SessionSnapshotResponse": {
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "last_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MentalState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/TherapyMessageInput"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "patient_id",
+          "started_at",
+          "ended_at",
+          "messages",
+          "last_state"
+        ],
+        "title": "SessionSnapshotResponse",
+        "type": "object"
+      },
+      "SessionStartRequest": {
+        "properties": {
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "preferred_language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "fr",
+              "ar",
+              "darija",
+              "mixed"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "SessionStartRequest",
+        "type": "object"
+      },
+      "SessionStartResponse": {
+        "properties": {
+          "allowed": {
+            "default": true,
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Reason"
+          },
+          "memory_items_loaded": {
+            "default": 0,
+            "title": "Memory Items Loaded",
+            "type": "integer"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "physician_review_required": {
+            "default": false,
+            "title": "Physician Review Required",
+            "type": "boolean"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "SessionStartResponse",
+        "type": "object"
+      },
+      "TherapyMessageInput": {
+        "properties": {
+          "content": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "fusion_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fusion Metadata"
+          },
+          "role": {
+            "enum": [
+              "patient",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "TherapyMessageInput",
+        "type": "object"
+      },
+      "ThermalFootGradcamResponse": {
+        "properties": {
+          "heatmap_base64": {
+            "title": "Heatmap Base64",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "heatmap_base64",
+          "prediction_label",
+          "probability"
+        ],
+        "title": "ThermalFootGradcamResponse",
+        "type": "object"
+      },
+      "ThermalFootInferenceResponse": {
+        "properties": {
+          "logit": {
+            "title": "Logit",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_index": {
+            "title": "Prediction Index",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "reviewed_by_user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reviewed By User Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold_used": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold Used",
+            "type": "number"
+          }
+        },
+        "required": [
+          "patient_id",
+          "reviewed_by_user_id",
+          "model_name",
+          "model_version",
+          "threshold_used",
+          "logit",
+          "probability",
+          "prediction_index",
+          "prediction_label"
+        ],
+        "title": "ThermalFootInferenceResponse",
+        "type": "object"
+      },
+      "ThermalFootModelHealthResponse": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "model_file_exists": {
+            "title": "Model File Exists",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "model_path": {
+            "title": "Model Path",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model_file_exists",
+          "model_loaded",
+          "model_path"
+        ],
+        "title": "ThermalFootModelHealthResponse",
+        "type": "object"
+      },
+      "TongueGradcamResponse": {
+        "properties": {
+          "heatmap_base64": {
+            "title": "Heatmap Base64",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "heatmap_base64",
+          "prediction_label",
+          "probability"
+        ],
+        "title": "TongueGradcamResponse",
+        "type": "object"
+      },
+      "TongueInferenceResponse": {
+        "properties": {
+          "logit": {
+            "title": "Logit",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "patient_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "prediction_index": {
+            "title": "Prediction Index",
+            "type": "integer"
+          },
+          "prediction_label": {
+            "title": "Prediction Label",
+            "type": "string"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold_used": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold Used",
+            "type": "number"
+          }
+        },
+        "required": [
+          "patient_id",
+          "model_name",
+          "model_version",
+          "threshold_used",
+          "logit",
+          "probability",
+          "prediction_index",
+          "prediction_label"
+        ],
+        "title": "TongueInferenceResponse",
+        "type": "object"
+      },
+      "TongueModelHealthResponse": {
+        "properties": {
+          "model_file_exists": {
+            "title": "Model File Exists",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "model_path": {
+            "title": "Model Path",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model_file_exists",
+          "model_loaded",
+          "model_path"
+        ],
+        "title": "TongueModelHealthResponse",
+        "type": "object"
+      },
+      "TrendPoint": {
+        "properties": {
+          "distress_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Distress Score",
+            "type": "number"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MentalState"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "distress_score",
+          "state"
+        ],
+        "title": "TrendPoint",
+        "type": "object"
+      },
+      "TrendResponse": {
+        "properties": {
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "slope": {
+            "title": "Slope",
+            "type": "number"
+          },
+          "window_size": {
+            "default": 7,
+            "title": "Window Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "slope",
+          "points"
+        ],
+        "title": "TrendResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VoiceTranscribeResponse": {
+        "properties": {
+          "language_guess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Guess"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "VoiceTranscribeResponse",
+        "type": "object"
+      },
+      "WeeklyWellnessPlanRequest": {
+        "properties": {
+          "age": {
+            "title": "Age",
+            "type": "integer"
+          },
+          "allergies": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergies",
+            "type": "array"
+          },
+          "available_equipment": {
+            "default": [
+              "none"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Equipment",
+            "type": "array"
+          },
+          "bmi": {
+            "title": "Bmi",
+            "type": "number"
+          },
+          "carb_limit_per_meal_g": {
+            "default": 60,
+            "title": "Carb Limit Per Meal G",
+            "type": "integer"
+          },
+          "cuisine": {
+            "default": "mediterranean",
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "day_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Index"
+          },
+          "diabetes_type": {
+            "title": "Diabetes Type",
+            "type": "string"
+          },
+          "fitness_level": {
+            "default": "beginner",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Fitness Level",
+            "type": "string"
+          },
+          "goal": {
+            "default": "maintenance",
+            "enum": [
+              "weight_loss",
+              "muscle_gain",
+              "endurance",
+              "flexibility",
+              "maintenance"
+            ],
+            "title": "Goal",
+            "type": "string"
+          },
+          "hba1c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hba1C"
+          },
+          "heart_disease": {
+            "default": false,
+            "title": "Heart Disease",
+            "type": "boolean"
+          },
+          "height_cm": {
+            "title": "Height Cm",
+            "type": "number"
+          },
+          "hypertension": {
+            "default": false,
+            "title": "Hypertension",
+            "type": "boolean"
+          },
+          "injuries_or_limits": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Injuries Or Limits",
+            "type": "array"
+          },
+          "last_glucose": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Glucose"
+          },
+          "medications": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Medications",
+            "type": "array"
+          },
+          "minutes_per_session": {
+            "default": 30,
+            "maximum": 120.0,
+            "minimum": 10.0,
+            "title": "Minutes Per Session",
+            "type": "integer"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "sessions_per_week": {
+            "default": 3,
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Sessions Per Week",
+            "type": "integer"
+          },
+          "target_calories_kcal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Calories Kcal"
+          },
+          "target_carbs_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Carbs G"
+          },
+          "target_fat_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Fat G"
+          },
+          "target_protein_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Protein G"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "patient_id",
+          "age",
+          "weight_kg",
+          "height_cm",
+          "bmi",
+          "diabetes_type",
+          "week_start"
+        ],
+        "title": "WeeklyWellnessPlanRequest",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Sanadi AI Engine",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/agent/coordinate": {
+      "post": {
+        "description": "Run the care coordination agent for a single patient.",
+        "operationId": "coordinate_patient_agent_coordinate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoordinateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coordinate Patient",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/coordinate/all": {
+      "post": {
+        "description": "Run coordination for all patients with active alerts in the last 24 hours (nightly batch).",
+        "operationId": "coordinate_all_agent_coordinate_all_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoordinateAllRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinateAllResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coordinate All",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/clinic/dfu-segmentation/health": {
+      "get": {
+        "operationId": "dfu_segmentation_model_health_clinic_dfu_segmentation_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DFUSegmentationModelHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dfu Segmentation Model Health",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/dfu-segmentation/infer": {
+      "post": {
+        "operationId": "infer_dfu_segmentation_clinic_dfu_segmentation_infer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_infer_dfu_segmentation_clinic_dfu_segmentation_infer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DFUSegmentationInferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Diabetic foot ulcer detection and segmentation (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/dfu-segmentation/xai": {
+      "post": {
+        "operationId": "dfu_segmentation_xai_clinic_dfu_segmentation_xai_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_dfu_segmentation_xai_clinic_dfu_segmentation_xai_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DFUSegmentationXAIResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "DFU segmentation explainability overlay (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/priority-review": {
+      "post": {
+        "operationId": "priority_review_clinic_priority_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Priority Review Clinic Priority Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Priority Review",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/retinopathy/gradcam": {
+      "post": {
+        "operationId": "retinopathy_gradcam_clinic_retinopathy_gradcam_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_retinopathy_gradcam_clinic_retinopathy_gradcam_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetinopathyGradcamResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retinopathy explainability heatmap (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/retinopathy/health": {
+      "get": {
+        "operationId": "retinopathy_model_health_clinic_retinopathy_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetinopathyModelHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retinopathy Model Health",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/retinopathy/infer": {
+      "post": {
+        "operationId": "infer_retinopathy_clinic_retinopathy_infer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_infer_retinopathy_clinic_retinopathy_infer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetinopathyInferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Diabetic retinopathy cascade V5.1 → V8 (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/thermal-foot/gradcam": {
+      "post": {
+        "operationId": "thermal_foot_gradcam_clinic_thermal_foot_gradcam_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_thermal_foot_gradcam_clinic_thermal_foot_gradcam_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThermalFootGradcamResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Thermal foot Grad-CAM explanation (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/thermal-foot/health": {
+      "get": {
+        "operationId": "thermal_foot_model_health_clinic_thermal_foot_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThermalFootModelHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Thermal Foot Model Health",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/clinic/thermal-foot/infer": {
+      "post": {
+        "operationId": "infer_thermal_foot_diabetes_clinic_thermal_foot_infer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_infer_thermal_foot_diabetes_clinic_thermal_foot_infer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThermalFootInferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Thermal foot IR diabetes screening (doctor)",
+        "tags": [
+          "clinic"
+        ]
+      }
+    },
+    "/extraction/extract": {
+      "post": {
+        "operationId": "extract_medical_data_extraction_extract_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extract_medical_data_extraction_extract_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Extract structured data from medical document",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/extraction/health": {
+      "get": {
+        "operationId": "extraction_health_extraction_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Extraction Health",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/health/psychology": {
+      "get": {
+        "operationId": "health_psychology_health_psychology_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Psychology Health Psychology Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Psychology"
+      }
+    },
+    "/monitoring/internal/preview-tier/{patient_id}": {
+      "get": {
+        "operationId": "preview_tier_for_patient_monitoring_internal_preview_tier__patient_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Tier For Patient Monitoring Internal Preview Tier  Patient Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run fusion v11 WITHOUT persisting (for debugging)",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/monitoring/internal/refresh-tier/{patient_id}": {
+      "post": {
+        "operationId": "refresh_tier_for_patient_monitoring_internal_refresh_tier__patient_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Refresh Tier For Patient Monitoring Internal Refresh Tier  Patient Id  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run fusion v11 + persist RiskAssessment + HealthAlert (internal)",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/nutrition/analyse": {
+      "post": {
+        "description": "Analyzes a food photo and returns a personalized diabetes nutrition report.",
+        "operationId": "analyse_meal_nutrition_analyse_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyse_meal_nutrition_analyse_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Analyse Meal",
+        "tags": [
+          "nutrition"
+        ]
+      }
+    },
+    "/nutrition/health": {
+      "get": {
+        "operationId": "health_check_nutrition_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check",
+        "tags": [
+          "nutrition"
+        ]
+      }
+    },
+    "/psychology/crisis/ack": {
+      "post": {
+        "operationId": "crisis_acknowledge_psychology_crisis_ack_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrisisAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Crisis Acknowledge Psychology Crisis Ack Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Crisis Acknowledge",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/crisis/events": {
+      "get": {
+        "operationId": "crisis_events_psychology_crisis_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Patient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrisisEventsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Crisis Events",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/emotion/frame": {
+      "post": {
+        "operationId": "emotion_frame_psychology_emotion_frame_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionFrameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionFrameResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Emotion Frame",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/knowledge/reindex": {
+      "post": {
+        "operationId": "knowledge_reindex_psychology_knowledge_reindex_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Knowledge Reindex Psychology Knowledge Reindex Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Reindex",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/knowledge/search": {
+      "get": {
+        "operationId": "knowledge_search_psychology_knowledge_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 15,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "When set, only chunks with this payload `source_version` (requires Qdrant payload index).",
+            "in": "query",
+            "name": "source_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When set, only chunks with this payload `source_version` (requires Qdrant payload index).",
+              "title": "Source Version"
+            }
+          },
+          {
+            "description": "ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`).",
+            "in": "query",
+            "name": "min_ingested_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`).",
+              "title": "Min Ingested At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Knowledge Search Psychology Knowledge Search Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Knowledge Search",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/knowledge/sources": {
+      "get": {
+        "operationId": "knowledge_sources_psychology_knowledge_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Knowledge Sources Psychology Knowledge Sources Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Knowledge Sources",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/message": {
+      "post": {
+        "operationId": "message_psychology_message_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Message",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/physician/clear-gate": {
+      "post": {
+        "operationId": "physician_clear_gate_psychology_physician_clear_gate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysicianClearGateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Physician Clear Gate Psychology Physician Clear Gate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Physician Clear Gate",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/rag/health": {
+      "get": {
+        "operationId": "rag_health_psychology_rag_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rag Health Psychology Rag Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rag Health",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/session/end": {
+      "post": {
+        "operationId": "end_session_psychology_session_end_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionEndRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEndResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Session",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/session/start": {
+      "post": {
+        "operationId": "start_session_psychology_session_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Session",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/session/{session_id}": {
+      "get": {
+        "operationId": "get_session_psychology_session__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSnapshotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Session",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/sessions/history/{patient_id}": {
+      "get": {
+        "operationId": "session_history_psychology_sessions_history__patient_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Session History",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/trends/{patient_id}": {
+      "get": {
+        "operationId": "trends_psychology_trends__patient_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trends",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/voice/transcribe": {
+      "post": {
+        "description": "Speech-to-text via the LLM gateway for Sanadi voice mode (multipart `audio`).",
+        "operationId": "voice_transcribe_psychology_voice_transcribe_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_voice_transcribe_psychology_voice_transcribe_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceTranscribeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Voice Transcribe",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/screening/cataract/gradcam": {
+      "post": {
+        "operationId": "cataract_gradcam_screening_cataract_gradcam_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_cataract_gradcam_screening_cataract_gradcam_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CataractGradcamResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate cataract Grad-CAM heatmap",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/screening/cataract/health": {
+      "get": {
+        "operationId": "cataract_model_health_screening_cataract_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CataractModelHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cataract Model Health",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/screening/cataract/infer": {
+      "post": {
+        "operationId": "infer_cataract_severity_screening_cataract_infer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_infer_cataract_severity_screening_cataract_infer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CataractInferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cataract severity PyTorch inference",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/screening/tongue/gradcam": {
+      "post": {
+        "operationId": "tongue_gradcam_screening_tongue_gradcam_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_tongue_gradcam_screening_tongue_gradcam_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TongueGradcamResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate tongue Grad-CAM heatmap",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/screening/tongue/health": {
+      "get": {
+        "operationId": "tongue_model_health_screening_tongue_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TongueModelHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tongue Model Health",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/screening/tongue/infer": {
+      "post": {
+        "operationId": "infer_tongue_diabetes_screening_tongue_infer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_infer_tongue_diabetes_screening_tongue_infer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TongueInferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tongue diabetes PyTorch inference",
+        "tags": [
+          "screening"
+        ]
+      }
+    },
+    "/wellness/health": {
+      "get": {
+        "operationId": "health_wellness_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Wellness Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "wellness"
+        ]
+      }
+    },
+    "/wellness/weekly-plan/generate": {
+      "post": {
+        "operationId": "generate_plan_wellness_weekly_plan_generate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyWellnessPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Generate Plan Wellness Weekly Plan Generate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Plan",
+        "tags": [
+          "wellness"
+        ]
+      }
+    }
+  }
+}
