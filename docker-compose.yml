@@ -17,6 +17,20 @@ services:
       timeout: 3s
       retries: 10
 
+  # Celery broker only: no persistence, queued jobs are rebuilt from database rows.
+  redis:
+    image: redis:7.4.11-alpine
+    container_name: sanadi-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   litellm:
     image: ghcr.io/berriai/litellm:v1.103.0
     container_name: sanadi-litellm
@@ -41,17 +55,65 @@ services:
       # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+      REDIS_URL: redis://redis:6379/0
     # Fresh Postgres has no schema: migrate first, then the same gunicorn line as the Dockerfile CMD.
     command: >
       sh -c "python manage.py migrate --noinput &&
-      exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 8 --timeout 600 --graceful-timeout 620"
+      exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 8 --timeout 30 --graceful-timeout 35"
     volumes:
       - django_private_media:/app/private_media
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     ports:
       - "8000:8000"
+
+  # Same image and env as django_app; runs the Celery worker. It never migrates.
+  worker:
+    build:
+      context: ./backend
+      dockerfile: django_app/Dockerfile
+    container_name: sanadi-worker
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+      REDIS_URL: redis://redis:6379/0
+    command: celery -A core worker --loglevel=info --concurrency=4
+    volumes:
+      - django_private_media:/app/private_media
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A core inspect ping -d celery@$$HOSTNAME"]  # shell form: exec form would not expand the hostname
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  beat:
+    build:
+      context: ./backend
+      dockerfile: django_app/Dockerfile
+    container_name: sanadi-beat
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://fastapi_ai:8001
+      DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
+      REDIS_URL: redis://redis:6379/0
+    command: celery -A core beat --loglevel=info
+    depends_on:
+      redis:
+        condition: service_started
 
   fastapi_ai:
     build:
@@ -64,6 +126,7 @@ services:
     environment:
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
       LLM_BASE_URL: http://litellm:4000/v1
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - ./backend/fastapi_ai/clinic/models:/app/clinic/models:ro
       - ./backend/fastapi_ai/screening/models:/app/screening/models:ro

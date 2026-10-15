@@ -148,6 +148,17 @@ This creates the throwaway database `sanadi_contract` if missing, runs `manage.p
 
 ---
 
+## Background jobs
+
+Slow work runs outside the request cycle in a Celery worker. It uses the Django image, so it shares settings and the database with `django_app`; Redis is the broker (`REDIS_URL`) and there is no result backend, because job state lives in the database rows.
+
+- Services: `redis` (not persistent, so queued jobs are lost on a Redis restart and rebuilt from `pending` rows), `worker` (`--concurrency=4`), and `beat` (one instance only; it holds the schedule in `CELERY_BEAT_SCHEDULE`).
+- Settings in `core/settings.py` under the `CELERY_` namespace: `acks_late` with prefetch 1, a 840 s soft and 900 s hard time limit, and a 1800 s `visibility_timeout`, which must stay above the hard limit or Redis redelivers a task that is still running. A crash redelivers the task, so tasks must be idempotent.
+- Views enqueue with `transaction.on_commit`. Under `manage.py test`, tasks run eagerly.
+- Gunicorn now times out at 30 s, because slow AI calls no longer run inside a request.
+
+---
+
 ## 9. Known simplifications
 
 | Simplification | Why it's fine today | What a hardening pass would touch |

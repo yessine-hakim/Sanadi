@@ -23,6 +23,8 @@ Actions > Demo > Run workflow.
 - **down** deallocates the VM, which stops compute billing.
 - **Dispatch from `main`.** The Azure credential trusts only `refs/heads/main`. The `ref` input can still name any commit to deploy.
 
+The demo stack also runs `redis` (the Celery broker, not published and not persistent), `worker` and `beat` (both from the Django image). `remote-deploy.sh` starts them with the rest; there are no extra owner steps and no new env values (`REDIS_URL` is set in the compose file).
+
 ## Rollback
 
 Run **up** with `ref` set to an earlier commit SHA (CI must have passed for it, or tick `force`). The commit must contain `deploy/remote-deploy.sh`; older commits are refused (exit 2) and the VM stays on its current checkout. Each deploy builds the images for that SHA; the last 3 stay on the VM, so a recent rollback rebuilds from cache.

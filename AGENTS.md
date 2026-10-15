@@ -31,6 +31,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - The kids module. It will be rebuilt later with a new stack.
   - ElevenLabs TTS.
   - Any Hugging Face Inference API path.
+- **Background jobs:** Celery in the Django image, with Redis as the broker (`REDIS_URL`) and no result backend. The compose services `redis`, `worker` and `beat` run it; the app is `backend/django_app/core/celery.py`. Tasks are `acks_late` (a crash redelivers them, so they must be idempotent), with a 900 s hard limit under a 1800 s visibility timeout. Enqueue only through `transaction.on_commit`. Redis is not persistent; job state lives in database rows. Phase 3 adds the tasks one by one.
 - **Patient-access rule:** defined in `backend/django_app/users/access.py`, and mirrored in FastAPI `core/patient_access.py`. A parity test in `backend/contract_tests/` proves they agree. Change both together, and add matrix rows for any new relationship type.
 - **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
 - **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
@@ -59,6 +60,8 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 |---|---|
 | Postgres + LiteLLM (Docker) | `make db-up` |
 | Django + FastAPI locally | `make backend-local` |
+| Redis + Celery worker + beat (Docker) | `docker compose up -d --wait redis worker beat` |
+| Celery worker locally (Windows needs the solo pool) | `cd backend/django_app && ../.venv/Scripts/python.exe -m celery -A core worker --pool=solo --loglevel=info`, with Redis up |
 | Install dependencies | `cd backend && uv sync --all-packages --group dev` |
 | Django tests | `cd backend/django_app && ../.venv/Scripts/python.exe manage.py test` (needs Docker Desktop running) |
 | FastAPI tests | `cd backend/fastapi_ai && ../.venv/Scripts/python.exe -m pytest -q` |
