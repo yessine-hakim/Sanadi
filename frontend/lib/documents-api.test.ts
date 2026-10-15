@@ -54,7 +54,7 @@ describe('documents-api', () => {
   it('a 409 on upload rejects with the raw body text', async () => {
     const body = JSON.stringify({ detail: 'duplicate' })
     fetchMock.mockResolvedValue(new Response(body, { status: 409, headers: { 'Content-Type': 'application/json' } }))
-    await expect(uploadDocument('7', new File(['x'], 'a.pdf'))).rejects.toThrow(body)
+    await expect(uploadDocument('7', new File(['x'], 'a.pdf'))).rejects.toThrow(new Error(body))
   })
 
   it('requestDocumentDownload resolves a url result for a JSON response', async () => {
