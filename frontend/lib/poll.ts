@@ -23,14 +23,14 @@ export async function pollUntil<T>(
   const deadline = Date.now() + timeoutMs
   for (;;) {
     signal?.throwIfAborted()
+    let fetched: { value: T } | undefined
     try {
-      const value = await fetcher()
-      signal?.throwIfAborted()
-      if (isDone(value)) return value
-    } catch (err) {
-      if (signal?.aborted) throw signal.reason
-      // transient fetch error: keep polling until the deadline
+      fetched = { value: await fetcher() }
+    } catch {
+      // By design every fetch error (even a permanent 404/401) is retried until the timeout.
     }
+    signal?.throwIfAborted()
+    if (fetched && isDone(fetched.value)) return fetched.value // a throwing predicate rejects
     if (Date.now() >= deadline) throw new Error('Timed out waiting for the job to finish')
     await wait(intervalMs, signal)
   }
