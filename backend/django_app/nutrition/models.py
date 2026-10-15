@@ -35,6 +35,9 @@ class WeeklyWellnessPlan(models.Model):
     generated_at       = models.DateTimeField(null=True, blank=True)
     clinical_snapshot  = models.JSONField(default=dict)
     week_summary       = models.JSONField(default=dict)
+    generation_error   = models.TextField(blank=True, default="")
+    regenerating_day   = models.PositiveSmallIntegerField(null=True, blank=True)  # 0-6 while a day regenerates
+    updated_at         = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-week_start"]

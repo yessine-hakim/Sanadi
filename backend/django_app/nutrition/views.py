@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from core.ai_tasks import enqueue_after_commit
 from monitoring.tasks import coordinate_patient
+from nutrition.tasks import generate_plan, regenerate_day
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.doctor_scope import patient_ids_for_doctor
@@ -136,6 +137,8 @@ def _persist_wellness_plan(patient, plan_data: dict, profile: dict) -> WeeklyWel
             "generated_at":     timezone.now(),
             "clinical_snapshot": profile,
             "week_summary":     plan_data.get("week_summary", {}),
+            "generation_error": "",
+            "regenerating_day": None,
         },
     )
 
@@ -241,6 +244,8 @@ def _serialize_wellness_plan(plan: WeeklyWellnessPlan) -> dict:
         "id":           plan.id,
         "week_start":   plan.week_start.isoformat(),
         "status":       plan.status,
+        "generation_error": plan.generation_error,
+        "regenerating_day": plan.regenerating_day,
         "fitness_level": plan.fitness_level,
         "goal":         plan.goal,
         "cuisine":      plan.cuisine,
@@ -268,28 +273,26 @@ class WellnessPlanGenerateView(APIView):
         if getattr(request.user, "role", None) != "patient":
             return Response({"detail": "Only patients can generate wellness plans."}, status=status.HTTP_403_FORBIDDEN)
 
-        profile = _build_wellness_profile(request.user, request.data)
-        try:
-            resp = httpx.post(
-                f"{FASTAPI_BASE}/wellness/weekly-plan/generate",
-                json=profile,
-                headers={"X-Internal-Key": settings.INTERNAL_API_KEY},
-                timeout=600,
-            )
-            resp.raise_for_status()
-            plan_data = resp.json()
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in AI_PASSTHROUGH_STATUSES:
-                return Response({"detail": ai_error_detail(exc.response)}, status=exc.response.status_code)
-            return Response(
-                {"detail": f"AI generation failed: {exc.response.status_code} — {exc.response.text[:300]}"},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
-        except Exception as exc:
-            return Response({"detail": f"AI generation failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
+        existing = WeeklyWellnessPlan.objects.filter(
+            patient=request.user, status=WeeklyWellnessPlan.Status.PENDING
+        ).first()
+        if existing is not None:  # double submit: one pending plan per patient
+            return Response(_serialize_wellness_plan(existing), status=status.HTTP_202_ACCEPTED)
 
-        plan = _persist_wellness_plan(request.user, plan_data, profile)
-        return Response(_serialize_wellness_plan(plan), status=status.HTTP_201_CREATED)
+        profile = _build_wellness_profile(request.user, request.data)
+        # Overwrites a same-week plan: the current-plan view falls back to older ready plans meanwhile.
+        plan, _ = WeeklyWellnessPlan.objects.update_or_create(
+            patient=request.user,
+            week_start=date.fromisoformat(profile["week_start"]),
+            defaults={
+                "status": WeeklyWellnessPlan.Status.PENDING,
+                "clinical_snapshot": profile,
+                "generation_error": "",
+                "regenerating_day": None,
+            },
+        )
+        enqueue_after_commit(generate_plan, plan.id)
+        return Response(_serialize_wellness_plan(plan), status=status.HTTP_202_ACCEPTED)
 
 
 class WellnessPlanRegenerateDayView(APIView):
@@ -311,29 +314,15 @@ class WellnessPlanRegenerateDayView(APIView):
         except (ValueError, AssertionError):
             return Response({"detail": "day_index must be 0–6."}, status=status.HTTP_400_BAD_REQUEST)
 
-        profile = {**plan.clinical_snapshot, "day_index": day_index}
-        try:
-            resp = httpx.post(
-                f"{FASTAPI_BASE}/wellness/weekly-plan/generate",
-                json=profile,
-                headers={"X-Internal-Key": settings.INTERNAL_API_KEY},
-                timeout=180,
-            )
-            resp.raise_for_status()
-            plan_data = resp.json()
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in AI_PASSTHROUGH_STATUSES:
-                return Response({"detail": ai_error_detail(exc.response)}, status=exc.response.status_code)
-            return Response(
-                {"detail": f"AI generation failed: {exc.response.status_code} — {exc.response.text[:300]}"},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
-        except Exception as exc:
-            return Response({"detail": f"AI generation failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
-
-        _persist_wellness_plan(request.user, plan_data, plan.clinical_snapshot)
+        # Atomic claim: only one request can flip the flag from NULL.
+        claimed = WeeklyWellnessPlan.objects.filter(pk=plan.pk, regenerating_day__isnull=True).update(
+            regenerating_day=day_index, generation_error="", updated_at=timezone.now()
+        )
+        if not claimed:
+            return Response({"detail": "A day is already being regenerated."}, status=status.HTTP_409_CONFLICT)
+        enqueue_after_commit(regenerate_day, plan.id, day_index)
         plan.refresh_from_db()
-        return Response(_serialize_wellness_plan(plan))
+        return Response(_serialize_wellness_plan(plan), status=status.HTTP_202_ACCEPTED)
 
 
 class WellnessPlanCurrentView(APIView):
