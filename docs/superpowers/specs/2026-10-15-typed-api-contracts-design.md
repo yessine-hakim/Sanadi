@@ -92,6 +92,19 @@ backend/fastapi_ai/scripts/dump_openapi.py writes fastapi.json
 - Converting a module means: add its Django paths to the allowlist and add serializers; delete the module's local `base`, `getJson`, `postJson` and `patchJson`; call the typed client; replace hand-written response interfaces with aliases of generated types (`components["schemas"][...]`).
 - Old and new modules coexist while the migration runs; every step must leave `pnpm test`, `tsc` and the build green.
 
+#### Conversion recipe
+
+Proven on `documents-api` and `wellness-api`. For each module:
+
+1. Add the module's operations to `ALLOWED_OPERATIONS` in `backend/django_app/core/api_schema.py`, with paths in the `{id}` form.
+2. Add a documenting serializer and `@extend_schema` on each view (views are not rewired), and a conformance test using `core.schema_testing.assert_conforms` that proves the view's real output matches the declared shape.
+3. Run `make api-schema` and commit the regenerated files in `frontend/lib/api`.
+4. Convert the module to `djangoApi` + `unwrap`, delete its local `base`, `apiPrefix`, `getJson`, `postJson` and `patchJson`, and derive its types from `components['schemas']`. Keep a hand-written union only where the schema does not carry it (for example request-side hints). Keep exported names and signatures so call sites do not change.
+5. For FastAPI routes the module calls, add `(METHOD, path)` to `FRONTEND_ROUTES` in `backend/fastapi_ai/tests/test_openapi_dump.py` and make sure each route declares a `response_model`.
+6. Keep raw `fetch` only for non-JSON responses (downloads), with a comment saying why.
+
+Remaining module order: `medications`, `monitoring`, `dashboard`, `nutrition`, `carecircle`, `clinical`, `screening`, `psychology`.
+
 ### 6. CI drift check
 
 - `make api-schema` runs: the FastAPI dump, `manage.py spectacular`, then `pnpm gen:api-types` (which runs `openapi-typescript` on both schema files). It uses the backend venv, matching the other Make targets.
