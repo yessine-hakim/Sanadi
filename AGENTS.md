@@ -14,7 +14,11 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 
 ## Where things are going
 
-- Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Phase 1 (lockfiles and CD) is implemented; next up is phase 2: observability.
+- Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Phase 1 (lockfiles and CD) is implemented. Where each remaining phase stands:
+  - Phase 2, observability: paused at brainstorm; [notes](docs/superpowers/specs/2026-10-15-observability-brainstorm.md).
+  - Phase 3, background jobs (Redis + Celery): spec and plan approved, **not implemented**; [spec](docs/superpowers/specs/2026-10-15-background-jobs-design.md), [plan](docs/superpowers/plans/2026-10-15-background-jobs.md).
+  - Phase 4, typed API client + TanStack Query: notes only; [notes](docs/superpowers/specs/2026-10-15-typed-api-client-brainstorm.md).
+  - Phase 5, audit log, asymmetric JWT, pgvector: notes only; [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
 
