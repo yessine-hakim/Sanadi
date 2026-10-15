@@ -1,6 +1,6 @@
 # Typed API contracts (phase 4a)
 
-Date: 2026-10-15 · Status: draft for review
+Date: 2026-10-15 · Status: implemented (phase 4a); conversion of the remaining modules follows the recipe in section 5
 Phase **4a** of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). It follows phase 3, background jobs, which is merged. The earlier [brainstorm notes](2026-10-15-typed-api-client-brainstorm.md) stay as history. Phase **4b** (TanStack Query, replacing `pollUntil`, splitting the very large pages) is a separate later spec.
 
 ## Goal
@@ -67,10 +67,10 @@ backend/fastapi_ai/scripts/dump_openapi.py writes fastapi.json
 ### 2. Django schemas (allowlist only)
 
 - Add `drf-spectacular` with `uv add --package sanadi-django`, commit `backend/uv.lock`, add `drf_spectacular` to `INSTALLED_APPS`, and set `DEFAULT_SCHEMA_CLASS` in `REST_FRAMEWORK`.
-- `core/api_schema.py` defines `ALLOWED_PATHS`, a list of path templates (for example `/api/v1/documents`, `/api/v1/nutrition/wellness-plan/{id}`), and a spectacular preprocessing hook that drops every other endpoint. `SPECTACULAR_SETTINGS` points to the hook.
+- `core/api_schema.py` defines `ALLOWED_OPERATIONS`, a set of `(METHOD, path)` pairs (for example `("GET", "/api/v1/documents")`, `("PATCH", "/api/v1/nutrition/meal/{id}/status")`) with pk paths in the post-coercion `{id}` form, and a spectacular preprocessing hook that drops every other endpoint. `SPECTACULAR_SETTINGS` points to the hook.
 - Each allowlisted view declares its schema with `@extend_schema`. Views that return hand-built dicts get a documenting serializer (used only for the schema), and the view itself is not rewired, so its output cannot change. A conformance test serializes real data through the view and fails on any undeclared or missing key.
 - `manage.py spectacular --file frontend/lib/api/schema/django.json` writes the schema with a stable key order. The command runs without a database.
-- `core/test_api_schema.py` generates the schema in memory and fails on any spectacular warning or error (unresolved serializer, missing response). It also asserts that every `ALLOWED_PATHS` entry exists in the router, so a stale allowlist entry fails.
+- `core/test_api_schema.py` generates the schema in memory and fails on any spectacular warning or error (unresolved serializer, missing response). It also asserts that every `ALLOWED_OPERATIONS` entry exists in the router, so a stale allowlist entry fails.
 - The allowlist starts with the pilot modules' paths and grows with each module conversion.
 
 ### 3. FastAPI schema
@@ -107,8 +107,8 @@ Remaining module order: `medications`, `monitoring`, `dashboard`, `nutrition`, `
 
 ### 6. CI drift check
 
-- `make api-schema` runs: the FastAPI dump, `manage.py spectacular`, then `pnpm gen:api-types` (which runs `openapi-typescript` on both schema files). It uses the backend venv, matching the other Make targets.
-- The new `api-schema` CI job installs uv and pnpm, runs the same three commands with `uv run`, and then `git diff --exit-code frontend/lib/api` so any uncommitted regeneration fails the job. It needs no database and no running services.
+- `make api-schema` runs: `manage.py spectacular` (Django), then the FastAPI dump, then `pnpm gen:api-types` (which runs `openapi-typescript` on both schema files). It uses the backend venv, matching the other Make targets.
+- The new `api-schema` CI job installs uv and pnpm, puts the synced venv on `PATH` (it does not use `uv run`), runs the same three commands, and then fails if `git status --porcelain frontend/lib/api` prints anything, so any uncommitted regeneration or untracked generated file fails the job. It needs no database and no running services.
 - Pinning: `openapi-typescript` and `openapi-fetch` are pinned to exact versions in `frontend/package.json` and the lockfile, and `drf-spectacular` in `backend/uv.lock`, so regeneration is reproducible.
 
 ## Error handling
@@ -121,14 +121,14 @@ Remaining module order: `medications`, `monitoring`, `dashboard`, `nutrition`, `
 
 - **Django:** `test_api_schema.py` (valid schema, no warnings, allowlist entries exist) plus a response-shape test for every view that gains a serializer.
 - **FastAPI:** every route used by the frontend declares a `response_model`; the dump script runs and produces valid JSON.
-- **Vitest:** `client.test.ts` covers base URL resolution, `credentials: 'include'`, the refresh-and-retry path, and the raw-body error.
+- **Vitest:** `client.test.ts` covers the base URL, `credentials: 'include'`, and the raw-body error (JSON and non-JSON).
 - **`tsc`** is the main contract check for converted modules.
 - **CI:** the drift job above.
 
 ## Risks
 
 - **Hand-built dict views.** Converting them to serializers can change their output. Mitigation: a before/after test per view, done in the same task.
-- **Allowlist gaps.** A frontend call to a path nobody added to `ALLOWED_PATHS` is not typed, and nothing flags it. Accepted for this spec. A later check could scan `frontend/lib` for `/api/v1` string literals that bypass the typed client; consider it in 4b.
+- **Allowlist gaps.** A frontend call to a path nobody added to `ALLOWED_OPERATIONS` is not typed, and nothing flags it. Accepted for this spec. A later check could scan `frontend/lib` for `/api/v1` string literals that bypass the typed client; consider it in 4b.
 - **Generator output churn.** Tool upgrades can reshuffle generated files. Mitigation: exact version pins and sorted output.
 - **Importing FastAPI `main` in CI.** See section 3.
 
