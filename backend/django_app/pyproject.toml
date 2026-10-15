@@ -15,6 +15,7 @@ dependencies = [
     "Pillow>=10.0",
     "pyjwt>=2.8",
     "whitenoise>=6.7",
+    "celery[redis]>=5.4",
 ]
 
 [dependency-groups]

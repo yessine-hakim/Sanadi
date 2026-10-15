@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 import dj_database_url
@@ -133,6 +134,22 @@ FASTAPI_BASE_URL = (os.getenv("FASTAPI_BASE_URL") or AI_SERVICE_URL).strip().rst
 # user JWT (monitoring fusion refresh, agent coordination, wellness generation).
 # No default: unset means FastAPI rejects these calls (it fails closed).
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+# Background jobs: Celery worker + beat on a Redis broker (tasks are added per app in tasks.py).
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TASK_ACKS_LATE = True  # a crashed worker's task is redelivered, so tasks must be idempotent
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_IGNORE_RESULT = True  # job state lives in the database rows, not the result backend
+CELERY_TASK_TIME_LIMIT = 900
+CELERY_TASK_SOFT_TIME_LIMIT = 840
+# Must exceed the hard time limit, or Redis redelivers a task that is still running.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 1800}
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {}
+CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False
+if "test" in sys.argv:
+    CELERY_TASK_ALWAYS_EAGER = True
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "core.auth_authenticator.JWTCookieAuthentication",
