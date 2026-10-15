@@ -1,22 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, FileUp, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { pollUntil } from '@/lib/poll'
-import {
-  getDocument,
-  listDocuments,
-  requestDocumentDownload,
-  uploadDocument,
-  type ExtractedDocument,
-  type MedicationExtractionRow,
-  type MedicalDocumentListRow,
-} from '@/lib/documents-api'
+import { requestDocumentDownload, type ExtractedDocument, type MedicationExtractionRow } from '@/lib/documents-api'
+import { isDocumentPending, useDocument, useDocuments, useUploadDocument } from '@/lib/queries/documents'
+import { POLL_TIMEOUT_MS, useTimedOut } from '@/lib/queries/polling'
 import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picker'
 import { useAuth } from '@/components/auth-context'
 
@@ -56,21 +49,14 @@ export type MedicalDocumentsSectionProps = {
 export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSectionProps) {
   const { user } = useAuth()
   const [internalPatientId, setInternalPatientId] = useState('')
-  const [items, setItems] = useState<MedicalDocumentListRow[]>([])
-  const [selected, setSelected] = useState<MedicalDocumentListRow | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
   const [downloadBusy, setDownloadBusy] = useState(false)
-  const pollAbort = useRef<AbortController | null>(null)
 
   const isPatient = user?.role === 'patient'
   const useLinkedScope = typeof linkedPatientId === 'string' && !isPatient
 
-  const patientId = isPatient ? (user?.id ?? '') : useLinkedScope ? linkedPatientId : internalPatientId
-
-  const currentPatientId = useRef(patientId.trim())
-  currentPatientId.current = patientId.trim() // lets a long poll see a patient switch
+  const patientId = (isPatient ? (user?.id ?? '') : useLinkedScope ? linkedPatientId : internalPatientId).trim()
 
   useEffect(() => {
     if (user && isPatient) {
@@ -78,34 +64,31 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
     }
   }, [user, isPatient])
 
-  const resolveDocuments = useCallback(async (pid: string) => {
-    if (!pid) return
-    setLoading(true)
-    setError(null)
-    try {
-      const list = await listDocuments(pid)
-      setItems(list.items)
-      setSelected(list.items[0] ?? null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load documents')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const list = useDocuments(patientId)
+  const items = list.data?.items ?? []
+  // A selection that is not in the current patient's list falls back to the first row, so a patient switch cannot show stale data.
+  const effectiveId = selectedId && items.some((d) => d.id === selectedId) ? selectedId : (items[0]?.id ?? null)
+  const detail = useDocument(effectiveId)
+  const selected = detail.data ?? items.find((d) => d.id === effectiveId) ?? null
 
-  useEffect(() => {
-    if (patientId) {
-      resolveDocuments(patientId)
-    }
-  }, [patientId, resolveDocuments])
+  const upload = useUploadDocument(patientId)
+  const uploading = upload.isPending
+  const selectedPending = !!selected && isDocumentPending(selected)
+  const timedOut = useTimedOut(selectedPending, POLL_TIMEOUT_MS)
 
-  // Leaving the page stops polling; the abort also keeps onUpload from setting state afterwards.
-  useEffect(() => () => pollAbort.current?.abort(), [])
+  const failureMessage =
+    selected?.processing_status === 'failed' ? selected.error_message || 'Document processing failed' : null
+  const error =
+    downloadError ??
+    upload.error?.message ??
+    list.error?.message ??
+    failureMessage ??
+    (timedOut ? 'Still processing — check back later' : null)
 
   const onDownload = async () => {
     if (!selected) return
     setDownloadBusy(true)
-    setError(null)
+    setDownloadError(null)
     try {
       const result = await requestDocumentDownload(selected.id)
       if (result.kind === 'url') {
@@ -119,7 +102,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
         URL.revokeObjectURL(href)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Download failed')
+      setDownloadError(err instanceof Error ? err.message : 'Download failed')
     } finally {
       setDownloadBusy(false)
     }
@@ -128,36 +111,21 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
   const onUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target
     const file = input.files?.[0]
-    if (!file || !patientId.trim()) return
-    const ctrl = new AbortController()
-    pollAbort.current = ctrl
-    setUploading(true)
-    setError(null)
+    if (!file || !patientId) return
+    setDownloadError(null)
     try {
-      const pending = await uploadDocument(patientId.trim(), file)
-      if (ctrl.signal.aborted) return
-      setItems((prev) => [pending, ...prev])
-      setSelected(pending)
-      const doc = await pollUntil(() => getDocument(pending.id), (d) => d.processing_status !== 'pending', {
-        signal: ctrl.signal,
-      })
-      setItems((prev) => prev.map((d) => (d.id === doc.id ? doc : d)))
-      setSelected((prev) => (prev?.id === doc.id ? doc : prev))
-      if (doc.processing_status === 'failed' && doc.patient_id === currentPatientId.current) {
-        setError(doc.error_message || 'Document processing failed')
-      }
-    } catch (err) {
-      if (ctrl.signal.aborted) return
-      setError(err instanceof Error ? err.message : 'Upload failed')
+      const doc = await upload.mutateAsync(file)
+      setSelectedId(doc.id)
+    } catch {
+      // the mutation error is shown through `error` above
     } finally {
-      if (!ctrl.signal.aborted) setUploading(false)
       input.value = ''
     }
   }
 
   const extraction = selected?.extracted_json ?? null
   const meds: MedicationExtractionRow[] = Array.isArray(extraction?.medications)
-    ? extraction!.medications
+    ? extraction.medications
     : []
 
   const showInlinePicker = !isPatient && !useLinkedScope
@@ -197,7 +165,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
             disabled={uploading || !patientId}
             onChange={(e) => void onUpload(e)}
           />
-          {uploading && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Analyzing Document...</p>}
+          {(uploading || selectedPending) && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Analyzing Document...</p>}
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -211,8 +179,8 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
                 <li key={d.id}>
                   <button
                     type="button"
-                    className={`text-left w-full text-sm p-2 rounded hover:bg-muted ${selected?.id === d.id ? 'bg-muted' : ''}`}
-                    onClick={() => setSelected(d)}
+                    className={`text-left w-full text-sm p-2 rounded hover:bg-muted ${effectiveId === d.id ? 'bg-muted' : ''}`}
+                    onClick={() => setSelectedId(d.id)}
                   >
                     <span className="font-medium truncate block">{d.original_filename}</span>
                     <span className="text-xs text-muted-foreground flex gap-2 flex-wrap">
