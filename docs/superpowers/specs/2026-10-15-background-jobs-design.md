@@ -76,7 +76,7 @@ Slow AI work leaves the HTTP request path, and work that must not be lost surviv
 
 | Task name | Module | Does | Skips if |
 |---|---|---|---|
-| `documents.process_upload(doc_id)` | `documents/tasks.py` | Reads the stored file, runs today's `process_document_upload` body (POST `/extraction/extract`), sets `completed`, or `failed` with `processing_error` | Status is not `pending` |
+| `documents.process_upload(doc_id)` | `documents/tasks.py` | Reads the stored file, runs today's `process_document_upload` body (POST `/extraction/extract`), sets `completed`, or `failed` with `error_message` | Status is not `pending` |
 | `nutrition.generate_plan(plan_id)` | `nutrition/tasks.py` | Builds the profile, POSTs `/wellness/weekly-plan/generate`, saves the days, sets `ready`, or `failed` with `generation_error` | Status is not `pending` |
 | `nutrition.regenerate_day(plan_id, day)` | `nutrition/tasks.py` | The same call for one day (today's regenerate-day body), then clears `regenerating_day` | `regenerating_day != day` |
 | `monitoring.coordinate_patient(patient_id, trigger)` | `monitoring/tasks.py` | POSTs `/agent/coordinate` with `{patient_id, trigger}` | Never; coordination is safe to repeat |
@@ -94,7 +94,7 @@ Slow AI work leaves the HTTP request path, and work that must not be lost surviv
 **`POST /api/v1/documents`:**
 - Validation is unchanged and synchronous: type, size, patient access, and the `400`/`403`/`404` responses.
 - It stores the file, creates the row with `processing_status=pending`, enqueues `documents.process_upload` **after the transaction commits** (`transaction.on_commit`), and returns `202` with the serialized document.
-- New nullable field `MedicalDocument.processing_error` (text), exposed read-only in the serializer.
+- Failure reasons reuse the existing `MedicalDocument.error_message` field, which the pipeline already fills on failure. No new document field.
 
 **`POST /nutrition/wellness-plan/generate`:**
 - If the patient already has a `pending` plan, it returns `202` with that plan and enqueues nothing.
@@ -108,7 +108,7 @@ Slow AI work leaves the HTTP request path, and work that must not be lost surviv
 **Unchanged:**
 - Error detail strings: `ai_error_detail`, and the passthrough statuses as text in the `*_error` fields.
 - Every GET endpoint.
-- The migrations add `processing_error`, `generation_error`, `regenerating_day` and `WeeklyWellnessPlan.updated_at` only. No data migration is needed: existing rows are already final.
+- The migration adds `generation_error`, `regenerating_day` and `WeeklyWellnessPlan.updated_at` only. No data migration is needed: existing rows are already final.
 
 ### 5. FastAPI publishes by name
 
@@ -131,7 +131,7 @@ Slow AI work leaves the HTTP request path, and work that must not be lost surviv
 
 - `frontend/lib/poll.ts`: `pollUntil<T>(fetch: () => Promise<T>, isDone: (v: T) => boolean, opts?: {intervalMs?: number; timeoutMs?: number}) => Promise<T>`. The defaults are 2000 ms and 600000 ms. It rejects on timeout with a clear error and stops when the component unmounts (an `AbortSignal` option).
 - Call sites:
-  - **Document upload:** after `202`, poll `GET /api/v1/documents/<id>` until `completed` or `failed`. Show `processing_error` on failure.
+  - **Document upload:** after `202`, poll `GET /api/v1/documents/<id>` until `completed` or `failed`. Show `error_message` on failure.
   - **Plan generation:** after `202`, poll `GET /nutrition/wellness-plan/<id>` until `ready` or `failed`.
   - **Day regeneration:** after `202`, poll the same endpoint until `regenerating_day` is null. Only that day shows its loading state.
 - The existing loading UI is reused; no new components.
