@@ -10,6 +10,12 @@ ALLOWED_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/documents"),
         ("POST", "/api/v1/documents"),
         ("GET", "/api/v1/documents/{id}"),
+        ("POST", "/api/v1/nutrition/wellness-plan/generate"),
+        ("GET", "/api/v1/nutrition/wellness-plan/current"),
+        ("GET", "/api/v1/nutrition/wellness-plan/{id}"),
+        ("POST", "/api/v1/nutrition/wellness-plan/{id}/regenerate-day"),
+        ("PATCH", "/api/v1/nutrition/exercise/{id}/status"),
+        ("PATCH", "/api/v1/nutrition/meal/{id}/status"),
     }
 )
 

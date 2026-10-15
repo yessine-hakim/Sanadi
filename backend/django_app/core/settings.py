@@ -175,6 +175,11 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,  # multipart uploads get their own request component
     "PREPROCESSING_HOOKS": ["core.api_schema.keep_allowlisted"],
+    "ENUM_NAME_OVERRIDES": {
+        "WellnessPlanStatusEnum": "nutrition.models.WeeklyWellnessPlan.Status",
+        "ItemStatusEnum": "nutrition.models.Meal.Status",
+        "GlycemicLevelEnum": "nutrition.models.Meal.GILevel",
+    },
 }
 
 SIMPLE_JWT = {
