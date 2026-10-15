@@ -1,7 +1,9 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/components/auth-context'
+import { makeQueryClient } from '@/lib/queries/client'
 import { Toaster } from 'sonner'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -17,6 +19,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('light')
   const [isDark, setIsDark] = useState(false)
+  const [queryClient] = useState(makeQueryClient)
 
   // Load theme and typography from localStorage on mount
   useEffect(() => {
@@ -76,10 +79,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // State matches defaults until the client loads persisted theme in useEffect.
   return (
     <ThemeContext.Provider value={{ theme, setTheme, isDark }}>
-      <AuthProvider>
-        {children}
-        <Toaster position="top-center" richColors />
-      </AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          {children}
+          <Toaster position="top-center" richColors />
+        </AuthProvider>
+      </QueryClientProvider>
     </ThemeContext.Provider>
   )
 }
