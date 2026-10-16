@@ -75,11 +75,7 @@ describe('pollWhile', () => {
   })
 
   it('keeps the timeout clock when pollWhile is called anew on every evaluation (inline in a render)', async () => {
-    let call = 0
-    const queryFn = vi.fn(async () => {
-      call++
-      return { status: 'pending' } as Job
-    })
+    const queryFn = vi.fn(async () => ({ status: 'pending' }) as Job)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
     const observer = new QueryObserver<Job>(client, {
       queryKey: ['job-inline'],
@@ -97,7 +93,7 @@ describe('pollWhile', () => {
       await vi.advanceTimersByTimeAsync(1000)
     }
     const calls = queryFn.mock.calls.length
-    expect(call).toBe(calls)
+    expect(calls).toBeGreaterThanOrEqual(4)
     expect(calls).toBeLessThanOrEqual(6)
     await vi.advanceTimersByTimeAsync(10_000)
     expect(queryFn).toHaveBeenCalledTimes(calls)

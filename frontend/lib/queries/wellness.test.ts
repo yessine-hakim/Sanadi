@@ -194,6 +194,20 @@ describe('planQueryOptions', () => {
     unsubscribe()
   })
 
+  it('keeps polling a ready plan that is regenerating a day, without writing it to the current cache', async () => {
+    const client = newClient()
+    vi.mocked(getWellnessPlanById).mockResolvedValue(makePlan({ status: 'ready', regenerating_day: 2 }))
+    const unsubscribe = observe(client)
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(getWellnessPlanById).toHaveBeenCalledTimes(3)
+      expect(client.getQueryData(wellnessKeys.current('p1'))).toBeUndefined()
+    } finally {
+      unsubscribe()
+    }
+  })
+
   it('does not write a failed plan to the current cache', async () => {
     const client = newClient()
     vi.mocked(getWellnessPlanById).mockResolvedValue(makePlan({ status: 'failed', generation_error: 'x' }))
@@ -214,6 +228,15 @@ describe('plan mutations', () => {
     await new MutationObserver(client, generatePlanOptions(client)).mutate({ cuisine: 'maghreb' })
     expect(generateWellnessPlan).toHaveBeenCalledWith({ cuisine: 'maghreb' })
     expect(client.getQueryData(wellnessKeys.detail(7))).toEqual(pending)
+  })
+
+  it('seeding replaces earlier final data for a reused plan id', async () => {
+    const client = newClient()
+    client.setQueryData(wellnessKeys.detail(3), makePlan({ id: 3, status: 'ready' }))
+    const regenerating = makePlan({ id: 3, regenerating_day: 2 })
+    vi.mocked(regenerateWellnessDay).mockResolvedValue(regenerating)
+    await new MutationObserver(client, regenerateDayOptions(client)).mutate({ planId: 3, dayIndex: 2 })
+    expect(client.getQueryData(wellnessKeys.detail(3))).toEqual(regenerating)
   })
 
   it('regenerateDayOptions seeds the detail key with the returned plan', async () => {

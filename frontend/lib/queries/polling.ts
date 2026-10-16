@@ -15,6 +15,7 @@ const clocks = new WeakMap<object, { start: number; stoppedAt?: number }>()
  * the timeout passes (measured from the first tick of that query), then `false`. Fetch errors keep polling.
  * Safe to call inline on every render: the clock lives with the Query, not with this call. After a timeout the
  * query stays stopped through re-renders; a newer fetch result (manual refetch) opens a fresh window.
+ * Every observer of one query must pass the same `pollWhile` options, since they share that query's clock.
  */
 export function pollWhile<TData>(
   isPending: (data: TData) => boolean,
@@ -37,8 +38,8 @@ export function pollWhile<TData>(
       clocks.set(query, clock)
     }
     if (now - clock.start >= timeoutMs) {
-      // Not while a fetch is in flight: its result will land with a newer dataUpdatedAt and must not reopen the window.
-      if (query.state.fetchStatus !== 'fetching') clock.stoppedAt = query.state.dataUpdatedAt
+      // Not while a fetch is in flight or paused (offline): its result will land with a newer dataUpdatedAt and must not reopen the window.
+      if (query.state.fetchStatus === 'idle') clock.stoppedAt = query.state.dataUpdatedAt
       return false
     }
     return intervalMs
