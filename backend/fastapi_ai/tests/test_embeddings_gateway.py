@@ -9,13 +9,13 @@ from core import llm
 from core.config import settings
 from psychology import knowledge_ingestion
 from psychology.knowledge_ingestion import QdrantKnowledgeBase
-from psychology.patient_memory import QdrantPatientMemoryStore
+from psychology.patient_memory import PgPatientMemoryStore
 
 
 @pytest.fixture
 def kb(monkeypatch):
     monkeypatch.setattr(settings, "qdrant_url", "")  # hermetic: never build a real Qdrant client
-    monkeypatch.setattr(settings, "qdrant_vector_size", 1536)
+    monkeypatch.setattr(settings, "embedding_dimensions", 1536)
     return QdrantKnowledgeBase()
 
 
@@ -41,7 +41,7 @@ def test_embed_text_calls_gateway_and_returns_vector(kb, monkeypatch):
 
 def test_arabic_query_returns_vector_of_configured_size(kb, monkeypatch):
     monkeypatch.setattr(llm, "embed", lambda texts, **kw: [[0.1] * 1536 for _ in texts])
-    assert len(kb._embed_text("كيفاش نخفض السكر")) == settings.qdrant_vector_size == 1536
+    assert len(kb._embed_text("كيفاش نخفض السكر")) == settings.embedding_dimensions == 1536
 
 
 def test_falls_back_to_hash_vector_when_unavailable(kb, monkeypatch):
@@ -117,6 +117,6 @@ def test_patient_memory_passes_patient_id_to_embed(monkeypatch):
     seen = []
     monkeypatch.setattr(settings, "qdrant_url", "")
     monkeypatch.setattr(llm, "embed", lambda texts, *, user_id, feature: seen.append(user_id) or [[0.0] * 1536])
-    store = QdrantPatientMemoryStore()
+    store = PgPatientMemoryStore()
     assert len(store._vector("hi", user_id=42)) == 1536
     assert seen == [42]

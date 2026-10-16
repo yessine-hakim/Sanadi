@@ -171,7 +171,7 @@ class QdrantKnowledgeBase:
     def __init__(self) -> None:
         self.enabled = bool(settings.qdrant_url and settings.qdrant_api_key)
         self.collection = settings.qdrant_collection_cbt
-        self.vector_size = settings.qdrant_vector_size
+        self.vector_size = settings.embedding_dimensions
         self._client = None
         self._search_latencies_ms: deque[float] = deque(maxlen=200)
         if self.enabled:

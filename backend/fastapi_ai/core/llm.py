@@ -239,7 +239,7 @@ def embed(texts: list[str], *, user_id: int | None, feature: str) -> list[list[f
     for i in range(0, len(texts), _EMBED_BATCH):
         resp = _with_retry(
             _client().embeddings.create, model=deployment, input=texts[i : i + _EMBED_BATCH],
-            dimensions=settings.qdrant_vector_size,
+            dimensions=settings.embedding_dimensions,
         )
         out.extend(d.embedding for d in sorted(resp.data, key=lambda d: d.index))
         _meter(user_id=user_id, feature=feature, tier="embedding", deployment=deployment,

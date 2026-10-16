@@ -201,7 +201,7 @@ def test_achat_works_across_event_loops(client, usage):
 
 
 def test_embed_returns_vectors_in_order(monkeypatch, client):
-    monkeypatch.setattr(settings, "qdrant_vector_size", 1536)
+    monkeypatch.setattr(settings, "embedding_dimensions", 1536)
     assert llm.embed(["a", "b", "c"], user_id=1, feature="t") == [[0.0], [1.0], [2.0]]
     kw = client.embeddings.create.call_args.kwargs
     assert kw["model"] == "dep-embed" and kw["dimensions"] == 1536

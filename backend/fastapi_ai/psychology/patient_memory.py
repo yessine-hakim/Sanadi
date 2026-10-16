@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import logging
 import time
-import uuid
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any
 
 from core.config import settings
+from core.db import get_connection_pool
+from core.vectors import vector_literal
 from psychology.memory_scoring import (
     MemoryScoreParams,
     cosine_hit_score,
@@ -27,23 +30,28 @@ def _memory_score_params() -> MemoryScoreParams:
     )
 
 
-class QdrantPatientMemoryStore(MemoryStore):
-    """Per-patient episodic memory in Qdrant: vector search + temporal decay + clinical boost."""
+def _parse_ts(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _clinical(raw: Any) -> bool:
+    if isinstance(raw, str):
+        return raw.lower() in ("1", "true", "yes")
+    return bool(raw)
+
+
+class PgPatientMemoryStore(MemoryStore):
+    """Per-patient episodic memory in Postgres (pgvector): vector search + temporal decay + clinical boost."""
 
     def __init__(self) -> None:
-        self.enabled = bool(settings.qdrant_url and settings.qdrant_api_key)
-        self.collection = settings.qdrant_collection_memory
-        self._client = None
         self._kb_embed = None
-        self._vector_size = settings.qdrant_vector_size
-        if self.enabled:
-            try:
-                from qdrant_client import QdrantClient  # type: ignore
-
-                self._client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
-            except Exception as exc:
-                logger.warning("Qdrant patient memory disabled: %s", exc)
-                self.enabled = False
+        self._vector_size = settings.embedding_dimensions
 
     def _attach_embedder(self) -> None:
         try:
@@ -55,49 +63,6 @@ class QdrantPatientMemoryStore(MemoryStore):
         except Exception:
             self._kb_embed = None
 
-    def _ensure_collection(self) -> bool:
-        if not self.enabled or self._client is None:
-            return False
-        try:
-            from qdrant_client.models import Distance, VectorParams  # type: ignore
-
-            if not self._client.collection_exists(collection_name=self.collection):
-                self._client.create_collection(
-                    collection_name=self.collection,
-                    vectors_config=VectorParams(size=self._vector_size, distance=Distance.COSINE),
-                )
-            return True
-        except Exception as exc:
-            logger.warning("Patient memory collection ensure failed: %s", exc)
-            return False
-
-    def ensure_payload_indexes(self) -> None:
-        if not self.enabled or self._client is None:
-            return
-        try:
-            if not self._client.collection_exists(collection_name=self.collection):
-                return
-        except Exception:
-            return
-        try:
-            from qdrant_client.models import PayloadSchemaType  # type: ignore[import-untyped]
-        except Exception:
-            return
-        for field_name, schema in (
-            ("patient_id", PayloadSchemaType.INTEGER),
-            ("session_id", PayloadSchemaType.KEYWORD),
-            ("memory_type", PayloadSchemaType.KEYWORD),
-            ("clinical_flag", PayloadSchemaType.BOOL),
-        ):
-            try:
-                self._client.create_payload_index(
-                    collection_name=self.collection,
-                    field_name=field_name,
-                    field_schema=schema,
-                )
-            except Exception:
-                logger.debug("patient memory index %s skipped", field_name, exc_info=True)
-
     def _vector(self, text: str, user_id: int | None = None) -> list[float]:
         if self._kb_embed is None:
             self._attach_embedder()
@@ -106,87 +71,59 @@ class QdrantPatientMemoryStore(MemoryStore):
         return [0.0] * self._vector_size
 
     def append(self, patient_id: int, text: str, *, metadata: dict | None = None) -> None:
-        if not self._ensure_collection() or self._client is None:
+        pool = get_connection_pool()
+        if pool is None:
             return
+        meta = dict(metadata) if isinstance(metadata, dict) else {}
         try:
-            from qdrant_client.models import PointStruct  # type: ignore
-
-            meta = dict(metadata) if isinstance(metadata, dict) else {}
-            created = float(meta.get("created_at", time.time()))
-            payload: dict[str, Any] = {
-                "patient_id": patient_id,
-                "text": text[:8000],
-                "created_at": created,
-            }
-            for key in (
-                "session_id",
-                "session_number",
-                "session_ended_at",
-                "memory_type",
-                "emotion_at_time",
-                "distress_score",
-                "clinical_flag",
-                "superseded_by_session_id",
-            ):
-                if key in meta and meta[key] is not None:
-                    payload[key] = meta[key]
-            if isinstance(payload.get("clinical_flag"), str):
-                payload["clinical_flag"] = payload["clinical_flag"].lower() in ("1", "true", "yes")
-            pid = uuid.uuid4().int % (2**63)
-            point = PointStruct(
-                id=pid,
-                vector=self._vector(text, user_id=patient_id or None),
-                payload=payload,
+            params = (
+                patient_id,
+                text[:8000],
+                vector_literal(self._vector(text, user_id=patient_id or None)),
+                float(meta.get("created_at", time.time())),
+                # NOT NULL text columns: None (e.g. an empty emotion) must become "", not NULL.
+                meta.get("session_id") or "",
+                meta.get("session_number"),
+                _parse_ts(meta.get("session_ended_at")),
+                meta.get("memory_type") or "",
+                meta.get("emotion_at_time") or "",
+                meta.get("distress_score"),
+                _clinical(meta.get("clinical_flag")),
+                meta.get("superseded_by_session_id") or "",
             )
-            self._client.upsert(collection_name=self.collection, points=[point])
-        except Exception as exc:
-            logger.warning("Patient memory upsert failed: %s", exc)
+            with pool.connection() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO psychology_patientmemory
+                    (patient_id, text, embedding, created_at, session_id, session_number, session_ended_at,
+                    memory_type, emotion_at_time, distress_score, clinical_flag, superseded_by_session_id)
+                    VALUES (%s, %s, %s::vector, to_timestamp(%s), %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    params,
+                    )
+        except Exception as exc:  # never fail a therapy turn; log the type only (no patient text)
+            logger.warning("Patient memory insert failed: %s", type(exc).__name__)
 
     def top(self, patient_id: int, limit: int) -> list[str]:
-        if not self._ensure_collection() or self._client is None:
+        pool = get_connection_pool()
+        if pool is None:
             return []
-
-        def _collect_rows(hit_payloads: list[dict[str, Any]]) -> list[tuple[float, str]]:
-            rows: list[tuple[float, str]] = []
-            for payload in hit_payloads:
-                t = str(payload.get("text", "")).strip()
-                if not t:
-                    continue
-                rows.append((float(payload.get("created_at", 0.0)), t))
-            rows.sort(key=lambda x: x[0], reverse=True)
-            return rows
-
         try:
-            from qdrant_client.models import FieldCondition, Filter, MatchValue  # type: ignore
-
-            flt = Filter(must=[FieldCondition(key="patient_id", match=MatchValue(value=patient_id))])
-            hits, _next = self._client.scroll(
-                collection_name=self.collection,
-                scroll_filter=flt,
-                limit=40,
-                with_payload=True,
-                with_vectors=False,
-            )
-            rows = _collect_rows([h.payload or {} for h in hits])
-            return [t for _, t in rows[:limit]]
+            with pool.connection() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT text FROM psychology_patientmemory
+                    WHERE patient_id = %s
+                    ORDER BY created_at DESC
+                    LIMIT 40
+                    """,
+                    (patient_id,),
+                    )
+                rows = cur.fetchall()
         except Exception as exc:
-            message = str(exc)
-            if "Index required but not found" not in message:
-                logger.warning("Patient memory scroll failed: %s", exc)
-                return []
-            try:
-                hits, _next = self._client.scroll(
-                    collection_name=self.collection,
-                    limit=max(80, limit * 12),
-                    with_payload=True,
-                    with_vectors=False,
-                )
-                fhits = [h.payload or {} for h in hits if int((h.payload or {}).get("patient_id", -1)) == patient_id]
-                rows = _collect_rows(fhits)
-                return [t for _, t in rows[:limit]]
-            except Exception as fallback_exc:
-                logger.warning("Patient memory fallback scroll failed: %s", fallback_exc)
-                return []
+            logger.warning("Patient memory top failed: %s", type(exc).__name__)
+            return []
+        return [t for (raw,) in rows if (t := str(raw or "").strip())][:limit]
 
     def search_by_message(
         self,
@@ -199,42 +136,46 @@ class QdrantPatientMemoryStore(MemoryStore):
         q = (query_text or "").strip()
         if not q:
             return self.top(patient_id, limit)
-        if not self._ensure_collection() or self._client is None:
+        pool = get_connection_pool()
+        if pool is None:
             return []
         recall = max(int(settings.psychology_memory_recall_limit), limit * 3)
         query_vector = self._vector(q, user_id=patient_id or None)
 
         hits: list[Any] = []
         try:
-            from qdrant_client.models import FieldCondition, Filter, MatchValue  # type: ignore
-
-            flt = Filter(must=[FieldCondition(key="patient_id", match=MatchValue(value=patient_id))])
-            if hasattr(self._client, "search"):
-                hits = list(
-                    self._client.search(
-                        collection_name=self.collection,
-                        query_vector=query_vector,
-                        query_filter=flt,
-                        limit=recall,
-                        with_payload=True,
+            literal = vector_literal(query_vector)
+            with pool.connection() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT text, 1 - (embedding <=> %s::vector) AS score, EXTRACT(EPOCH FROM created_at)::float8,
+                    session_id, session_number, session_ended_at, memory_type, emotion_at_time,
+                    distress_score, clinical_flag, superseded_by_session_id
+                    FROM psychology_patientmemory
+                    WHERE patient_id = %s
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT %s
+                    """,
+                    (literal, patient_id, literal, recall),
                     )
-                )
-            elif hasattr(self._client, "query_points"):
-                result = self._client.query_points(
-                    collection_name=self.collection,
-                    query=query_vector,
-                    query_filter=flt,
-                    limit=recall,
-                    with_payload=True,
-                )
-                points = getattr(result, "points", None)
-                if isinstance(points, list):
-                    hits = points
+                rows = cur.fetchall()
+            for text, score, created, sid, snum, ended, mtype, emo, distress, clin, sup in rows:
+                payload = {
+                    "patient_id": patient_id,
+                    "text": text,
+                    "created_at": created,
+                    "session_id": sid,
+                    "session_number": snum,
+                    "session_ended_at": ended.isoformat() if ended else None,
+                    "memory_type": mtype,
+                    "emotion_at_time": emo,
+                    "distress_score": distress,
+                    "clinical_flag": clin,
+                    "superseded_by_session_id": sup,
+                }
+                hits.append(SimpleNamespace(score=score, payload=payload))
         except Exception as exc:
-            if "Index required but not found" in str(exc):
-                logger.warning("Patient memory filtered search unavailable; falling back to top(): %s", exc)
-                return self.top(patient_id, limit)
-            logger.warning("Patient memory search failed: %s", exc)
+            logger.warning("Patient memory search failed: %s", type(exc).__name__)
             return self.top(patient_id, limit)
 
         params = _memory_score_params()
@@ -279,42 +220,7 @@ class QdrantPatientMemoryStore(MemoryStore):
         return out[:limit]
 
 
-class HybridMemoryStore(MemoryStore):
-    def __init__(self, primary: MemoryStore, fallback: MemoryStore) -> None:
-        self._primary = primary
-        self._fallback = fallback
-
-    def append(self, patient_id: int, text: str, *, metadata: dict | None = None) -> None:
-        self._fallback.append(patient_id, text, metadata=metadata)
-        self._primary.append(patient_id, text, metadata=metadata)
-
-    def top(self, patient_id: int, limit: int) -> list[str]:
-        got = self._primary.top(patient_id, limit)
-        if got:
-            return got
-        return self._fallback.top(patient_id, limit)
-
-    def search_by_message(
-        self,
-        patient_id: int,
-        query_text: str,
-        limit: int,
-        *,
-        recency_boost: bool = True,
-    ) -> list[str]:
-        got = self._primary.search_by_message(
-            patient_id, query_text, limit, recency_boost=recency_boost
-        )
-        if got:
-            return got
-        return self._fallback.search_by_message(
-            patient_id, query_text, limit, recency_boost=recency_boost
-        )
-
-
 def build_memory_store() -> MemoryStore:
-    q = QdrantPatientMemoryStore()
-    mem = InMemoryMemoryStore()
-    if q.enabled:
-        return HybridMemoryStore(q, mem)
-    return mem
+    if get_connection_pool() is None:
+        return InMemoryMemoryStore()
+    return PgPatientMemoryStore()

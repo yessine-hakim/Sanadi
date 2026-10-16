@@ -56,7 +56,7 @@ def main() -> int:
         return 1
 
     collection = (settings.qdrant_collection_memory or "patient_memory").strip()
-    vector_size = int(settings.qdrant_vector_size)
+    vector_size = int(settings.embedding_dimensions)
 
     try:
         from qdrant_client import QdrantClient

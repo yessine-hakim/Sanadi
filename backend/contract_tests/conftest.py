@@ -56,6 +56,9 @@ def pytest_configure(config):
     import core
 
     core.__path__.append(str(FASTAPI_AI / "core"))  # core.db / core.config resolve to FastAPI's
+    import psychology
+
+    psychology.__path__.append(str(FASTAPI_AI / "psychology"))  # patient_memory etc. (no name clashes)
     from core.config import settings as fastapi_settings
     from django.db import connection
 
