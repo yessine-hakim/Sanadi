@@ -37,8 +37,8 @@ def _config(keys, kid):
     return load_jwt_config({"JWT_PRIVATE_KEY": b64(keys[kid][0]), "JWT_KEY_ID": kid}, False)
 
 
-def _list_in_fastapi(monkeypatch, keys, *kids):
-    monkeypatch.setattr(fastapi_settings, "jwt_public_keys", json.dumps({k: b64(keys[k][1]) for k in kids}))
+def _list_in_fastapi(monkeypatch, keys, *key_ids):
+    monkeypatch.setattr(fastapi_settings, "jwt_public_keys", json.dumps({k: b64(keys[k][1]) for k in key_ids}))
 
 
 @pytest.fixture(autouse=True)
