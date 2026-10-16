@@ -175,7 +175,7 @@ The frontend's API types are generated, not hand-written. `make api-schema` writ
 |---|---|---|
 | FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API (the schema contract is already checked by `backend/contract_tests/`) |
 | RBAC is a single `role` field plus per-view relationship checks, no shared policy/ability layer | Three roles, checks are still simple enough to read at a glance | A CASL-style shared ability definition once role/permission combinations grow past a handful of views |
-| No event/audit log — state changes are point-in-time DB rows | No compliance requirement forcing it yet | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
+| Patient-data access is audited (`audit.AuditEvent`), but other clinical state changes are not: they are point-in-time DB rows with no event log | Access was the compliance-relevant gap; no requirement yet for the rest | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
 
 ---
 

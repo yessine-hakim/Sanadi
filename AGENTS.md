@@ -20,7 +20,10 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - Phase 4, typed API client + TanStack Query: 4a done, 4b implemented; [notes](docs/superpowers/specs/2026-10-15-typed-api-client-brainstorm.md). Split in two:
     - 4a, typed API contracts (OpenAPI schemas, generated types, typed client): done; [spec](docs/superpowers/specs/2026-10-15-typed-api-contracts-design.md), [plan](docs/superpowers/plans/2026-10-15-typed-api-contracts.md).
     - 4b, TanStack Query data layer: implemented in `frontend/lib/queries/` for the wellness planner and medical documents screens; [spec](docs/superpowers/specs/2026-10-15-query-data-layer-design.md), [plan](docs/superpowers/plans/2026-10-15-query-data-layer.md).
-  - Phase 5, audit log, asymmetric JWT, pgvector: notes only; [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md).
+  - Phase 5, audit log, asymmetric JWT, pgvector: [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md). Split in three:
+    - 5a, pgvector: notes only.
+    - 5b, asymmetric JWT: notes only.
+    - 5c, audit log of patient-data access: implemented; [spec](docs/superpowers/specs/2026-10-16-audit-log-design.md), [plan](docs/superpowers/plans/2026-10-16-audit-log.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
 
@@ -35,6 +38,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - Any Hugging Face Inference API path.
 - **Background jobs:** Celery in the Django image, with Redis as the broker (`REDIS_URL`) and no result backend. The compose services `redis`, `worker` and `beat` run it; the app is `backend/django_app/core/celery.py`. Tasks are `acks_late` (a crash redelivers them, so they must be idempotent), with a 900 s hard limit under a 1800 s visibility timeout. Django views enqueue only through `core.ai_tasks.enqueue_after_commit` (on-commit, broker errors logged, never a 500). FastAPI publishes only through `core/jobs.enqueue`; every task name it sends must be in `PUBLISHED_TASKS`, which the contract test checks against the worker's registry. Redis is not persistent; job state lives in database rows.
 - **Patient-access rule:** defined in `backend/django_app/users/access.py`, and mirrored in FastAPI `core/patient_access.py`. A parity test in `backend/contract_tests/` proves they agree. Change both together, and add matrix rows for any new relationship type.
+- **Audit log:** access to a patient's data by anyone but the patient, and every denial, is recorded in `audit.AuditEvent` from the two chokepoints (`users/access.py`, `core/patient_access.py`). A new endpoint that checks access outside them is not logged. The log is append-only (app-level) and fail-open; patients read their own events at `/api/v1/audit/access`.
 - **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
 - **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
 - **Never block the event loop:** CPU-bound inference and synchronous DB or network calls go in plain `def` routes or behind `asyncio.to_thread`. A static test enforces this. Do not add uvicorn `--workers`, because each worker loads its own copy of the torch models; scale by replicas.

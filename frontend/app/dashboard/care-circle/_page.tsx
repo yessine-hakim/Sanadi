@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import RoleGuard from '@/components/auth/role-guard'
+import { AccessLogCard } from '@/components/care-circle/access-log-card'
 import { MedicalDocumentsSection } from '@/components/care-circle/medical-documents-section'
 import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picker'
 import { useAuth } from '@/components/auth-context'
@@ -538,6 +539,8 @@ function CareCircleContent() {
         )}
 
         {role === 'patient' && <ManageCareTeam />}
+
+        {role === 'patient' && <AccessLogCard />}
 
         {role === 'caregiver' && <PendingInvitationsCard />}
 

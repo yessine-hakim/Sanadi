@@ -7,3 +7,7 @@ export const wellnessKeys = {
   current: (patientId: string) => ['wellness-plan', 'current', patientId] as const,
   detail: (id: number) => ['wellness-plan', 'detail', id] as const,
 }
+
+export const auditKeys = {
+  access: (patientId: string) => ['audit', 'access', patientId] as const,
+}

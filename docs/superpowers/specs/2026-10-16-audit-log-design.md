@@ -1,6 +1,6 @@
 # Audit log of patient-data access (phase 5c)
 
-Date: 2026-10-16 · Status: draft for review
+Date: 2026-10-16 · Status: implemented (phase 5c)
 Sub-project **5c** of phase 5 of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). The earlier [brainstorm notes](2026-10-15-data-and-security-hardening-brainstorm.md) stay as history; 5a (pgvector) and 5b (asymmetric JWT) are separate later specs.
 
 ## Goal
@@ -106,6 +106,7 @@ Append-only: the model has no update or delete code path, and the admin registra
 - Denials always write, even for a patient reaching for another patient's data, with the target's patient id.
 - Volume: one row per patient in scope on each doctor or caregiver list call. Acceptable at demo scale; coalescing is a follow-up.
 - Denial spam: an attacker can create denial rows. Accepted for a demo and recorded here.
+- Some views check patient access inline instead of through the two chokepoints (for example parts of `carecircle/views.py`); those denials are not recorded.
 - A deleted user leaves their events behind with the id and role snapshot; the API shows a placeholder name for a missing actor.
 
 ## Error handling and testing
@@ -130,7 +131,7 @@ Append-only: the model has no update or delete code path, and the admin registra
 
 ## Risks
 
-- **A missed call site.** A new endpoint that checks access without going through the two chokepoints is not logged. Mitigation: the parity test and a grep-based test that views using `patient_id` call the chokepoints.
+- **A missed call site.** A new endpoint that checks access without going through the two chokepoints is not logged. Mitigation: the parity test (`backend/contract_tests/test_audit_parity.py`).
 - **Log gaps on failure** (fail open). Mitigation: error logging, and an alert once phase 2 exists.
 - **Cross-backend drift.** The action mapping and event rules exist in two places. Mitigation: the parity test.
 - **Row growth.** Unbounded by design for the demo; the dedupe window and a retention job are recorded follow-ups.
