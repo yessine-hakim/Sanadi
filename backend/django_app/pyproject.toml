@@ -18,6 +18,7 @@ dependencies = [
     "celery[redis]>=5.4",
     "drf-spectacular>=0.30",
     "cryptography>=50.0.2",
+    "pgvector>=0.5.1",
 ]
 
 [dependency-groups]

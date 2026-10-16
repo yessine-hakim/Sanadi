@@ -2,6 +2,9 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from pgvector.django import VectorField
+
+EMBEDDING_DIMENSIONS = 1536
 
 
 class PsychologyProfile(models.Model):
@@ -139,3 +142,49 @@ class TherapySession(models.Model):
 
     class Meta:
         ordering = ["-started_at", "-created_at"]
+
+
+class KnowledgeChunk(models.Model):
+    """Indexed psychology knowledge-base chunk; written and searched by FastAPI."""
+
+    chunk_key = models.CharField(max_length=64, unique=True)
+    text = models.TextField()
+    embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS)
+    source = models.CharField(max_length=255)
+    category = models.CharField(max_length=64)
+    url = models.CharField(max_length=512, blank=True)
+    language = models.CharField(max_length=8)
+    content_kind = models.CharField(max_length=32)
+    chunk_id = models.CharField(max_length=64, blank=True)
+    sanadi_topic = models.CharField(max_length=64, blank=True)
+    section_index = models.IntegerField(default=-1)
+    section_title = models.CharField(max_length=255, blank=True)
+    instrument = models.CharField(max_length=64, blank=True)
+    content_type = models.CharField(max_length=32, blank=True)
+    source_version = models.CharField(max_length=32, blank=True)
+    ingested_at = models.DateTimeField()
+
+
+class PatientMemory(models.Model):
+    """Long-term therapy memory per patient; written and searched by FastAPI."""
+
+    patient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="vector_memories",
+    )
+    text = models.TextField()
+    embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS)
+    created_at = models.DateTimeField()
+    session_id = models.CharField(max_length=64, blank=True)
+    session_number = models.IntegerField(null=True)
+    session_ended_at = models.DateTimeField(null=True)
+    # consolidation truncates memory_type and emotion_at_time to 64 chars
+    memory_type = models.CharField(max_length=64, blank=True)
+    emotion_at_time = models.CharField(max_length=64, blank=True)
+    distress_score = models.FloatField(null=True)
+    clinical_flag = models.BooleanField(default=False)
+    superseded_by_session_id = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["patient", "created_at"])]

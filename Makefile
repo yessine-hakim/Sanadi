@@ -24,10 +24,11 @@ test:
 	$(MAKE) contract
 
 # Throwaway database: the dev database is never migrated or read by these tests.
+DB_CONTAINER ?= sanadi-db
 CONTRACT_DB_URL = postgresql://sanadi:sanadi@localhost:5432/sanadi_contract
 
 contract:
-	-docker exec sanadi-db psql -U sanadi -c "CREATE DATABASE sanadi_contract"
+	-docker exec $(DB_CONTAINER) psql -U sanadi -c "CREATE DATABASE sanadi_contract"
 	cd backend/django_app && DATABASE_URL=$(CONTRACT_DB_URL) ../.venv/Scripts/python.exe manage.py migrate --noinput
 	cd backend && DATABASE_URL=$(CONTRACT_DB_URL) .venv/Scripts/python.exe -m pytest contract_tests -q
 
