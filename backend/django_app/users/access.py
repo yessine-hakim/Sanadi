@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.response import Response
 
+from audit.recording import record_access, record_scope_access
 from users.doctor_scope import is_verified_doctor, patient_ids_for_doctor
 from users.models import PatientCaregiverLink, PatientDoctorLink
 
@@ -13,6 +14,13 @@ User = get_user_model()
 
 def can_access_patient_documents(actor: User, patient_pk: int) -> bool:
     """Whether actor may list/upload/download documents for the given patient user id."""
+    allowed = _can_access(actor, patient_pk)
+    if not allowed or actor.pk != patient_pk:  # a patient's own access is not logged
+        record_access(actor, patient_pk, "allowed" if allowed else "denied")
+    return allowed
+
+
+def _can_access(actor: User, patient_pk: int) -> bool:
     role = getattr(actor, "role", None)
     if role == "patient":
         return actor.pk == patient_pk
@@ -62,12 +70,15 @@ def resolve_patient_scope(user: User, raw_patient_id: str | None) -> tuple[list[
     if role == "patient":
         return [int(user.pk)], None
     if role == "doctor":
-        return patient_ids_for_doctor(user), None
+        ids = patient_ids_for_doctor(user)
+        record_scope_access(user, ids)
+        return ids, None
     if role == "caregiver":
         ids = list(
             PatientCaregiverLink.objects.filter(caregiver=user, status="accepted")
             .values_list("patient_id", flat=True)
             .distinct()
         )
+        record_scope_access(user, ids)
         return ids, None
     return [], None
