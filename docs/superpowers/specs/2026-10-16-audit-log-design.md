@@ -62,7 +62,7 @@ A patient can see who accessed their data and when, and an admin can inspect eve
 | Column | Type | Notes |
 |---|---|---|
 | `id` | bigint, auto | |
-| `occurred_at` | timestamptz, default now | |
+| `occurred_at` | timestamptz | database default `STATEMENT_TIMESTAMP()` (Django's `Now()`); FastAPI passes `now()` explicitly |
 | `actor_id` | integer | plain integer, no foreign key, so the log outlives the user |
 | `actor_role` | varchar(16) | snapshot of the role at the time |
 | `patient_id` | integer, null | the patient whose data was touched or requested |
@@ -82,8 +82,9 @@ Append-only: the model has no update or delete code path, and the admin registra
   - `audit.recording.record_access(actor, patient_id, outcome)` reads that variable and writes the row. With no request context (a Celery task, a management command) it does nothing.
   - `can_access_patient_documents` calls it when the actor is not the patient (an allowed third party) and on every denial, including a patient reaching for another patient.
   - `resolve_patient_scope` with no explicit patient writes one `allowed` row per patient in a doctor's or caregiver's scope; with an explicit patient it goes through `can_access_patient_documents`.
+  - Views that read the doctor's whole scope directly (the four clinical views through `_assigned_patient_ids`, and `DashboardOverviewView`) call `record_scope_access` with the same one-row-per-patient behaviour.
 - **FastAPI.**
-  - A dependency stores the method and route for the request.
+  - A pure-ASGI middleware stores the request scope (method and, once routed, the route) in a context variable. It covers http and websocket scopes; a websocket has no method, so it reads as `view`.
   - `assert_patient_access` inserts the same row (raw SQL, plain `def`, per the event-loop rule) under the same conditions.
 - **Action mapping.** One small function maps (method, route name) to `view`, `change`, `delete` or `download`: GET is `view`, POST, PUT and PATCH are `change`, DELETE is `delete`, and routes named `*-download` are `download`. It exists once in each backend, and the existing parity test is extended to cover the mapping table.
 - **Fail open.** Both writers catch every exception, log it at error level without the patient data, and return. The request continues.
@@ -106,7 +107,9 @@ Append-only: the model has no update or delete code path, and the admin registra
 - Denials always write, even for a patient reaching for another patient's data, with the target's patient id.
 - Volume: one row per patient in scope on each doctor or caregiver list call. Acceptable at demo scale; coalescing is a follow-up.
 - Denial spam: an attacker can create denial rows. Accepted for a demo and recorded here.
-- Some views check patient access inline instead of through the two chokepoints (for example parts of `carecircle/views.py`); those denials are not recorded.
+- A few views check patient access inline instead of through the two chokepoints: in `carecircle/views.py`, the patient-self checks around the booking (L109) and the patient-context check (L332), and the patient branch of the cancel path (L694). Those are denials only (the request is refused, nothing leaks) and are not recorded.
+- `DashboardMyPatientsView` lists linked patients' names only and is not audited.
+- The doctor scope reads in the clinical views and `DashboardOverviewView` are covered as described in section 2.
 - A deleted user leaves their events behind with the id and role snapshot; the API shows a placeholder name for a missing actor.
 
 ## Error handling and testing
@@ -131,10 +134,11 @@ Append-only: the model has no update or delete code path, and the admin registra
 
 ## Risks
 
-- **A missed call site.** A new endpoint that checks access without going through the two chokepoints is not logged. Mitigation: the parity test (`backend/contract_tests/test_audit_parity.py`).
+- **A missed call site.** A new endpoint that checks access without going through the two chokepoints is not logged. The parity test (`backend/contract_tests/test_audit_parity.py`) checks that the two backends agree; it cannot detect an endpoint that skips both chokepoints.
 - **Log gaps on failure** (fail open). Mitigation: error logging, and an alert once phase 2 exists.
 - **Cross-backend drift.** The action mapping and event rules exist in two places. Mitigation: the parity test.
 - **Row growth.** Unbounded by design for the demo; the dedupe window and a retention job are recorded follow-ups.
+- **Polling volume.** A third party (a caregiver on Care Circle) viewing a document stuck in `pending` polls every 2 s for up to 10 minutes, and each tick writes a row: about 300 rows per page open per polled query (about 5 to 60 for normal processing). A patient polling their own documents writes nothing. A 60-second dedupe window is the recorded follow-up and is recommended before real use.
 
 ## Open items for the plan
 
