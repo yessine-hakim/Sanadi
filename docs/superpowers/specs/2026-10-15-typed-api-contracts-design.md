@@ -1,7 +1,7 @@
 # Typed API contracts (phase 4a)
 
 Date: 2026-10-15 · Status: implemented (phase 4a); conversion of the remaining modules follows the recipe in section 5
-Phase **4a** of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). It follows phase 3, background jobs, which is merged. The earlier [brainstorm notes](2026-10-15-typed-api-client-brainstorm.md) stay as history. Phase **4b** (TanStack Query, replacing `pollUntil`, splitting the very large pages) is a separate later spec.
+Phase **4a** of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). It follows phase 3, background jobs, which is merged. The earlier [brainstorm notes](2026-10-15-typed-api-client-brainstorm.md) stay as history. Phase **4b** (TanStack Query, which replaced `pollUntil`) is implemented; see its [spec](2026-10-15-query-data-layer-design.md). Splitting the very large pages is still later.
 
 ## Goal
 
