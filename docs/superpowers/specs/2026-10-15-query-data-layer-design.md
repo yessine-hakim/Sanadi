@@ -1,7 +1,7 @@
 # Frontend data layer with TanStack Query (phase 4b)
 
 Date: 2026-10-15 · Status: implemented (phase 4b); remaining screens migrate one at a time with the same hooks pattern
-Phase **4b** of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). It follows phase 4a, [typed API contracts](2026-10-15-typed-api-contracts-design.md), which is merged locally (PR open). The earlier [brainstorm notes](2026-10-15-typed-api-client-brainstorm.md) stay as history.
+Phase **4b** of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). It follows phase 4a, [typed API contracts](2026-10-15-typed-api-contracts-design.md), which is merged to main (PR #2). The earlier [brainstorm notes](2026-10-15-typed-api-client-brainstorm.md) stay as history.
 
 ## Goal
 
@@ -113,6 +113,7 @@ Data loading and job polling on the frontend go through one data layer, so scree
   5. Leave the planner mid-poll and come back; no console errors, no leaked requests (check the network tab).
   6. Reload mid-regeneration; the spinner and polling resume.
   7. Toggle a meal's status, with the network offline for one toggle; the optimistic change rolls back.
+  8. Log out as one user and log in as another in the same tab; no data from the first user appears.
 - **Cleanup:** after both screens are migrated, a grep confirms nothing imports `lib/poll`, then `lib/poll.ts` and `lib/poll.test.ts` are deleted.
 
 ## Risks

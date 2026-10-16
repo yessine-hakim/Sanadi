@@ -17,7 +17,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 - Roadmap and phase order: [docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md](docs/superpowers/specs/2026-10-14-platform-upgrade-roadmap.md). Phase 1 (lockfiles and CD) is implemented. Where each remaining phase stands:
   - Phase 2, observability: paused at brainstorm; [notes](docs/superpowers/specs/2026-10-15-observability-brainstorm.md).
   - Phase 3, background jobs (Redis + Celery): implemented; [spec](docs/superpowers/specs/2026-10-15-background-jobs-design.md), [plan](docs/superpowers/plans/2026-10-15-background-jobs.md).
-  - Phase 4, typed API client + TanStack Query: notes only; [notes](docs/superpowers/specs/2026-10-15-typed-api-client-brainstorm.md). Split in two:
+  - Phase 4, typed API client + TanStack Query: 4a done, 4b implemented; [notes](docs/superpowers/specs/2026-10-15-typed-api-client-brainstorm.md). Split in two:
     - 4a, typed API contracts (OpenAPI schemas, generated types, typed client): done; [spec](docs/superpowers/specs/2026-10-15-typed-api-contracts-design.md), [plan](docs/superpowers/plans/2026-10-15-typed-api-contracts.md).
     - 4b, TanStack Query data layer: implemented in `frontend/lib/queries/` for the wellness planner and medical documents screens; [spec](docs/superpowers/specs/2026-10-15-query-data-layer-design.md), [plan](docs/superpowers/plans/2026-10-15-query-data-layer.md).
   - Phase 5, audit log, asymmetric JWT, pgvector: notes only; [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md).
