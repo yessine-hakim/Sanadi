@@ -229,7 +229,7 @@ def knowledge_sources(
 @router.post("/knowledge/reindex", dependencies=[Depends(require_internal_key)])
 def knowledge_reindex() -> dict:
     stats = knowledge_base.reindex_sources()
-    return {"qdrant_enabled": knowledge_base.enabled, **stats}
+    return {"kb_ready": knowledge_base.enabled, **stats}
 
 
 @router.post("/crisis/ack")
@@ -294,11 +294,11 @@ def knowledge_search(
     limit: int = Query(default=3, ge=1, le=15),
     source_version: str | None = Query(
         default=None,
-        description="When set, only chunks with this payload `source_version` (requires Qdrant payload index).",
+        description="When set, only chunks with this `source_version`.",
     ),
     min_ingested_at: str | None = Query(
         default=None,
-        description="ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`).",
+        description="ISO-8601 lower bound on `ingested_at`; an unparseable value is ignored.",
     ),
     _claims: dict = Depends(require_roles("doctor")),
 ) -> dict:
@@ -309,7 +309,7 @@ def knowledge_search(
         source_version=source_version,
         min_ingested_at_iso=min_ingested_at,
     )
-    return {"items": items, "qdrant_enabled": knowledge_base.enabled}
+    return {"items": items, "kb_ready": knowledge_base.enabled}
 
 
 @router.get("/rag/health")

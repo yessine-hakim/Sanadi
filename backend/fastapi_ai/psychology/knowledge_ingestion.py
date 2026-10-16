@@ -9,10 +9,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from core import llm
 from core.config import settings
+from core.db import get_connection_pool
+from core.vectors import vector_literal
 from psychology.chunking import chunk_manifest_stub, chunk_sanadi_kb_markdown
 from psychology.kb_retrieval import coerce_mental_state_for_kb, preferred_sanadi_topics_for_mental_state
 from psychology.schemas import MentalState
@@ -21,7 +24,7 @@ from psychology.pdf_kb import (
     resolve_psychology_data_dir,
     resolve_sanadi_kb_markdown_path,
     sanadi_kb_document_meta,
-    stable_point_id,
+    stable_chunk_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,6 +36,18 @@ def _coerce_int(raw: Any, *, default: int = -1) -> int:
     if isinstance(raw, str) and raw.strip().lstrip("-").isdigit():
         return int(raw.strip())
     return default
+
+
+def _parse_ts(raw: str | None) -> datetime | None:
+    """ISO-8601 to an aware datetime; unparseable input is logged and treated as no bound."""
+    if not raw or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        logger.warning("KB search ignored an unparseable min_ingested_at")
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -167,73 +182,14 @@ def _maybe_write_reindex_audit(indexed_chunks: int) -> None:
         logger.debug("psychology KB reindex audit write skipped", exc_info=True)
 
 
-class QdrantKnowledgeBase:
+class KnowledgeBase:
     def __init__(self) -> None:
-        self.enabled = bool(settings.qdrant_url and settings.qdrant_api_key)
-        self.collection = settings.qdrant_collection_cbt
         self.vector_size = settings.embedding_dimensions
-        self._client = None
         self._search_latencies_ms: deque[float] = deque(maxlen=200)
-        if self.enabled:
-            try:
-                from qdrant_client import QdrantClient  # type: ignore
 
-                self._client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
-            except Exception:
-                self.enabled = False
-
-    def ensure_collection(self) -> bool:
-        if not self.enabled or self._client is None:
-            return False
-        try:
-            from qdrant_client.models import Distance, VectorParams  # type: ignore
-
-            exists = self._client.collection_exists(collection_name=self.collection)
-            if not exists:
-                self._client.create_collection(
-                    collection_name=self.collection,
-                    vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
-                )
-            return True
-        except Exception:
-            return False
-
-    def ensure_payload_indexes(self) -> None:
-        """Ensure payload indexes exist for filtered KB search (avoids slow unfiltered retries)."""
-        if not self.enabled or self._client is None:
-            return
-        try:
-            if not self._client.collection_exists(collection_name=self.collection):
-                return
-        except Exception:
-            return
-        try:
-            from qdrant_client.models import PayloadSchemaType  # type: ignore[import-untyped]
-        except Exception:
-            return
-        index_fields: list[tuple[str, Any]] = [
-            ("sanadi_topic", PayloadSchemaType.KEYWORD),
-            ("content_kind", PayloadSchemaType.KEYWORD),
-            ("source_version", PayloadSchemaType.KEYWORD),
-            ("instrument", PayloadSchemaType.KEYWORD),
-            ("content_type", PayloadSchemaType.KEYWORD),
-        ]
-        if not settings.psychology_kb_english_only:
-            index_fields.insert(0, ("language", PayloadSchemaType.KEYWORD))
-        for field_name, schema in index_fields:
-            try:
-                self._client.create_payload_index(
-                    collection_name=self.collection,
-                    field_name=field_name,
-                    field_schema=schema,
-                )
-            except Exception:
-                logger.debug(
-                    "KB payload index not created (%s.%s); may already exist",
-                    self.collection,
-                    field_name,
-                    exc_info=True,
-                )
+    @property
+    def enabled(self) -> bool:
+        return get_connection_pool() is not None
 
     def reindex_sources(self) -> dict[str, Any]:
         """
@@ -251,22 +207,19 @@ class QdrantKnowledgeBase:
             "sanadi_md_chunks": 0,
             "sanadi_kb_markdown_used": False,
         }
-        if not self.enabled or self._client is None:
-            return empty
-        if not self.ensure_collection():
+        pool = get_connection_pool()
+        if pool is None:
             return empty
         try:
-            from qdrant_client.models import PointStruct  # type: ignore
-
-            # (id, text, payload) specs; embedded together below. Indexing uses llm.embed directly so a
-            # gateway failure aborts the rebuild instead of storing hash vectors in a 1536-dim collection.
+            # (key, text, payload) specs; embedded together below. Indexing uses llm.embed directly so a
+            # gateway failure aborts the rebuild before the table is touched, instead of storing hash vectors.
             manifest_specs: list[tuple[Any, str, dict[str, Any]]] = []
             for source in SOURCES:
                 content = f"{source.name}. {source.notes}. Source: {source.url}"
                 for chunk in chunk_manifest_stub(content):
                     manifest_specs.append(
                         (
-                            stable_point_id("manifest_stub", source.name, chunk),
+                            stable_chunk_key("manifest_stub", source.name, chunk),
                             chunk,
                             {
                                 "source": source.name,
@@ -327,7 +280,7 @@ class QdrantKnowledgeBase:
                         )
                         pdf_specs.append(
                             (
-                                stable_point_id("sanadi_md", rel, cid, chunk),
+                                stable_chunk_key("sanadi_md", rel, cid, chunk),
                                 chunk,
                                 {**payload, **_payload_freshness_fields()},
                             )
@@ -348,20 +301,54 @@ class QdrantKnowledgeBase:
             vectors = (
                 llm.embed([text for _, text, _ in specs], user_id=None, feature="kb_embed") if specs else []
             )
-            points = [
-                PointStruct(id=pid, vector=vec, payload=pl) for (pid, _, pl), vec in zip(specs, vectors)
-            ]
-            manifest_points = points[: len(manifest_specs)]
-            pdf_points = points[len(manifest_specs) :]
-            all_points = points
-            if all_points:
-                self._client.upsert(collection_name=self.collection, points=all_points)
-            _maybe_write_reindex_audit(len(all_points))
+            manifest_count = len(manifest_specs)
+            keys = [key for key, _, _ in specs]
+            # One transaction: upsert every chunk, then prune rows that are no longer in the source.
+            with pool.connection() as conn, conn.cursor() as cur:
+                for (key, _, pl), vec in zip(specs, vectors):
+                    cur.execute(
+                        """
+                        INSERT INTO psychology_knowledgechunk
+                        (chunk_key, text, embedding, source, category, url, language, content_kind, chunk_id,
+                        sanadi_topic, section_index, section_title, instrument, content_type, source_version,
+                        ingested_at)
+                        VALUES (%s, %s, %s::vector, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (chunk_key) DO UPDATE SET
+                        text = EXCLUDED.text, embedding = EXCLUDED.embedding, source = EXCLUDED.source,
+                        category = EXCLUDED.category, url = EXCLUDED.url, language = EXCLUDED.language,
+                        content_kind = EXCLUDED.content_kind, chunk_id = EXCLUDED.chunk_id,
+                        sanadi_topic = EXCLUDED.sanadi_topic, section_index = EXCLUDED.section_index,
+                        section_title = EXCLUDED.section_title, instrument = EXCLUDED.instrument,
+                        content_type = EXCLUDED.content_type, source_version = EXCLUDED.source_version,
+                        ingested_at = EXCLUDED.ingested_at
+                        """,
+                        (
+                            key,
+                            pl["text"],
+                            vector_literal(vec),
+                            # NOT NULL text columns: a missing value must be "", never NULL.
+                            pl.get("source") or "",
+                            pl.get("category") or "",
+                            pl.get("url") or "",
+                            pl.get("language") or "en",
+                            pl.get("content_kind") or "",
+                            pl.get("chunk_id") or "",
+                            pl.get("sanadi_topic") or "",
+                            _coerce_int(pl.get("section_index"), default=-1),
+                            pl.get("section_title") or "",
+                            pl.get("instrument") or "",
+                            pl.get("content_type") or "",
+                            pl.get("source_version") or "",
+                            pl["ingested_at"],
+                        ),
+                    )
+                cur.execute("DELETE FROM psychology_knowledgechunk WHERE NOT (chunk_key = ANY(%s))", (keys,))
+            _maybe_write_reindex_audit(len(specs))
 
             return {
-                "indexed_chunks": len(all_points),
-                "manifest_chunks": len(manifest_points),
-                "pdf_chunks": len(pdf_points),
+                "indexed_chunks": len(specs),
+                "manifest_chunks": manifest_count,
+                "pdf_chunks": len(pdf_specs),
                 "pdf_files_seen": 1 if sanadi_kb_markdown_used else 0,
                 "pdf_files_indexed": pdf_files_indexed,
                 "sanadi_md_chunks": sanadi_md_chunks,
@@ -370,7 +357,7 @@ class QdrantKnowledgeBase:
                 "source_version": settings.psychology_kb_source_version,
             }
         except Exception as exc:
-            logger.exception("Qdrant reindex failed: %s", exc)
+            logger.warning("KB reindex failed: %s", type(exc).__name__)
             return empty
 
     @staticmethod
@@ -433,7 +420,7 @@ class QdrantKnowledgeBase:
             lexical = 0.0
             if q_tokens and d_tokens:
                 lexical = len(q_tokens.intersection(d_tokens)) / max(1, len(q_tokens))
-            # Qdrant similarity is our current neural relevance proxy.
+            # Cosine similarity is our current neural relevance proxy.
             vector_score = float(getattr(hit, "score", 0.0) or 0.0)
             category = str(payload.get("category", ""))
             category_raw = self._category_priority(category)
@@ -484,104 +471,49 @@ class QdrantKnowledgeBase:
         mental_state: MentalState | str | None = None,
         user_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        if not self.enabled or self._client is None or not query.strip():
+        pool = get_connection_pool()
+        if pool is None or not query.strip():
             return []
         started = time.perf_counter()
         try:
-            from qdrant_client.models import FieldCondition, Filter, MatchValue, Range  # type: ignore
-
-            must: list[Any] = []
-            if not settings.psychology_kb_english_only and language and language != "mixed":
-                must.append(
-                    Filter(
-                        should=[
-                            FieldCondition(key="language", match=MatchValue(value=language)),
-                            FieldCondition(key="language", match=MatchValue(value="en")),
-                        ]
-                    )
-                )
-            if source_version and source_version.strip():
-                must.append(FieldCondition(key="source_version", match=MatchValue(value=source_version.strip())))
-            if min_ingested_at_iso and min_ingested_at_iso.strip():
-                must.append(FieldCondition(key="ingested_at", range=Range(gte=min_ingested_at_iso.strip())))
-
-            query_filter: Any = Filter(must=must) if must else None
-
+            lang = language if not settings.psychology_kb_english_only and language and language != "mixed" else None
+            version = source_version.strip() if source_version and source_version.strip() else None
+            min_at = _parse_ts(min_ingested_at_iso)
             recall = max(settings.psychology_kb_recall_limit, limit * 4)
-            query_vector = self._embed_text(query, user_id=user_id)
-            target_dim = self._collection_vector_size() or len(query_vector)
-            if target_dim > 0 and len(query_vector) != target_dim:
-                logger.error(
-                    "Qdrant collection %s has vector size %s but embeddings are size %s; "
-                    "retrieval is degraded to hash vectors. Rebuild the KB collection with "
-                    "`python scripts/embed_psychology_qdrant.py`",
-                    self.collection,
-                    target_dim,
-                    len(query_vector),
+            literal = vector_literal(self._embed_text(query, user_id=user_id))
+            with pool.connection() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT source, category, url, language, text, content_kind, chunk_id, sanadi_topic,
+                    section_index, section_title, instrument, content_type, source_version, ingested_at,
+                    1 - (embedding <=> %(q)s::vector) AS score
+                    FROM psychology_knowledgechunk
+                    WHERE (%(lang)s::text IS NULL OR language IN (%(lang)s::text, 'en'))
+                    AND (%(version)s::text IS NULL OR source_version = %(version)s::text)
+                    AND (%(min_at)s::timestamptz IS NULL OR ingested_at >= %(min_at)s::timestamptz)
+                    ORDER BY embedding <=> %(q)s::vector
+                    LIMIT %(recall)s
+                    """,
+                    {"q": literal, "lang": lang, "version": version, "min_at": min_at, "recall": recall},
                 )
-                # Keep retrieval alive for existing collections with older dimensions.
-                query_vector = self._fallback_embed_text(query, size=target_dim)
-            hits: list[Any] = []
-            try:
-                if hasattr(self._client, "search"):
-                    # Legacy qdrant-client API.
-                    hits = list(
-                        self._client.search(
-                            collection_name=self.collection,
-                            query_vector=query_vector,
-                            query_filter=query_filter,
-                            limit=recall,
-                            with_payload=True,
-                        )
-                    )
-                elif hasattr(self._client, "query_points"):
-                    # qdrant-client >=1.10 switched to query_points().
-                    result = self._client.query_points(
-                        collection_name=self.collection,
-                        query=query_vector,
-                        query_filter=query_filter,
-                        limit=recall,
-                        with_payload=True,
-                    )
-                    points = getattr(result, "points", None)
-                    if isinstance(points, list):
-                        hits = points
-            except Exception as exc:
-                # Some Qdrant clusters require a payload index for filtered search.
-                # If language index is missing, retry without filter instead of failing closed.
-                if query_filter is not None and "Index required but not found" in str(exc):
-                    logger.warning(
-                        "Qdrant filtered search unavailable (missing payload index); retrying without filters: %s",
-                        exc,
-                    )
-                    if hasattr(self._client, "search"):
-                        hits = list(
-                            self._client.search(
-                                collection_name=self.collection,
-                                query_vector=query_vector,
-                                limit=recall,
-                                with_payload=True,
-                            )
-                        )
-                    elif hasattr(self._client, "query_points"):
-                        result = self._client.query_points(
-                            collection_name=self.collection,
-                            query=query_vector,
-                            limit=recall,
-                            with_payload=True,
-                        )
-                        points = getattr(result, "points", None)
-                        if isinstance(points, list):
-                            hits = points
-                else:
-                    raise
+                rows = cur.fetchall()
+            keys = (
+                "source", "category", "url", "language", "text", "content_kind", "chunk_id", "sanadi_topic",
+                "section_index", "section_title", "instrument", "content_type", "source_version", "ingested_at",
+            )
+            hits = []
+            for *values, score in rows:
+                payload = dict(zip(keys, values))
+                payload["ingested_at"] = payload["ingested_at"].isoformat()
+                hits.append(SimpleNamespace(payload=payload, score=score))
             cap = settings.psychology_kb_final_limit_cap
             final_limit = min(max(limit, 1), cap)
             ms_norm = coerce_mental_state_for_kb(mental_state)
             return self._rerank_hits(query, hits, final_limit, mental_state_normalized=ms_norm)
         except llm.AIQuotaExceeded:
             raise
-        except Exception:
+        except Exception as exc:  # log the type only: the query is patient text
+            logger.warning("KB search failed: %s", type(exc).__name__)
             return []
         finally:
             self._search_latencies_ms.append((time.perf_counter() - started) * 1000.0)
@@ -592,23 +524,23 @@ class QdrantKnowledgeBase:
         if audit_path.exists():
             last_ingestion_at = datetime.fromtimestamp(audit_path.stat().st_mtime, tz=timezone.utc).isoformat()
 
-        vector_count = 0
-        if self.enabled and self._client is not None:
+        chunk_count = 0
+        pool = get_connection_pool()
+        if pool is not None:
             try:
-                info = self._client.get_collection(collection_name=self.collection)
-                points = getattr(info, "points_count", 0) or 0
-                vector_count = int(points)
-            except Exception:
-                vector_count = 0
+                with pool.connection() as conn, conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM psychology_knowledgechunk")
+                    chunk_count = int(cur.fetchone()[0])
+            except Exception as exc:
+                logger.warning("KB chunk count failed: %s", type(exc).__name__)
 
         p50 = round(median(self._search_latencies_ms), 2) if self._search_latencies_ms else None
         return {
-            "qdrant_enabled": self.enabled,
-            "collection": self.collection,
-            "collection_points": vector_count,
+            "kb_ready": self.enabled,
+            "chunk_count": chunk_count,
             "last_ingestion_timestamp": last_ingestion_at,
             "retrieval_latency_ms_p50": p50,
-            "language_qdrant_filter_enabled": not settings.psychology_kb_english_only,
+            "language_filter_enabled": not settings.psychology_kb_english_only,
             "configured_source_version": settings.psychology_kb_source_version,
             "rerank_weights": {
                 "vector": settings.psychology_kb_rerank_vector_weight,
@@ -637,21 +569,6 @@ class QdrantKnowledgeBase:
             logger.warning("Embedding gateway unavailable; using hash fallback vector: %s", exc)
             return self._fallback_embed_text(text, size=self.vector_size)
 
-    def _collection_vector_size(self) -> int | None:
-        if not self.enabled or self._client is None:
-            return None
-        try:
-            info = self._client.get_collection(collection_name=self.collection)
-            config = getattr(info, "config", None)
-            params = getattr(config, "params", None)
-            vectors = getattr(params, "vectors", None)
-            size = getattr(vectors, "size", None)
-            if isinstance(size, int) and size > 0:
-                return size
-        except Exception:
-            return None
-        return None
-
     def _fallback_embed_text(self, text: str, size: int) -> list[float]:
         # Deterministic fallback embeddings keep retrieval operational if model load fails.
         import hashlib
@@ -668,11 +585,11 @@ class QdrantKnowledgeBase:
         return [x / norm for x in vec]
 
 
-_kb_singleton: QdrantKnowledgeBase | None = None
+_kb_singleton: KnowledgeBase | None = None
 
 
-def get_knowledge_base() -> QdrantKnowledgeBase:
+def get_knowledge_base() -> KnowledgeBase:
     global _kb_singleton
     if _kb_singleton is None:
-        _kb_singleton = QdrantKnowledgeBase()
+        _kb_singleton = KnowledgeBase()
     return _kb_singleton

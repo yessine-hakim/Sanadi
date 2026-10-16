@@ -45,7 +45,7 @@ def resolve_sanadi_kb_markdown_path() -> Path | None:
 
 
 def sanadi_kb_document_meta(rel_path_posix: str) -> dict[str, Any]:
-    """Qdrant payload metadata for markdown KB chunks (parallel shape to `pdf_document_meta`)."""
+    """Metadata stored with markdown KB chunks (parallel shape to `pdf_document_meta`)."""
     return {
         "source": "Sanadi Clinical Knowledge Base",
         "category": "sanadi_clinical_kb",
@@ -56,10 +56,9 @@ def sanadi_kb_document_meta(rel_path_posix: str) -> dict[str, Any]:
     }
 
 
-def stable_point_id(*parts: str) -> int:
-    """Deterministic Qdrant point id in [0, 2**63 - 1]."""
-    h = hashlib.sha256("|".join(parts).encode("utf-8")).digest()
-    return int.from_bytes(h[:8], "big", signed=False) % (2**63)
+def stable_chunk_key(*parts: str) -> str:
+    """Deterministic 64-char key (sha256 hex) identifying a knowledge-base chunk."""
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
 
 
 def _category_for_relative_path(rel: str) -> str:

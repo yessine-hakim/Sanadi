@@ -17,34 +17,16 @@ _startup_log = logging.getLogger("fastapi_ai.startup")
 
 
 def _warm_psychology_caches_sync() -> None:
-    """Preload embeddings + indexes + local text pipelines so Sanadi's first message is responsive."""
+    """Preload embeddings + local text pipelines so Sanadi's first message is responsive."""
     try:
         from psychology.knowledge_ingestion import get_knowledge_base
 
         kb = get_knowledge_base()
-        if kb.enabled and kb._client is not None:
+        if kb.enabled:
             try:
-                if kb._client.collection_exists(collection_name=kb.collection):
-                    kb.ensure_payload_indexes()
-            except Exception:
-                _startup_log.debug("psychology KB index ensure skipped", exc_info=True)
-            try:
-                kb.search("__warmup__", language=None, limit=1)
+                kb.search("__warmup__", language=None, limit=1)  # also warms the embedder
             except Exception:
                 _startup_log.debug("psychology KB embed warm skipped", exc_info=True)
-
-        try:
-            from psychology.patient_memory import QdrantPatientMemoryStore
-
-            mem = QdrantPatientMemoryStore()
-            if mem.enabled and mem._client is not None:
-                try:
-                    if mem._client.collection_exists(collection_name=mem.collection):
-                        mem.ensure_payload_indexes()
-                except Exception:
-                    _startup_log.debug("psychology patient memory index ensure skipped", exc_info=True)
-        except Exception:
-            _startup_log.debug("psychology patient memory warm skipped", exc_info=True)
 
         from psychology.router import service as psychology_service_instance
 
@@ -140,5 +122,5 @@ def health_psychology() -> dict:
     kb = get_knowledge_base()
     return {
         "postgres_pool": pool is not None,
-        "qdrant_cbt": bool(getattr(kb, "enabled", False)),
+        "kb_ready": kb.enabled,
     }
