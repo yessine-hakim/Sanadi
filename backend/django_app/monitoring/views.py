@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.recording import record_scope_access
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.models import PatientCaregiverLink, User, UserRole
@@ -226,6 +227,7 @@ class DashboardOverviewView(APIView):
             return Response({"detail": "Doctor access required"}, status=status.HTTP_403_FORBIDDEN)
 
         patient_ids = patient_ids_for_doctor(request.user)
+        record_scope_access(request.user, patient_ids)
         if not patient_ids:
             return Response({"stats": {}, "trend": [], "recent_patients": []})
 

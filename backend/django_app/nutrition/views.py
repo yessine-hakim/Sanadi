@@ -373,12 +373,9 @@ class WellnessPlanDetailView(APIView):
 
     @extend_schema(responses=WellnessPlanSerializer)
     def get(self, request, pk):
-        patient_ids, error = _resolve_patient_scope(request.user, None)
-        if error is not None:
-            return error
-        try:
-            plan = WeeklyWellnessPlan.objects.get(pk=pk, patient_id__in=patient_ids)
-        except WeeklyWellnessPlan.DoesNotExist:
+        plan = WeeklyWellnessPlan.objects.filter(pk=pk).first()
+        # The chokepoint records the plan's patient only (a denial answers 404 so existence stays hidden).
+        if plan is None or not can_access_patient_documents(request.user, plan.patient_id):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(_serialize_wellness_plan(plan))
 

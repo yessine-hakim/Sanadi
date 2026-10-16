@@ -6,12 +6,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from clinical.models import ClinicalCaseReview, CrisisEscalation, ImagingAnalysis
+from audit.recording import record_scope_access
 from users.doctor_scope import patient_ids_for_doctor
 from monitoring.models import RiskAssessment
 
 
 def _assigned_patient_ids(user) -> list[int]:
-    return patient_ids_for_doctor(user)
+    ids = patient_ids_for_doctor(user)
+    record_scope_access(user, ids)
+    return ids
 
 
 class ClinicalSummaryView(APIView):

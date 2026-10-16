@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,6 +14,7 @@ from audit.middleware import AuditContextMiddleware
 from audit.models import AuditEvent
 from audit.recording import action_for, record_access, request_context
 from documents.models import MedicalDocument
+from nutrition.models import WeeklyWellnessPlan
 from users.access import can_access_patient_documents, resolve_patient_scope
 from users.models import DoctorProfile, PatientCaregiverLink, PatientDoctorLink
 
@@ -157,6 +159,19 @@ class ScopeTests(RecordingTestBase):
         resolve_patient_scope(self.doctor, None)
         self.assertEqual(self.rows(), [])
 
+    def test_explicit_id_denial_is_recorded(self):
+        ids, error = self.scope(self.doctor, str(self.other.pk))
+        self.assertIsNone(ids)
+        self.assertEqual(error.status_code, 403)
+        (row,) = self.rows()
+        self.assertEqual((row.actor_id, row.patient_id, row.outcome), (self.doctor.pk, self.other.pk, "denied"))
+
+    def test_empty_doctor_scope_writes_nothing(self):
+        lonely = User.objects.create_user(username="lonely-doc", password="x", role="doctor")
+        DoctorProfile.objects.create(user=lonely, is_verified=True)
+        self.assertEqual(self.scope(lonely, None), ([], None))
+        self.assertEqual(self.rows(), [])
+
 
 class FailOpenTests(RecordingTestBase):
     def test_a_raising_writer_does_not_change_the_answer(self):
@@ -233,3 +248,85 @@ class MiddlewareTests(RecordingTestBase):
             (row.actor_id, row.patient_id, row.action, row.resource, row.outcome),
             (self.doctor.pk, self.patient.pk, "view", "documents-detail", "allowed"),
         )
+
+
+class DoctorScopeViewTests(RecordingTestBase):
+    """Views that read the doctor's whole scope directly (not through resolve_patient_scope) still record it."""
+
+    CLINICAL = ("clinical-summary", "clinical-priorities", "clinical-imaging-queue", "clinical-preconsultation")
+    URLS = {
+        "clinical-summary": "/api/v1/clinical/summary",
+        "clinical-priorities": "/api/v1/clinical/priorities",
+        "clinical-imaging-queue": "/api/v1/clinical/imaging-queue",
+        "clinical-preconsultation": "/api/v1/clinical/preconsultation",
+        "dashboard-overview": "/api/v1/dashboard/overview",
+    }
+
+    def setUp(self):
+        super().setUp()
+        PatientDoctorLink.objects.create(patient=self.other, doctor=self.doctor)
+
+    def get(self, user, name):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client.get(self.URLS[name])
+
+    def test_doctor_reads_write_one_row_per_patient(self):
+        for name in self.URLS:
+            with self.subTest(view=name):
+                AuditEvent.objects.all().delete()
+                self.assertEqual(self.get(self.doctor, name).status_code, 200)
+                rows = self.rows()
+                self.assertEqual(sorted(r.patient_id for r in rows), sorted([self.patient.pk, self.other.pk]))
+                self.assertEqual({(r.actor_id, r.action, r.resource, r.outcome) for r in rows}, {(self.doctor.pk, "view", name, "allowed")})
+
+    def test_other_roles_write_nothing_from_this_path(self):
+        for user in (self.patient, self.caregiver):
+            for name in self.URLS:
+                with self.subTest(role=user.role, view=name):
+                    self.get(user, name)
+                    self.assertEqual(self.rows(), [])
+
+    def test_doctor_without_patients_writes_nothing(self):
+        lonely = User.objects.create_user(username="lonely-doc", password="x", role="doctor")
+        DoctorProfile.objects.create(user=lonely, is_verified=True)
+        for name in self.URLS:
+            with self.subTest(view=name):
+                self.assertEqual(self.get(lonely, name).status_code, 200)
+                self.assertEqual(self.rows(), [])
+
+
+class WellnessPlanDetailTests(RecordingTestBase):
+    def setUp(self):
+        super().setUp()
+        PatientDoctorLink.objects.create(patient=self.other, doctor=self.doctor)
+        self.plan = WeeklyWellnessPlan.objects.create(
+            patient=self.patient, week_start=date(2026, 10, 12), status=WeeklyWellnessPlan.Status.READY
+        )
+
+    def get(self, user):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client.get(f"/api/v1/nutrition/wellness-plan/{self.plan.pk}")
+
+    def test_a_third_party_records_only_the_plans_patient(self):
+        for user in (self.doctor, self.caregiver):
+            with self.subTest(role=user.role):
+                AuditEvent.objects.all().delete()
+                self.assertEqual(self.get(user).status_code, 200)
+                (row,) = self.rows()
+                self.assertEqual(
+                    (row.actor_id, row.patient_id, row.resource, row.outcome),
+                    (user.pk, self.patient.pk, "wellness-plan-detail", "allowed"),
+                )
+
+    def test_the_patient_reading_their_own_plan_writes_nothing(self):
+        self.assertEqual(self.get(self.patient).status_code, 200)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_plan_outside_the_scope_is_not_found_and_denied(self):
+        outsider = User.objects.create_user(username="out-doc", password="x", role="doctor")
+        DoctorProfile.objects.create(user=outsider, is_verified=True)
+        self.assertEqual(self.get(outsider).status_code, 404)
+        (row,) = self.rows()
+        self.assertEqual((row.actor_id, row.patient_id, row.outcome), (outsider.pk, self.patient.pk, "denied"))
