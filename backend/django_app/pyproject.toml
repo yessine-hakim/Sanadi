@@ -17,6 +17,7 @@ dependencies = [
     "whitenoise>=6.7",
     "celery[redis]>=5.4",
     "drf-spectacular>=0.30",
+    "cryptography>=50.0.2",
 ]
 
 [dependency-groups]

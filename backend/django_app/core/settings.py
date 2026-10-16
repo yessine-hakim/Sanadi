@@ -6,9 +6,13 @@ import dj_database_url
 from celery.schedules import crontab
 from dotenv import load_dotenv
 
+from core.jwt_keys import load_jwt_config
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Real environment variables win; backend/.env only fills in what is not already set.
 load_dotenv(BASE_DIR.parent / ".env")
+# Django-only signing key; FastAPI never reads this file.
+load_dotenv(BASE_DIR.parent / "jwt-private.env")
 
 
 def _parse_frontend_origins():
@@ -29,6 +33,7 @@ def _parse_frontend_origins():
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-secret")
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
+JWT_KEY_CONFIG = load_jwt_config(os.environ, DEBUG)
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
@@ -187,8 +192,9 @@ SPECTACULAR_SETTINGS = {
 }
 
 SIMPLE_JWT = {
-    "SIGNING_KEY": os.getenv("JWT_SHARED_SECRET", SECRET_KEY),
-    "ALGORITHM": "HS256",
+    "ALGORITHM": "EdDSA",
+    "SIGNING_KEY": JWT_KEY_CONFIG.private_pem.decode(),
+    "VERIFYING_KEY": JWT_KEY_CONFIG.public_pems[JWT_KEY_CONFIG.key_id].decode(),
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,

@@ -12,8 +12,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone as django_timezone
 from django.utils.dateparse import parse_date
-import jwt
 
+
+from core import jwt_backend
 from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from core.ai_tasks import is_transient
 from documents.models import MedicalDocument
@@ -207,14 +208,10 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
 
 def _get_service_token(user_id: int) -> str:
     """Generate a short-lived JWT for service-to-service communication."""
-    secret = settings.SIMPLE_JWT["SIGNING_KEY"]
-    payload = {
-        "user_id": user_id,
-        "role": "patient", # Elevation for processing
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
-        "iat": datetime.now(timezone.utc),
-    }
-    return jwt.encode(payload, secret, algorithm="HS256")
+    now = datetime.now(timezone.utc)
+    return jwt_backend.sign(
+        {"user_id": user_id, "role": "service", "exp": now + timedelta(minutes=5), "iat": now}
+    )
 
 
 def store_upload(doc: MedicalDocument, file_bytes: bytes, mime_type: str) -> None:
