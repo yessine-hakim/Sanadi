@@ -11,7 +11,7 @@ cd "$ROOT"
 copies=(
   "backend/.env.demo:sanadi/backend/.env"
   "backend/litellm.env:sanadi/backend/litellm.env"
-  "litellm_config.yaml:sanadi/litellm_config.yaml"
+  "backend/litellm_config.yaml:sanadi/backend/litellm_config.yaml"
 )
 
 for pair in "${copies[@]}"; do

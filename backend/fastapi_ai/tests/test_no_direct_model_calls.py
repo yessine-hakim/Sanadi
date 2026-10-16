@@ -85,7 +85,7 @@ REMOVED = re.compile(
 )
 GROQ = re.compile("groq", re.IGNORECASE)
 SCAN_ROOTS = ("backend/", "frontend/", ".github/")
-SCAN_ROOT_FILES = ("README.md", "Makefile", "Caddyfile", "litellm_config.yaml.example")
+SCAN_ROOT_FILES = ("README.md", "Makefile", "Caddyfile")  # backend/litellm_config.yaml.example is under SCAN_ROOTS
 SKIP_PARTS = {"node_modules", ".next", "public"}
 SKIP_NAMES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "poetry.lock"}
 # Paths allowed to spell the terms (posix, relative to the repo root).

@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
-      - ./litellm_config.yaml:/app/config.yaml:ro
+      - ./backend/litellm_config.yaml:/app/config.yaml:ro
     env_file:
       - ./backend/litellm.env
     ports:

@@ -9,7 +9,7 @@ COMPOSE_FILES = ["docker-compose.yml", "docker-compose.demo.yml"]
 
 
 def _example() -> dict:
-    return yaml.safe_load((ROOT / "litellm_config.yaml.example").read_text(encoding="utf-8"))
+    return yaml.safe_load((ROOT / "backend" / "litellm_config.yaml.example").read_text(encoding="utf-8"))
 
 
 def test_example_defines_every_alias_the_code_uses():
