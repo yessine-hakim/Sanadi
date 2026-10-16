@@ -96,7 +96,7 @@ function makePlan(overrides: Partial<WeeklyWellnessPlan> = {}): WeeklyWellnessPl
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => vi.resetAllMocks())
 
 describe('isPlanPending', () => {
   it('is true while the plan is pending', () => expect(isPlanPending(makePlan({ status: 'pending' }))).toBe(true))
@@ -277,5 +277,44 @@ describe('setItemStatusOptions', () => {
     reject(new Error('500'))
     await expect(done).rejects.toThrow('500')
     expect(cachedPlan(client)).toEqual(before)
+  })
+
+  it('rolls back only the failed item and keeps a concurrent optimistic change to another item', async () => {
+    const client = newClient()
+    seed(client)
+    let rejectMeal!: (e: Error) => void
+    let resolveExercise!: (v: { id: number; status: 'skipped' }) => void
+    vi.mocked(updateMealStatus).mockReturnValue(new Promise((_, r) => (rejectMeal = r)))
+    vi.mocked(updateExerciseStatus).mockReturnValue(new Promise((r) => (resolveExercise = r)))
+    const meal = new MutationObserver(client, setItemStatusOptions(client, 'p1')).mutate({
+      kind: 'meal',
+      id: 10,
+      status: 'completed',
+    })
+    const exercise = new MutationObserver(client, setItemStatusOptions(client, 'p1')).mutate({
+      kind: 'exercise',
+      id: 20,
+      status: 'skipped',
+    })
+    await vi.waitFor(() => {
+      expect(cachedPlan(client)?.days[0].meals[0].status).toBe('completed')
+      expect(cachedPlan(client)?.days[0].exercise_sessions[0].status).toBe('skipped')
+    })
+    rejectMeal(new Error('500'))
+    await expect(meal).rejects.toThrow('500')
+    expect(cachedPlan(client)?.days[0].meals[0].status).toBe('planned')
+    expect(cachedPlan(client)?.days[0].exercise_sessions[0].status).toBe('skipped')
+    resolveExercise({ id: 20, status: 'skipped' })
+    await exercise
+  })
+
+  it('leaves a null current plan alone when the request fails', async () => {
+    const client = newClient()
+    client.setQueryData(wellnessKeys.current('p1'), null)
+    vi.mocked(updateMealStatus).mockRejectedValue(new Error('500'))
+    await expect(
+      new MutationObserver(client, setItemStatusOptions(client, 'p1')).mutate({ kind: 'meal', id: 10, status: 'completed' }),
+    ).rejects.toThrow('500')
+    expect(client.getQueryData(wellnessKeys.current('p1'))).toBeNull()
   })
 })

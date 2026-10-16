@@ -98,16 +98,21 @@ export const setItemStatusOptions = (client: QueryClient, patientId: string) => 
   onMutate: async (v: ItemStatusVars) => {
     const key = wellnessKeys.current(patientId)
     await client.cancelQueries({ queryKey: key })
-    const previous = client.getQueryData<WeeklyWellnessPlan | null>(key)
-    if (previous) client.setQueryData(key, applyItemStatus(previous, v.kind, v.id, v.status))
-    return { previous }
+    const plan = client.getQueryData<WeeklyWellnessPlan | null>(key)
+    if (!plan) return { previousStatus: undefined }
+    const items = plan.days.flatMap((d): { id: number; status: ItemStatus }[] =>
+      v.kind === 'meal' ? d.meals : d.exercise_sessions,
+    )
+    client.setQueryData(key, applyItemStatus(plan, v.kind, v.id, v.status))
+    return { previousStatus: items.find((i) => i.id === v.id)?.status }
   },
-  onError: (
-    _error: Error,
-    _v: ItemStatusVars,
-    context: { previous: WeeklyWellnessPlan | null | undefined } | undefined,
-  ) => {
-    client.setQueryData(wellnessKeys.current(patientId), context?.previous)
+  // Reverts only this item: a snapshot of the whole plan would undo concurrent toggles on other items.
+  onError: (_error: Error, v: ItemStatusVars, context: { previousStatus: ItemStatus | undefined } | undefined) => {
+    const { previousStatus } = context ?? {}
+    if (previousStatus === undefined) return
+    client.setQueryData<WeeklyWellnessPlan | null>(wellnessKeys.current(patientId), (plan) =>
+      plan ? applyItemStatus(plan, v.kind, v.id, previousStatus) : plan,
+    )
   },
 })
 
@@ -115,6 +120,7 @@ export function useCurrentWellnessPlan(patientId: string | undefined) {
   return useQuery({ ...currentPlanQueryOptions(patientId ?? ''), enabled: Boolean(patientId) })
 }
 
+// For the just-generated or regenerated plan: its final result is written to the current-plan cache.
 export function useWellnessPlan(id: number | null, patientId: string | undefined) {
   const client = useQueryClient()
   return useQuery({ ...planQueryOptions(client, id ?? -1, patientId), enabled: id !== null })

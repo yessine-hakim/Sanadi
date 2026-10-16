@@ -27,10 +27,12 @@ export const documentQueryOptions = (id: string) => ({
 
 export const uploadDocumentOptions = (client: QueryClient, patientId: string) => ({
   mutationFn: (file: File) => uploadDocument(patientId, file),
-  onSuccess: (doc: MedicalDocumentRow) => {
+  onSuccess: async (doc: MedicalDocumentRow) => {
     client.setQueryData(documentKeys.detail(doc.id), doc)
+    // A list fetch started before the upload would otherwise land after it and drop the new row.
+    await client.cancelQueries({ queryKey: documentKeys.list(patientId) })
     client.setQueryData<DocumentList>(documentKeys.list(patientId), (old) =>
-      old ? { items: [doc, ...old.items], total: old.total + 1 } : old,
+      old && !old.items.some((d) => d.id === doc.id) ? { items: [doc, ...old.items], total: old.total + 1 } : old,
     )
   },
 })
