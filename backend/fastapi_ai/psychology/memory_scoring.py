@@ -16,7 +16,7 @@ class MemoryScoreParams:
 
 
 def cosine_hit_score(hit: object) -> float:
-    """Normalize Qdrant hit score to [0, 1]; cosine collections usually return similarity in [0,1]."""
+    """Normalize a cosine-similarity hit score to [0, 1]."""
     score = getattr(hit, "score", None)
     if score is None:
         return 0.0

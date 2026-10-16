@@ -2594,9 +2594,9 @@ export interface operations {
                 q: string;
                 language?: string | null;
                 limit?: number;
-                /** @description When set, only chunks with this payload `source_version` (requires Qdrant payload index). */
+                /** @description When set, only chunks with this `source_version`. */
                 source_version?: string | null;
-                /** @description ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`). */
+                /** @description ISO-8601 lower bound on `ingested_at`; an unparseable value is ignored. */
                 min_ingested_at?: string | null;
             };
             header?: never;

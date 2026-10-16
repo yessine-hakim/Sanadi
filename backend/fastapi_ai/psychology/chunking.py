@@ -265,7 +265,7 @@ def _strip_sanadi_kb_trailer(text: str) -> str:
 
 def sanadi_section_topic(section_index: int) -> str:
     """
-    Coarse clinical bucket for filtering / analytics (indexed in Qdrant when present).
+    Coarse clinical bucket for filtering / analytics (stored with each chunk).
 
     Mirrors the structure of `sanadi_knowledge_base.md`: concept → instruments → interventions → systems → adjuncts.
     """

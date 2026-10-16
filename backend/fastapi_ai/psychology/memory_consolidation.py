@@ -60,7 +60,7 @@ def run_session_consolidation(
     existing_semantic: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None, bool, str | None]:
     """
-    Returns (episodic_chunk_dicts_for_qdrant, merged_semantic_dict_or_none, requires_review, review_reason).
+    Returns (episodic_chunk_dicts, merged_semantic_dict_or_none, requires_review, review_reason).
     merged_semantic is None when consolidation is off or the LLM call failed (caller uses raw blob fallback).
     """
     if getattr(settings, "mem0_enabled", False):

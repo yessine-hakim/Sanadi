@@ -36,10 +36,6 @@ class Settings(BaseSettings):
     llm_model_transcribe: str = "sanadi-transcribe"
     # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
     ai_daily_token_cap_per_user: int = 200000
-    qdrant_url: str = ""
-    qdrant_api_key: str = ""
-    qdrant_collection_cbt: str = "cbt_knowledge"
-    qdrant_collection_memory: str = "patient_memory"
     # Must match the embedding model output (text-embedding-3-small = 1536).
     embedding_dimensions: int = 1536
     # Hugging Face repo id for local ViT FER weights (`transformers`); also model id when face HF Inference is enabled.
@@ -76,14 +72,14 @@ class Settings(BaseSettings):
     # Absolute path to KB assets; empty = `<repo>/psychology data` (Sanadi markdown; see `psychology/pdf_kb.py`).
     psychology_data_dir: str = ""
 
-    # Psychology CBT KB (Qdrant): chunk versioning & hybrid rerank (bump after switching corpus / reindex).
+    # Psychology CBT KB (Postgres pgvector table): chunk versioning & hybrid rerank (bump after switching corpus / reindex).
     psychology_kb_source_version: str = "3"
     # Sanadi markdown (`sanadi_knowledge_base.md`): section split + packing (tune with eval retrieval).
     psychology_kb_sanadi_max_section_chars: int = 3400
     psychology_kb_sanadi_markdown_pack_chars: int = 920
     # Hybrid rerank: demote preamble so it steals fewer slots on concrete clinical queries (0–1).
     psychology_kb_preamble_rerank_multiplier: float = 0.82
-    # Multiply score for Qdrant points with content_kind manifest_stub so Sanadi chunks win over source stubs.
+    # Multiply score for chunks with content_kind manifest_stub so Sanadi chunks win over source stubs.
     psychology_kb_manifest_stub_rerank_multiplier: float = 0.38
     # Multiply score when chunk sanadi_topic matches mental-state–preferred buckets (Phase 1 soft routing).
     psychology_kb_mental_state_topic_boost: float = 1.25
@@ -97,11 +93,11 @@ class Settings(BaseSettings):
     psychology_kb_limit_min: int = 2
     psychology_kb_limit_max: int = 8
     psychology_kb_default_limit: int = 5
-    # When true, Qdrant RAG skips `language` payload filters (English-only corpus; no keyword index needed).
+    # When true, KB search skips the `language` filter (English-only corpus).
     psychology_kb_english_only: bool = False
-    # Before Qdrant memory upsert, translate patient-visible strings (FR/ar/darija/mixed sessions) through the AI gateway.
+    # Before a memory is stored, translate patient-visible strings (FR/ar/darija/mixed sessions) through the AI gateway.
     psychology_memory_translate_to_english: bool = True
-    # Episodic retrieval (Qdrant): vector recall then decay + clinical boost rerank
+    # Episodic retrieval (pgvector): vector recall then decay + clinical boost rerank
     psychology_memory_recall_limit: int = 24
     psychology_memory_decay_half_life_days: float = 30.0
     psychology_memory_decay_floor: float = 0.25
@@ -111,7 +107,7 @@ class Settings(BaseSettings):
     psychology_memory_search_limit: int = 5
     # Session-end consolidation → semantic profile + multi-chunk episodic
     psychology_consolidation_enabled: bool = True
-    # When true (Postgres pool only), persist the ended session first and run consolidation + Qdrant upserts after the HTTP response (faster UX).
+    # When true (Postgres pool only), persist the ended session first and run consolidation + memory inserts after the HTTP response (faster UX).
     psychology_consolidation_defer: bool = True
     psychology_consolidation_max_tokens: int = 2800
     psychology_semantic_contradictions_cap: int = 12

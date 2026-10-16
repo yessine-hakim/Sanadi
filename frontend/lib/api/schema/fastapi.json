@@ -3766,7 +3766,7 @@
             }
           },
           {
-            "description": "When set, only chunks with this payload `source_version` (requires Qdrant payload index).",
+            "description": "When set, only chunks with this `source_version`.",
             "in": "query",
             "name": "source_version",
             "required": false,
@@ -3779,12 +3779,12 @@
                   "type": "null"
                 }
               ],
-              "description": "When set, only chunks with this payload `source_version` (requires Qdrant payload index).",
+              "description": "When set, only chunks with this `source_version`.",
               "title": "Source Version"
             }
           },
           {
-            "description": "ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`).",
+            "description": "ISO-8601 lower bound on `ingested_at`; an unparseable value is ignored.",
             "in": "query",
             "name": "min_ingested_at",
             "required": false,
@@ -3797,7 +3797,7 @@
                   "type": "null"
                 }
               ],
-              "description": "ISO-8601 lower bound on `ingested_at` (requires payload index on `ingested_at`).",
+              "description": "ISO-8601 lower bound on `ingested_at`; an unparseable value is ignored.",
               "title": "Min Ingested At"
             }
           }

@@ -1,4 +1,4 @@
-"""Mental-state → Sanadi topic soft-routing helpers used in Qdrant reranking."""
+"""Mental-state → Sanadi topic soft-routing helpers used in KB reranking."""
 
 from __future__ import annotations
 

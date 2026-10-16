@@ -1,4 +1,4 @@
-"""Normalize patient-written memory blobs to English for Qdrant embedding (English corpus)."""
+"""Normalize patient-written memory blobs to English for embedding (English corpus)."""
 
 from __future__ import annotations
 
