@@ -87,6 +87,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Sanadi AI Engine", lifespan=lifespan)
 
+from core.audit import AuditScopeMiddleware
 from core.llm_http import register_ai_error_handlers
 
 register_ai_error_handlers(app)
@@ -109,6 +110,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AuditScopeMiddleware)
 
 app.include_router(agent_router, prefix="/agent", tags=["agent"])
 app.include_router(screening_router)

@@ -4,6 +4,7 @@ import logging
 
 from fastapi import HTTPException, status
 
+from core.audit import record_access
 from core.db import get_connection_pool
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,19 @@ def assert_patient_access(claims: dict, patient_id: int) -> None:
     only touch their own id, and doctors/caregivers need a real (accepted, for
     caregivers) link row -- the JWT role alone is not sufficient, since any
     doctor/caregiver account could otherwise reach any patient's data by id.
+
+    Third-party access and every denial are written to the audit log (core/audit.py).
     """
+    try:
+        _check_access(claims, patient_id)
+    except HTTPException:
+        record_access(claims, patient_id, "denied")
+        raise
+    if str(claims.get("role") or "") != "patient":  # a patient's own access is not logged
+        record_access(claims, patient_id, "allowed")
+
+
+def _check_access(claims: dict, patient_id: int) -> None:
     role = str(claims.get("role") or "")
     actor_id = claim_user_id(claims)
 
