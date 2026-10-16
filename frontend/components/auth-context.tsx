@@ -1,6 +1,7 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { fetchCurrentSessionUser, AuthUser, getApiUrls } from '@/lib/auth'
 
@@ -21,10 +22,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
   const pathname = usePathname()
+  const queryClient = useQueryClient()
+  const userIdRef = useRef<string | null>(null)
 
   const refreshUser = async () => {
     setLoading(true)
     const sessionUser = await fetchCurrentSessionUser()
+    // A different (or ended) session must not be served the previous user's cached data.
+    const nextId = sessionUser?.id ?? null
+    if (userIdRef.current !== null && userIdRef.current !== nextId) queryClient.clear()
+    userIdRef.current = nextId
     setUser(sessionUser)
     setLoading(false)
   }
@@ -51,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (username: string, password: string): Promise<AuthUser | null> => {
     setError(null)
+    queryClient.clear()
     const { django } = getApiUrls()
     try {
       const res = await fetch(`${django}/api/auth/token/`, {
@@ -85,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Network or CORS failures should not block local logout navigation.
       console.warn('Logout request failed:', err)
     } finally {
+      queryClient.clear()
+      userIdRef.current = null
       setUser(null)
       router.push('/login')
     }
