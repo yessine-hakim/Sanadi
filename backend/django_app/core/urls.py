@@ -16,5 +16,6 @@ urlpatterns = [
     path("api/v1/", include("monitoring.urls")),
     path("api/v1/", include("nutrition.urls")),
     path("api/v1/", include("carecircle.urls")),
+    path("api/v1/", include("audit.urls")),
     path("media/<path:path>", ProtectedMediaView.as_view(), name="media"),
 ]

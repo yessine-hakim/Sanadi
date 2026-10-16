@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/audit/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Who accessed the calling patient's data. Reads the patient's own log, so it writes no audit event. */
+        get: operations["audit_access_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -158,6 +175,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Documents one row of the access log; the view builds plain dicts. */
+        AccessEvent: {
+            id: number;
+            /** Format: date-time */
+            occurred_at: string;
+            actor_name: string;
+            actor_role: string;
+            action: components["schemas"]["ActionEnum"];
+            resource_label: string;
+            outcome: components["schemas"]["OutcomeEnum"];
+        };
+        AccessEventList: {
+            items: components["schemas"]["AccessEvent"][];
+            total: number;
+        };
+        /**
+         * @description * `view` - View
+         *     * `change` - Change
+         *     * `delete` - Delete
+         *     * `download` - Download
+         * @enum {string}
+         */
+        ActionEnum: "view" | "change" | "delete" | "download";
         DocumentListResponse: {
             items: components["schemas"]["MedicalDocumentList"][];
             total: number;
@@ -276,6 +316,12 @@ export interface components {
             readonly created_at: string;
         };
         /**
+         * @description * `allowed` - Allowed
+         *     * `denied` - Denied
+         * @enum {string}
+         */
+        OutcomeEnum: "allowed" | "denied";
+        /**
          * @description * `pending` - Pending
          *     * `completed` - Completed
          *     * `failed` - Failed
@@ -376,6 +422,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    audit_access_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessEventList"];
+                };
+            };
+        };
+    };
     documents_list: {
         parameters: {
             query: {

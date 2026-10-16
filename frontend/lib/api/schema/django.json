@@ -5,6 +5,48 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/v1/audit/access": {
+            "get": {
+                "operationId": "audit_access_retrieve",
+                "description": "Who accessed the calling patient's data. Reads the patient's own log, so it writes no audit event.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "audit"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessEventList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/documents": {
             "get": {
                 "operationId": "documents_list",
@@ -421,6 +463,71 @@
     },
     "components": {
         "schemas": {
+            "AccessEvent": {
+                "type": "object",
+                "description": "Documents one row of the access log; the view builds plain dicts.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "actor_name": {
+                        "type": "string"
+                    },
+                    "actor_role": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/components/schemas/ActionEnum"
+                    },
+                    "resource_label": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "$ref": "#/components/schemas/OutcomeEnum"
+                    }
+                },
+                "required": [
+                    "action",
+                    "actor_name",
+                    "actor_role",
+                    "id",
+                    "occurred_at",
+                    "outcome",
+                    "resource_label"
+                ]
+            },
+            "AccessEventList": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessEvent"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total"
+                ]
+            },
+            "ActionEnum": {
+                "enum": [
+                    "view",
+                    "change",
+                    "delete",
+                    "download"
+                ],
+                "type": "string",
+                "description": "* `view` - View\n* `change` - Change\n* `delete` - Delete\n* `download` - Download"
+            },
             "DocumentListResponse": {
                 "type": "object",
                 "properties": {
@@ -794,6 +901,14 @@
                     "patient_id",
                     "processing_status"
                 ]
+            },
+            "OutcomeEnum": {
+                "enum": [
+                    "allowed",
+                    "denied"
+                ],
+                "type": "string",
+                "description": "* `allowed` - Allowed\n* `denied` - Denied"
             },
             "ProcessingStatusEnum": {
                 "enum": [
