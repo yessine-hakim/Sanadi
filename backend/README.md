@@ -73,3 +73,13 @@ Both services share one **uv workspace** in `backend/`: members `django_app` (`s
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — JWT contract, OCR pipeline, screening layout
 - [../README.md](../README.md) — full install, `make`, and `scripts/start_backends_local.bat`
+
+### Database image (pgvector)
+
+The dev database (`make db-up`) and both CI Postgres services run `pgvector/pgvector:pg16`. A dev data volume created by the old `postgres:16-alpine` image may not start or may misbehave under this Debian-based image, for two reasons: file ownership differs (the postgres user is uid 70 on alpine, uid 999 on Debian) and glibc and musl collations differ. Before switching, dump the old database with `pg_dump` and restore it with `psql` into a fresh volume, or, if the dev data is disposable, remove the volume and let `make db-up` create a new database. Agents and CI never touch the dev database.
+
+Supabase (the demo database) needs permission to create the `vector` extension. The Django migration creates it; if creation is refused, enable `vector` in the Supabase dashboard (Database, Extensions) and migrate again.
+
+After the database is on the new image, re-index the knowledge base (it always replaces the table content): `cd backend/fastapi_ai && ../.venv/Scripts/python.exe scripts/embed_psychology_kb.py`, then check the chunk count at `/psychology/rag/health`. Patient memory is durable and is removed with `scripts/clear_patient_memory.py` (`--patient-id N` or `--all`; add `--yes`, or `--dry-run` to preview).
+
+Owner checklist before merging 5a: (1) recreate or restore the dev database on the new image and run `make db-up`; (2) run `embed_psychology_kb.py` and confirm the chunk count matches the markdown; (3) run a therapy session and check the next session recalls it; (4) restart FastAPI and check memory is still there; (5) delete a test patient in the Django admin and check their memory rows are gone.

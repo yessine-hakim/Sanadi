@@ -1,6 +1,6 @@
 # Vectors in Postgres (phase 5a)
 
-Date: 2026-10-17 · Status: design approved, plan not yet written
+Date: 2026-10-17 · Status: implemented (phase 5a)
 Sub-project **5a** of phase 5 of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). The earlier [brainstorm notes](2026-10-15-data-and-security-hardening-brainstorm.md) stay as history; 5b (asymmetric JWT) and 5c (audit log) are [implemented](2026-10-16-asymmetric-jwt-design.md).
 
 ## Goal

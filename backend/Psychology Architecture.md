@@ -12,7 +12,7 @@ It runs in the **`backend/fastapi_ai`** service (FastAPI) with:
 - real-time emotion inference (face, speech, text), using Hugging Face Inference where configured or local pipelines,
 - deterministic distress fusion and mental-state classification,
 - CBT-oriented RAG (dynamic top‑k, hybrid rerank with mental-state topic boost) + LLM response generation (gateway alias `sanadi-large`),
-- Qdrant episodic memory, optional LLM translation before memory upsert, session-end consolidation into **`semantic_profile_json`** on **`PsychologyProfile`**,
+- pgvector episodic memory, optional LLM translation before memory upsert, session-end consolidation into **`semantic_profile_json`** on **`PsychologyProfile`**,
 - crisis safety gating and physician-review controls,
 - session, trends, crisis, and KB observability endpoints,
 - offline evaluation harness (RAGAS + DeepEval; provider keys via env),
@@ -30,8 +30,8 @@ This document matches the code under **`backend/fastapi_ai/psychology/`** and Dj
 | Frontend | Psychology dashboard / chat UI (Next.js app under `frontend/`) |
 | API | `psychology/router.py` — REST + WebSocket |
 | Core | `PsychologyService` in `psychology/service.py`; `create_psychology_service()` wires DB-backed or in-memory stores |
-| Knowledge / RAG | `QdrantKnowledgeBase` in `psychology/knowledge_ingestion.py`; dynamic `k` via `psychology/kb_retrieval.py` |
-| Episodic memory | Qdrant collection **`qdrant_collection_memory`** (`patient_memory` by default); decay + clinical rerank in `psychology/patient_memory.py` |
+| Knowledge / RAG | `KnowledgeBase` in `psychology/knowledge_ingestion.py` (table `psychology_knowledgechunk`); dynamic `k` via `psychology/kb_retrieval.py` |
+| Episodic memory | Table `psychology_patientmemory` (`PgPatientMemoryStore`, durable per patient; in-process store when there is no DB pool); decay + clinical rerank in `psychology/patient_memory.py` |
 | Session consolidation | `psychology/memory_consolidation.py` (LLM gateway, alias **`sanadi-small`**). When **`psychology_consolidation_defer`** is true and Postgres is used, consolidation runs after the HTTP response (background) for snappier session end. |
 | Persistence | PostgreSQL via `psychology/repositories.py` → Django tables (`psychology_*`); in-memory stores if the pool is unavailable |
 | Safety | Crisis probability + triggers + logging + **`physician_review_required`** on profile |
@@ -44,7 +44,7 @@ flowchart LR
     ui[Frontend Psychology UI] --> api["POST /psychology/message"]
     api --> svc[PsychologyService.handle_message]
     svc --> fusion[Multimodal fusion]
-    svc --> kb[QdrantKnowledgeBase.search + rerank]
+    svc --> kb[KnowledgeBase.search + rerank]
     svc --> llm[run_therapy_llm]
     llm --> schema[JSON validation / fallback]
     svc --> stores[Session / trend / crisis stores]
@@ -92,7 +92,7 @@ Settings live in **`core/config.py`**. Remote vs local is governed by **`psychol
 | Face | **`psychology_face_emotion_model`** (default `mo-thecreator/vit-Facial-Expression-Recognition`). Mapped to Sanadi’s five labels in **`PsychologyService._map_face_label_generic`**. |
 | Speech | Local ModelScope / emotion2vec pipeline: **`psychology_speech_emotion_model`** (default `iic/emotion2vec_plus_large`). Optional HF Inference audio classification when **`psychology_speech_emotion_use_hf_inference`** is true — repo **`psychology_speech_emotion_hf_model`** (default `superb/hubert-large-superb-er`). |
 | Text | Fast heuristics by default. If **`psychology_text_emotion_use_hf`** forces local **`transformers`**, or Inference is used when token + mode allow: **`psychology_text_emotion_model`**, with optional fallback **`psychology_text_emotion_hf_fallback_model`**. Explicit Inference-only flag: **`psychology_text_emotion_use_hf_inference`** (default false; many Hub models are not on Inference). |
-| Embeddings (Qdrant) | Model **`qdrant_embedding_model`** (default `sentence-transformers/all-MiniLM-L6-v2`). **`QdrantKnowledgeBase`** prefers HF Inference embedding when a token is set and mode is not **`local`**; otherwise sentence-transformers locally. **`qdrant_vector_size`** must match the collection (default 384 for MiniLM). |
+| Embeddings | The LLM gateway alias `sanadi-embedding` through **`core.llm.embed`** (1536 dimensions). **`embedding_dimensions`** (default 1536) must equal the migrated column dimension; a contract test checks it. If the gateway is unavailable, a deterministic hash vector of the same size is used. |
 
 ### 3.2 Multimodal fusion (distress)
 
@@ -125,7 +125,7 @@ Rule-based (not a separate classifier model):
 Orchestrated in **`_therapy_reply_multimodal()`**:
 
 1. **`resolve_kb_retrieval_limit()`** from message length + **`MentalState`**, clamped **`psychology_kb_limit_min`** … **`psychology_kb_limit_max`** (defaults 2–8, base **`psychology_kb_default_limit`** 5).
-2. **`QdrantKnowledgeBase.search(..., mental_state=mental_state)`** — vector recall (**`psychology_kb_recall_limit`**, default 16), then hybrid rerank including **mental-state preferred `sanadi_topic` boost** (**`psychology_kb_mental_state_topic_boost`**).
+2. **`KnowledgeBase.search(..., mental_state=mental_state)`** — vector recall (one SQL query, cosine distance) (**`psychology_kb_recall_limit`**, default 16), then hybrid rerank including **mental-state preferred `sanadi_topic` boost** (**`psychology_kb_mental_state_topic_boost`**).
 3. **`_retrieval_quality`**: **`empty`** if no chunks; **`low_score`** if best hybrid score **< `MIN_RETRIEVAL_SCORE` (0.16)**; else **`ok`**.
 4. Prompt build **`llm_therapy.py`**: user text + language + fusion + **`semantic_profile_compact`** + health JSON + up to **5** episodic lines + up to **4** KB snippets.
 5. **`run_therapy_llm()`** → the LLM gateway, alias **`settings.llm_model_large`** (default **`sanadi-large`**), **`response_format: json_object`**.
@@ -158,7 +158,7 @@ Same shape as before: **`session_id`**, **`reply`**, **`emotion`**, **`distress_
 
 ### 5.1 Storage
 
-- Qdrant **`qdrant_collection_cbt`** (default `cbt_knowledge`) and **`qdrant_collection_memory`** (default `patient_memory`); **`qdrant_url`**, **`qdrant_api_key`**.
+- Postgres tables `psychology_knowledgechunk` (knowledge base, unique by `chunk_key`) and `psychology_patientmemory` (per-patient memory, foreign key to the user with `CASCADE`), both with a `vector(1536)` column and no vector index (exact scan). Owned by Django's `psychology` app; FastAPI uses them through `core/db.py`.
 - Chunk payload includes **`source_version`** = **`psychology_kb_source_version`** (default **`"3"`**) — bump and reindex when the corpus changes; search results expose **`kb_freshness`** (`current` \| `stale` \| `unknown`).
 - Ingestion: manifest stubs (**`psychology/knowledge_ingestion.py`**) plus **`psychology data/sanadi_knowledge_base.md`** when present (resolved via **`psychology/pdf_kb.py`**: env **`psychology_data_dir`** or repo **`psychology data/`**). Chunking via **`psychology/chunking.py`** (`chunk_sanadi_kb_markdown`, etc.).
 
@@ -174,22 +174,22 @@ Then multipliers on the combined score:
 
 Default weights: vector **0.75**, lexical **0.15**, category **0.10**. Optional JSON override file **`psychology_kb_rerank_config_path`** with keys **`vector`**, **`lexical`**, **`category`**.
 
-Language filter: unless **`psychology_kb_english_only`** is true, search can constrain Qdrant by **`language`** payload (requires payload index; code retries without filter if the cluster reports missing index).
+Language filter: unless **`psychology_kb_english_only`** is true, search filters by **`language`** (matching language or English) in SQL; `source_version` and `ingested_at` are plain column filters.
 
 ### 5.3 Markdown ingestion / reindex
 
-- **`QdrantKnowledgeBase.reindex_sources()`** — embeds Sanadi markdown when present; otherwise manifest-only + warning.
+- **`KnowledgeBase.reindex_sources()`** — embeds Sanadi markdown when present; otherwise manifest-only + warning. It embeds everything first, then in one transaction upserts by `chunk_key` and deletes rows no longer present, so re-indexing always replaces the table content and a gateway failure leaves it untouched. The CLI is `backend/fastapi_ai/scripts/embed_psychology_kb.py`.
 - **`POST /psychology/knowledge/reindex`** — **doctor** only.
 
 ### 5.4 Ops / debug endpoints
 
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| GET | **`/psychology/knowledge/search`** | doctor | Query params: **`q`**, **`language`**, **`limit`**, optional **`source_version`**, **`min_ingested_at`** (ISO; requires payload index). |
+| GET | **`/psychology/knowledge/search`** | doctor | Query params: **`q`**, **`language`**, **`limit`**, optional **`source_version`**, **`min_ingested_at`** (ISO). |
 | GET | **`/psychology/knowledge/sources`** | doctor | Manifest listing |
-| POST | **`/psychology/knowledge/reindex`** | doctor | Returns stats + **`qdrant_enabled`** |
-| GET | **`/psychology/rag/health`** | doctor | Collection stats, rerank tunables, latency p50, **`configured_source_version`**, etc. |
-| GET | **`/health/psychology`** | *(no auth)* | Lightweight probe: **`postgres_pool`**, **`qdrant_cbt`** booleans |
+| POST | **`/psychology/knowledge/reindex`** | doctor | Returns stats + **`kb_ready`** |
+| GET | **`/psychology/rag/health`** | doctor | Chunk count, rerank tunables, latency p50, **`configured_source_version`**, etc. |
+| GET | **`/health/psychology`** | *(no auth)* | Lightweight probe: **`postgres_pool`**, **`kb_ready`** booleans |
 
 ---
 
@@ -211,7 +211,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search can con
 - With pool: **`PsqlSessionStore`**, **`PsqlCrisisStore`**, **`PsqlTrendStore`** → Django-aligned tables (**`PsychologySession`**, **`PsychologyMessage`**, **`PsychologyCrisisEvent`**, **`PsychologyEmotionLog`**, **`PsychologyProfile`**, …).
 - Without pool: in-memory stores (dev only).
 
-**Episodic memory:** **`build_memory_store()`** in **`patient_memory.py`**, tuned by **`psychology_memory_*`**. Session turns use **`psychology_memory_search_limit`** (bounded in code between 3 and 12). Optional **English translation** before Qdrant upsert: **`psychology_memory_translate_to_english`** (LLM, `sanadi-small`).
+**Episodic memory:** **`build_memory_store()`** in **`patient_memory.py`**, tuned by **`psychology_memory_*`**. Session turns use **`psychology_memory_search_limit`** (bounded in code between 3 and 12). Optional **English translation** before the memory insert: **`psychology_memory_translate_to_english`** (LLM, `sanadi-small`). Memory is cleared with `scripts/clear_patient_memory.py` (`--patient-id N` or `--all`; needs `--yes` unless `--dry-run`).
 
 **Session end:** **`run_session_consolidation()`** updates **`semantic_profile_json`** and may set **`physician_review_required`**. **`mem0_enabled`** in config is reserved: when true, consolidation still uses the native LLM path and only logs that Mem0 was requested (**`memory_consolidation.py`**).
 
@@ -295,9 +295,9 @@ Entry scripts include **`backend/fastapi_ai/scripts/run_sanadi_evaluation.py`**.
 ## 10) Operational notes
 
 - First run may download local **`transformers`** / ModelScope weights when **`psychology_emotion_inference_mode=local`** or when remote paths fail.
-- Align **`qdrant_vector_size`** with the embedding model and existing Qdrant collection.
+- Changing **`embedding_dimensions`** needs a Django migration for both vector columns and a full re-embed.
 - LLM provider rate limits and quotas affect voice and therapy latency.
-- For Qdrant filtered search (`language`, **`source_version`**, **`ingested_at`**), ensure payload indexes exist on the cluster or expect automatic retry without language filter when indexes are missing.
+- The dev database must be a pgvector image (`pgvector/pgvector:pg16`); Supabase needs permission to create the `vector` extension.
 
 ---
 
@@ -311,8 +311,8 @@ Entry scripts include **`backend/fastapi_ai/scripts/run_sanadi_evaluation.py`**.
 | Consolidation LLM | AI gateway, `small` tier (**`LLM_MODEL_SMALL`** alias, default `sanadi-small`) |
 | STT | **`LLM_MODEL_TRANSCRIBE`** alias (default `sanadi-transcribe`), routed by the LiteLLM proxy |
 | Face / speech / text emotion | HF Inference +/or local pipelines per **`core/config`** |
-| Embeddings | **`qdrant_embedding_model`**; optional HF Inference for KB indexing/search when token + mode allow |
-| Vector DB | Qdrant (**`qdrant_collection_cbt`**, **`qdrant_collection_memory`**) |
+| Embeddings | AI gateway alias `sanadi-embedding` (1536 dimensions), hash fallback |
+| Vector store | PostgreSQL + pgvector (`psychology_knowledgechunk`, `psychology_patientmemory`) |
 | Evaluation | RAGAS + DeepEval |
 
 ---

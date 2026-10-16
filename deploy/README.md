@@ -44,3 +44,5 @@ Run **up** with `ref` set to an earlier commit SHA (CI must have passed for it, 
 `remote-deploy.sh` exit codes: 2 bad SHA argument, 3 dirty checkout on the VM, 4 migrate failed (the old stack is still running), 5 unhealthy after start (it prints the last 50 log lines per service).
 
 **Supabase pauses a free project after 7 days of inactivity.** If migrate fails or the app cannot reach the database, restore the project from the Supabase dashboard and run **up** again.
+
+**The `vector` extension:** the migration creates it. If Supabase refuses, enable `vector` under Database, Extensions in the dashboard and run **up** again.

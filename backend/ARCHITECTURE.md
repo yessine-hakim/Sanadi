@@ -73,7 +73,7 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `extraction` | OCR + structured extraction pipeline — see [OCR Architecture.md](OCR%20Architecture.md) |
 | `screening` | Tongue and cataract inference models |
 | `monitoring` | Multi-model risk fusion (`fusion_v11`) → `RiskAssessment`/`HealthAlert` writes |
-| `psychology` | Chat, emotion assessment, knowledge base (Qdrant) — see [Psychology Architecture.md](Psychology%20Architecture.md) |
+| `psychology` | Chat, emotion assessment, knowledge base and patient memory in pgvector — see [Psychology Architecture.md](Psychology%20Architecture.md) |
 | `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
 | `clinic` | Retinopathy and other clinic-facing inference |
 | `agent` | Multi-agent care-coordination pipeline — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
@@ -159,6 +159,10 @@ Slow work runs outside the request cycle in a Celery worker. It uses the Django 
 
 ---
 
+## Vectors in Postgres
+
+The psychology knowledge base and per-patient memory are `vector(1536)` columns in Django-owned tables `psychology_knowledgechunk` and `psychology_patientmemory` (the `vector` extension is created by a Django migration). FastAPI reads and writes them through the shared `core/db.py` pool with literal SQL, so the schema contract test covers every query. Search is an exact cosine scan (`1 - (embedding <=> query)`), with no vector index. `embedding_dimensions` is the single dimension setting; changing it needs a migration and a re-embed. Memory rows belong to the patient (`ForeignKey` with `CASCADE`), so deleting a user through Django removes them. Re-index the knowledge base with `backend/fastapi_ai/scripts/embed_psychology_kb.py` (it always replaces the table content, after the embeddings succeed). The dev and CI databases run `pgvector/pgvector:pg16`.
+
 ## API contracts
 
 The frontend's API types are generated, not hand-written. `make api-schema` writes `frontend/lib/api/schema/django.json` (drf-spectacular) and `fastapi.json` (`backend/fastapi_ai/scripts/dump_openapi.py`), then `pnpm gen:api-types` turns them into `django.d.ts` and `fastapi.d.ts`. All four files are committed, and the CI `api-schema` job fails on any diff.
@@ -182,7 +186,7 @@ The frontend's API types are generated, not hand-written. `make api-schema` writ
 ## 10. Related documents
 
 - [OCR Architecture.md](OCR%20Architecture.md) — full extraction pipeline, prompts, evaluation
-- [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, Qdrant knowledge base
+- [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, pgvector knowledge base and memory
 - [fastapi_ai/wellness/Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) — nutrition/wellness generation
 - [fastapi_ai/agent/agent_architecture.md](fastapi_ai/agent/agent_architecture.md) — care-coordination multi-agent pipeline
 - [fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md) — risk fusion model package
