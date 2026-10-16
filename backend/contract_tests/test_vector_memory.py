@@ -39,7 +39,6 @@ def users(pg_pool):
 @pytest.fixture
 def store(monkeypatch):
     monkeypatch.setattr(knowledge_ingestion, "_kb_singleton", None)
-    monkeypatch.setattr(settings, "qd" + "rant_url", "")
     monkeypatch.setattr(llm, "embed", lambda texts, *, user_id, feature: [_unit(0) for _ in texts])
     return PgPatientMemoryStore()
 
