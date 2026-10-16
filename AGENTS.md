@@ -22,7 +22,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
     - 4b, TanStack Query data layer: implemented in `frontend/lib/queries/` for the wellness planner and medical documents screens; [spec](docs/superpowers/specs/2026-10-15-query-data-layer-design.md), [plan](docs/superpowers/plans/2026-10-15-query-data-layer.md).
   - Phase 5, audit log, asymmetric JWT, pgvector: [notes](docs/superpowers/specs/2026-10-15-data-and-security-hardening-brainstorm.md). Split in three:
     - 5a, pgvector: notes only.
-    - 5b, asymmetric JWT: notes only.
+    - 5b, asymmetric JWT: implemented; [spec](docs/superpowers/specs/2026-10-16-asymmetric-jwt-design.md), [plan](docs/superpowers/plans/2026-10-16-asymmetric-jwt.md).
     - 5c, audit log of patient-data access: implemented; [spec](docs/superpowers/specs/2026-10-16-audit-log-design.md), [plan](docs/superpowers/plans/2026-10-16-audit-log.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
@@ -39,6 +39,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 - **Background jobs:** Celery in the Django image, with Redis as the broker (`REDIS_URL`) and no result backend. The compose services `redis`, `worker` and `beat` run it; the app is `backend/django_app/core/celery.py`. Tasks are `acks_late` (a crash redelivers them, so they must be idempotent), with a 900 s hard limit under a 1800 s visibility timeout. Django views enqueue only through `core.ai_tasks.enqueue_after_commit` (on-commit, broker errors logged, never a 500). FastAPI publishes only through `core/jobs.enqueue`; every task name it sends must be in `PUBLISHED_TASKS`, which the contract test checks against the worker's registry. Redis is not persistent; job state lives in database rows.
 - **Patient-access rule:** defined in `backend/django_app/users/access.py`, and mirrored in FastAPI `core/patient_access.py`. A parity test in `backend/contract_tests/` proves they agree. Change both together, and add matrix rows for any new relationship type.
 - **Audit log:** access to a patient's data by anyone but the patient, and every denial, is recorded in `audit.AuditEvent` from the two chokepoints (`users/access.py`, `core/patient_access.py`). Doctor scope reads in the clinical views and the dashboard overview are also recorded, one row per patient in scope. Not recorded: inline denials in `carecircle/views.py` (a patient booking for another patient, a patient cancelling another patient's appointment), `DashboardMyPatientsView` (names only), and system actors (Celery, internal-key calls). A new endpoint that checks access outside the chokepoints is not logged. The log is append-only (app-level) and fail-open; patients read their own events at `/api/v1/audit/access`.
+- **JWT:** only Django signs tokens: Ed25519 (`EdDSA`) with a `kid` header. FastAPI only verifies, with the public keys in `JWT_PUBLIC_KEYS` (JSON, kid to key; `backend/.env`, both backends). The private key (`JWT_PRIVATE_KEY`, `JWT_KEY_ID`) lives only in `backend/jwt-private.env` (demo: `backend/jwt-private.env.demo`), which only `django_app`, `worker`, `beat` (and the demo `migrate`) receive; never give it to `fastapi_ai`. Django-to-FastAPI extraction calls use a 5-minute `role: "service"` token. Rotation order: publish the new public key, then switch `JWT_KEY_ID` and `JWT_PRIVATE_KEY`, then drop the old public key after 7 days (refresh lifetime). Without a private key Django DEBUG uses a throwaway key and non-DEBUG refuses to start; FastAPI without public keys returns 401 for every token. `make jwt-keys` generates a pair.
 - **FastAPI SQL:** every literal `execute()` is checked against the migrated schema by `backend/contract_tests/test_sql_schema_contract.py`. Dynamic SQL must be listed in its `DYNAMIC_SQL` allowlist, which is currently empty; keep it that way.
 - **One DB pool in FastAPI:** `core/db.py` (`db_pool_max_size`, default 16). Do not create others.
 - **Never block the event loop:** CPU-bound inference and synchronous DB or network calls go in plain `def` routes or behind `asyncio.to_thread`. A static test enforces this. Do not add uvicorn `--workers`, because each worker loads its own copy of the torch models; scale by replicas.
@@ -55,7 +56,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 
 ## Safety rules
 
-- **Never read secrets:** `backend/.env`, `backend/litellm.env`, `litellm_config.yaml` (live configs). Only `*.example` files may be read.
+- **Never read secrets:** `backend/.env`, `backend/litellm.env`, `backend/jwt-private.env`, `backend/jwt-private.env.demo`, `litellm_config.yaml` (live configs). Only `*.example` files may be read.
 - **Never migrate or test against the dev database.** Contract tests use the throwaway database `sanadi_contract` in the `sanadi-db` container, with an explicit `DATABASE_URL`. The guard refuses any database not named `*_contract`.
 - **Do not paste raw pytest failure output** into reports. A failing settings object can print its repr with secrets in it; summarise instead.
 - The LiteLLM proxy must not receive `DATABASE_URL`. That is why it has its own `backend/litellm.env`.
@@ -75,6 +76,7 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 | FastAPI tests | `cd backend/fastapi_ai && ../.venv/Scripts/python.exe -m pytest -q` |
 | Contract tests | `make contract` |
 | Regenerate API schemas and types | `make api-schema` |
+| Generate a JWT key pair (prints, writes nothing) | `make jwt-keys` |
 | Frontend | `cd frontend && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
 | Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
 | Demo up/down | Actions → Demo (dispatch from `main`); rollback = `up` with an older ref. Runs `docker-compose.demo.yml` on the VM via `deploy/remote-deploy.sh`; one-time setup in `deploy/README.md` |

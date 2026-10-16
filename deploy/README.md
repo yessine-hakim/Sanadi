@@ -12,6 +12,7 @@ Run these from the repo root on your machine (Git Bash on Windows), except step 
 4. **VM setup:** `scp deploy/2-setup-vm.sh azureuser@sanadi.duckdns.org:`, SSH in, then `bash 2-setup-vm.sh "<workflow public key>"`. It installs Docker, prints a repo deploy key (add it on GitHub as a **read-only** deploy key, then press Enter), clones the repo to `~/sanadi`, and authorizes the workflow key.
 5. **Supabase:** create the project and copy its transaction-pooler URL; you put it in `backend/.env.demo` in the next step.
 6. **Env files:** create `backend/.env.demo` from `backend/.env.demo.example` (including the Supabase URL; `FRONTEND_ORIGINS` lists your Vercel origin and `https://sanadi.duckdns.org`, so the Django admin can log in directly on the demo domain), then `bash deploy/push-env.sh sanadi.duckdns.org`. The workflow never sees app secrets.
+   Also create `backend/jwt-private.env.demo` from `backend/jwt-private.env.example`, using demo keys from `make jwt-keys` (put its `JWT_PUBLIC_KEYS` line in `backend/.env.demo`). `push-env.sh` copies it to `sanadi/backend/jwt-private.env` on the VM (mode 600); only the Django containers read it. The first deploy after the asymmetric-JWT change logs every user out once (old tokens were HS256).
 7. **Model weights:** `bash deploy/sync-models.sh sanadi.duckdns.org`. Run this **before the first deploy**: weights are in neither git nor the images, and the FastAPI container fails without them. It needs `rsync` (use WSL on Windows).
 8. **Vercel:** connect the repo, set `BACKEND_URL` and `FASTAPI_URL` to `https://sanadi.duckdns.org`.
 
@@ -24,6 +25,13 @@ Actions > Demo > Run workflow.
 - **Dispatch from `main`.** The Azure credential trusts only `refs/heads/main`. The `ref` input can still name any commit to deploy.
 
 The demo stack also runs `redis` (the Celery broker, not published and not persistent), `worker` and `beat` (both from the Django image). `remote-deploy.sh` starts them with the rest; there are no extra owner steps and no new env values (`REDIS_URL` is set in the compose file). A redeploy recreates the worker (Docker's default 10 s stop grace), so a job running at that moment is killed; the sweeper fails its row after 15 minutes and the user retries.
+
+## Rotating the JWT key
+
+1. Run `make jwt-keys` to get a new key id and pair.
+2. Merge the new public key into `JWT_PUBLIC_KEYS` in `backend/.env.demo` and deploy (`push-env.sh`, then **up**).
+3. Switch `JWT_KEY_ID` and `JWT_PRIVATE_KEY` in `backend/jwt-private.env.demo`, push, and redeploy Django.
+4. After 7 days (the refresh-token lifetime) remove the old public key and deploy.
 
 ## Rollback
 

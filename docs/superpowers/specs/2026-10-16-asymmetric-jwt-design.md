@@ -1,6 +1,6 @@
 # Asymmetric JWT (phase 5b)
 
-Date: 2026-10-16 · Status: design approved, plan not yet written
+Date: 2026-10-16 · Status: implemented (phase 5b)
 Sub-project **5b** of phase 5 of the [platform upgrade roadmap](2026-10-14-platform-upgrade-roadmap.md). The earlier [brainstorm notes](2026-10-15-data-and-security-hardening-brainstorm.md) stay as history; 5a (pgvector) is a separate later spec and 5c (audit log) is [implemented](2026-10-16-audit-log-design.md).
 
 ## Goal

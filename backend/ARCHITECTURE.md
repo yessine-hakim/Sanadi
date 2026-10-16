@@ -37,12 +37,12 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 
 | Setting | Value |
 |---|---|
-| Algorithm | `HS256`, signing key `JWT_SHARED_SECRET` (falls back to Django `SECRET_KEY` if unset) |
+| Algorithm | Ed25519 (`EdDSA`), with the signing key's id in the `kid` header. Only Django holds the private key (`JWT_PRIVATE_KEY`, `JWT_KEY_ID`) |
 | Access token lifetime | 30 minutes |
 | Refresh token lifetime | 7 days, rotated + blacklisted after use (`ROTATE_REFRESH_TOKENS`, `BLACKLIST_AFTER_ROTATION`) |
 | Default DRF permission | `IsAuthenticated` on every view unless explicitly overridden |
 
-**FastAPI verifies the same tokens.** `fastapi_ai/core/security.py` decodes the access token (header or `access_token` cookie) with the shared `HS256` secret; `core/rbac.py` checks the role; `core/patient_access.py` checks the patient link (and, for doctors, `DoctorProfile.is_verified`). Service-to-service routes carry no user token and are gated by `X-Internal-Key` (`core/internal_auth.py`).
+**FastAPI only verifies tokens, it cannot mint them.** `fastapi_ai/core/security.py` decodes the access token (header or `access_token` cookie), picks the public key by the `kid` header from `JWT_PUBLIC_KEYS` (a JSON object, kid to base64 PEM) and accepts only `EdDSA`; empty or malformed `JWT_PUBLIC_KEYS` rejects every token (401). The private key sits in `backend/jwt-private.env`, which only the Django-image containers (`django_app`, `worker`, `beat`) receive. For the document-extraction call Django mints a 5-minute token with `role: "service"` (`documents/services/pipeline.py`, checked by `extraction/router.py`). Rotation: publish the new public key, then switch the signing key, then drop the old public key after 7 days (the refresh lifetime). `core/rbac.py` checks the role; `core/patient_access.py` checks the patient link (and, for doctors, `DoctorProfile.is_verified`). Service-to-service routes carry no user token and are gated by `X-Internal-Key` (`core/internal_auth.py`).
 
 **RBAC** is a single `role` field on `User` (`users/models.py`): `UserRole.PATIENT | DOCTOR | CAREGIVER`. Relationships, not a permissions matrix, carry most of the access logic — `PatientDoctorLink` and `PatientCaregiverLink` (with an `accepted`/pending status) gate who can see a given patient's data, checked per-view rather than through a shared ability/policy layer.
 

@@ -13,8 +13,9 @@ Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_
 ## 🐳 Run with Docker
 
 1. Set your database connection in **`backend/.env`** as `DATABASE_URL` (the default points at the Compose `db` service; run `docker compose up -d --wait db`).
-2. Set up the LLM proxy config first (compose fails without it): from the repository root run `cp backend/litellm_config.yaml.example backend/litellm_config.yaml` and `cp backend/litellm.env.example backend/litellm.env`, and edit both. Details in [LLM proxy](#-llm-proxy).
-3. From the **repository root**:
+2. Set up the JWT keys: from the repository root run `make jwt-keys`, paste the private part into `backend/jwt-private.env` (copy `backend/jwt-private.env.example`; only the Django containers read it) and the `JWT_PUBLIC_KEYS` line into `backend/.env`. Without it, local Django signs with a throwaway key and FastAPI rejects every token with 401.
+3. Set up the LLM proxy config first (compose fails without it): from the repository root run `cp backend/litellm_config.yaml.example backend/litellm_config.yaml` and `cp backend/litellm.env.example backend/litellm.env`, and edit both. Details in [LLM proxy](#-llm-proxy).
+4. From the **repository root**:
 
 ```bash
 docker compose up --build
