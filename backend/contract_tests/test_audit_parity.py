@@ -41,16 +41,16 @@ def _take_rows(actor) -> list[tuple]:
     return rows
 
 
-def _django_rows(actor, patient_pk, method):
+def _django_rows(actor, patient_pk, method, resource=RESOURCE):
     request = getattr(RequestFactory(), method.lower())("/api/v1/documents/1/")
-    request.resolver_match = SimpleNamespace(url_name=RESOURCE)
+    request.resolver_match = SimpleNamespace(url_name=resource)
     with request_context(request):
         can_access_patient_documents(actor, patient_pk)
     return _take_rows(actor)
 
 
-def _fastapi_rows(actor, patient_pk, method, claims=None):
-    scope = {"type": "http", "method": method, "path": "/x", "route": SimpleNamespace(name=RESOURCE)}
+def _fastapi_rows(actor, patient_pk, method, claims=None, resource=RESOURCE):
+    scope = {"type": "http", "method": method, "path": "/x", "route": SimpleNamespace(name=resource)}
     claims = claims or {"user_id": actor.pk, "role": actor.role}
     with scope_context(scope):
         try:
@@ -60,7 +60,7 @@ def _fastapi_rows(actor, patient_pk, method, claims=None):
     return _take_rows(actor)
 
 
-@pytest.mark.parametrize("method,action", [("GET", "view"), ("POST", "change")])
+@pytest.mark.parametrize("method,action", [("GET", "view"), ("POST", "change"), ("DELETE", "delete")])
 @pytest.mark.parametrize("actor,target", [pytest.param(a, t, id=label) for a, t, label, _ in CASES])
 def test_both_backends_write_the_same_rows(users, actor, target, method, action):
     patient_pk = users[target].pk
@@ -78,3 +78,19 @@ def test_actor_id_is_parsed_the_same_from_either_claim(users, claim):
     actor, patient_pk = users["doctor_verified"], users["patient_a"].pk
     claims = {claim: str(actor.pk), "role": actor.role}
     assert _fastapi_rows(actor, patient_pk, "GET", claims) == _django_rows(actor, patient_pk, "GET")
+
+
+@pytest.mark.parametrize(
+    "resource,action,stored",
+    [
+        ("documents-download", "download", "documents-download"),
+        ("x" * 100, "view", "x" * 64),
+    ],
+    ids=["download-resource", "overlong-resource-truncated"],
+)
+def test_resource_naming_and_truncation_agree(users, resource, action, stored):
+    actor, patient_pk = users["doctor_verified"], users["patient_a"].pk
+    django_rows = _django_rows(actor, patient_pk, "GET", resource=resource)
+    fastapi_rows = _fastapi_rows(actor, patient_pk, "GET", resource=resource)
+    assert django_rows == fastapi_rows
+    assert [(r[3], r[4]) for r in fastapi_rows] == [(action, stored)]
