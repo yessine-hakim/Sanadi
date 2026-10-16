@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 )
 async def extract_medical_data(
     file: UploadFile = File(...),
-    claims: dict = Depends(require_roles("patient", "doctor")),
+    claims: dict = Depends(require_roles("patient", "doctor", "service")),
 ) -> ExtractionResponse:
     max_bytes = settings.upload_max_mb * 1024 * 1024
     content = await file.read(max_bytes + 1)

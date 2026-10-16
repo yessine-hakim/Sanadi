@@ -15,8 +15,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Sanadi FastAPI AI"
-    jwt_shared_secret: str = "dev-secret"
-    jwt_algorithm: str = "HS256"
+    # JSON object of kid -> base64 SubjectPublicKeyInfo PEM (Ed25519). Empty rejects every token.
+    jwt_public_keys: str = ""
     # Shared secret for Django -> FastAPI service calls that carry no user JWT
     # (monitoring fusion refresh, agent coordination, wellness plan generation).
     # No default on purpose: unset means every internal route returns 401.

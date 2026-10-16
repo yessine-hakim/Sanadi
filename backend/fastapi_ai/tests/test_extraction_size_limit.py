@@ -1,6 +1,5 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-import jwt
 
 from core.config import settings
 from extraction import router as extraction_router_module
@@ -20,26 +19,36 @@ def _client(monkeypatch, calls: list[int]) -> TestClient:
     return TestClient(app)
 
 
-def _auth() -> dict[str, str]:
-    token = jwt.encode({"role": "patient", "user_id": 1}, settings.jwt_shared_secret, algorithm=settings.jwt_algorithm)
-    return {"Authorization": f"Bearer {token}"}
+def _auth(jwt_signer, role: str = "patient") -> dict[str, str]:
+    return {"Authorization": f"Bearer {jwt_signer.token({'role': role})}"}
 
 
-def test_file_at_the_limit_is_accepted(monkeypatch):
+def test_file_at_the_limit_is_accepted(monkeypatch, jwt_signer):
     calls: list[int] = []
     body = b"x" * (1024 * 1024)
     response = _client(monkeypatch, calls).post(
-        "/extraction/extract", files={"file": ("a.pdf", body, "application/pdf")}, headers=_auth()
+        "/extraction/extract", files={"file": ("a.pdf", body, "application/pdf")}, headers=_auth(jwt_signer)
     )
     assert response.status_code == _REACHED_PIPELINE
     assert calls == [1024 * 1024]
 
 
-def test_file_one_byte_over_the_limit_is_413(monkeypatch):
+def test_file_one_byte_over_the_limit_is_413(monkeypatch, jwt_signer):
     calls: list[int] = []
     body = b"x" * (1024 * 1024 + 1)
     response = _client(monkeypatch, calls).post(
-        "/extraction/extract", files={"file": ("a.pdf", body, "application/pdf")}, headers=_auth()
+        "/extraction/extract", files={"file": ("a.pdf", body, "application/pdf")}, headers=_auth(jwt_signer)
     )
     assert response.status_code == 413
     assert calls == []
+
+
+def test_service_token_reaches_the_pipeline(monkeypatch, jwt_signer):
+    calls: list[int] = []
+    response = _client(monkeypatch, calls).post(
+        "/extraction/extract",
+        files={"file": ("a.pdf", b"x", "application/pdf")},
+        headers=_auth(jwt_signer, "service"),
+    )
+    assert response.status_code == _REACHED_PIPELINE
+    assert calls == [1]

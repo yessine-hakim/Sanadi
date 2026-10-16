@@ -37,6 +37,7 @@ dependencies = [
     "inference-sdk>=0.30.0",
     "pyjwt>=2.8",
     "celery[redis]>=5.4",
+    "cryptography>=50.0.2",
 ]
 
 [dependency-groups]

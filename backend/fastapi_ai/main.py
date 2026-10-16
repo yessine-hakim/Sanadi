@@ -77,6 +77,9 @@ def _retinopathy_startup_device_log_sync() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    from core.security import log_key_status
+
+    log_key_status()
     await asyncio.to_thread(_warm_psychology_caches_sync)
     await asyncio.to_thread(_retinopathy_startup_device_log_sync)
     yield

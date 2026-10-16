@@ -2627,6 +2627,7 @@ source = { virtual = "fastapi_ai" }
 dependencies = [
     { name = "azure-ai-documentintelligence" },
     { name = "celery", extra = ["redis"] },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "grad-cam" },
     { name = "httpx" },
@@ -2676,6 +2677,7 @@ eval = [
 requires-dist = [
     { name = "azure-ai-documentintelligence", specifier = ">=1.0.0b1" },
     { name = "celery", extras = ["redis"], specifier = ">=5.4" },
+    { name = "cryptography", specifier = ">=50.0.2" },
     { name = "fastapi", specifier = ">=0.111" },
     { name = "grad-cam", specifier = ">=1.5" },
     { name = "httpx", specifier = ">=0.27.0" },
