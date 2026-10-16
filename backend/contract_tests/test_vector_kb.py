@@ -97,15 +97,18 @@ def test_empty_table_and_no_match_return_empty_list(kb):
 def test_reindex_is_idempotent(kb):
     first = kb.reindex_sources()
     count = KnowledgeChunk.objects.count()
+    keys = set(KnowledgeChunk.objects.values_list("chunk_key", flat=True))
     assert count == first["indexed_chunks"] > 0
-    kb.reindex_sources()
+    second = kb.reindex_sources()  # a failed run swallows its error and reports 0, so check the stats too
+    assert second["indexed_chunks"] == first["indexed_chunks"]
     assert KnowledgeChunk.objects.count() == count
+    assert set(KnowledgeChunk.objects.values_list("chunk_key", flat=True)) == keys
     assert kb.health_status()["chunk_count"] == count
 
 
 def test_reindex_prunes_chunks_no_longer_in_source(kb):
     _add("stray", "no longer in the source")
-    kb.reindex_sources()
+    assert kb.reindex_sources()["indexed_chunks"] > 0
     assert not KnowledgeChunk.objects.filter(chunk_key="stray").exists()
 
 
