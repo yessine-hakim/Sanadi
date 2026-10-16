@@ -219,6 +219,21 @@ class FailOpenTests(RecordingTestBase):
         self.assertTrue(User.objects.filter(pk=self.patient.pk).exists())
 
 
+class LogHygieneTests(RecordingTestBase):
+    def test_a_failing_write_logs_the_error_type_not_its_message(self):
+        with (
+            patch.object(AuditEvent.objects, "bulk_create", side_effect=RuntimeError("Failing row contains (42, 7)")),
+            request_context(_request()),
+            self.assertLogs("audit.recording", "ERROR") as logs,
+        ):
+            record_access(self.doctor, self.patient.pk, "allowed")
+        text = " ".join(logs.output)
+        self.assertIn("RuntimeError", text)
+        self.assertIn(str(self.doctor.pk), text)
+        self.assertNotIn("Failing row", text)
+        self.assertNotIn("Traceback", text)
+
+
 class MiddlewareTests(RecordingTestBase):
     def test_context_is_set_for_the_view_and_reset_afterwards(self):
         def view(request):

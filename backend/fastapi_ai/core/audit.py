@@ -23,13 +23,13 @@ def scope_context(scope):
 
 
 class AuditScopeMiddleware:
-    """Pure ASGI: keeps the request's scope (method and, once routed, the route) for the audit writer."""
+    """Pure ASGI: keeps the request's scope (method and, once routed, the route; websockets have no method, so they read as "view") for the audit writer."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
         with scope_context(scope):
@@ -74,5 +74,5 @@ def record_access(claims: dict, patient_id: int, outcome: str) -> None:
                     "VALUES (now(), %s, %s, %s, %s, %s, %s)",
                     (_actor_id(claims), str(claims.get("role") or "")[:16], patient_id, action, resource, outcome),
                 )
-    except Exception:
-        logger.exception("audit write failed")
+    except Exception as exc:
+        logger.error("audit write failed (%s)", type(exc).__name__)  # never the message: it can echo the row

@@ -75,7 +75,7 @@ class AuditAccessApiTests(TestCase):
                 response = self._get(user)
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.data, {"detail": "Only patients can read their access log."})
-        self.assertIn(self._get(None).status_code, (401, 403))
+        self.assertEqual(self._get(None).status_code, 401)
 
     def test_pagination(self):
         for _ in range(25):
@@ -97,6 +97,19 @@ class AuditAccessApiTests(TestCase):
         data = self._get(self.patient, "?page=9").data
         self.assertEqual((data["items"], data["total"]), ([], 1))
 
+    def test_a_huge_page_is_clamped_not_a_server_error(self):
+        self._event(self.patient)
+        response = self._get(self.patient, "?page=99999999999999999999")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.data["items"], response.data["total"]), ([], 1))
+
+    def test_events_the_caller_caused_are_not_in_their_own_list(self):
+        self._event(self.other, actor=self.patient, outcome="denied")  # the caller reached for someone else
+        self.assertEqual(self._get(self.patient).data, {"items": [], "total": 0})
+        theirs = self._get(self.other).data
+        self.assertEqual(theirs["total"], 1)
+        self.assertEqual(theirs["items"][0]["outcome"], "denied")
+
     def test_reading_writes_no_event(self):
         self._event(self.patient)
         before = AuditEvent.objects.count()
@@ -114,4 +127,6 @@ class AuditAccessApiTests(TestCase):
 class ResourceLabelTests(TestCase):
     def test_mapped_and_fallback(self):
         self.assertEqual(resource_label("documents-download"), "Document download")
+        self.assertEqual(resource_label("emotion_frame"), resource_label("emotion_stream"))
+        self.assertEqual(resource_label("emotion_stream"), "Wellbeing emotion check")
         self.assertEqual(resource_label("some-new_thing"), "Some new thing")

@@ -44,6 +44,8 @@ _LABELS = {
     "trends": "Wellbeing trends",
     "crisis_events": "Wellbeing alerts",
     "crisis_acknowledge": "Wellbeing alerts",
+    "emotion_frame": "Wellbeing emotion check",
+    "emotion_stream": "Wellbeing emotion check",
     "physician_clear_gate": "Wellbeing clearance",
 }
 

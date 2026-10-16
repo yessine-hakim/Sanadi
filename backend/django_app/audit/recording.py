@@ -54,8 +54,9 @@ def _write(actor, patient_ids, outcome) -> None:
         if rows:
             with transaction.atomic():  # a savepoint: a database error must not poison the caller's transaction
                 AuditEvent.objects.bulk_create(rows)
-    except Exception:
-        logger.exception("audit write failed (actor=%s)", getattr(actor, "pk", None))
+    except Exception as exc:
+        # Never the message or traceback: a database error can echo the failing row.
+        logger.error("audit write failed (actor=%s, %s)", getattr(actor, "pk", None), type(exc).__name__)
 
 
 def record_access(actor, patient_id, outcome) -> None:
