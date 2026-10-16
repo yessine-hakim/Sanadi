@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listAccessEvents, type AccessEvent, type AccessEventList } from '@/lib/audit-api'
 import { auditKeys } from './keys'
-import { accessLogQueryOptions } from './audit'
+import { accessLogQueryOptions, flattenAccessEvents } from './audit'
 
 vi.mock('@/lib/audit-api', () => ({ listAccessEvents: vi.fn() }))
 
@@ -54,5 +54,16 @@ describe('accessLogQueryOptions', () => {
     const data = await client.fetchInfiniteQuery({ ...options, pages: 2 })
     expect(vi.mocked(listAccessEvents).mock.calls).toEqual([[1], [2]])
     expect(data.pages.flatMap((p) => p.items)).toHaveLength(25)
+  })
+})
+
+describe('flattenAccessEvents', () => {
+  it('keeps order and collapses an event repeated across pages', () => {
+    const pages = [page(3, 5), { items: [event(3), event(4)], total: 5 }]
+    expect(flattenAccessEvents(pages).map((e) => e.id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('handles no pages', () => {
+    expect(flattenAccessEvents(undefined)).toEqual([])
   })
 })
