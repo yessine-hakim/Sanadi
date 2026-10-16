@@ -211,3 +211,7 @@ def test_log_key_status_warns_only_when_keys_are_missing(jwt_signer, monkeypatch
     with caplog.at_level(logging.WARNING, logger="core.security"):
         security.log_key_status()
     assert any(r.levelno == logging.WARNING for r in caplog.records)
+
+
+def test_only_eddsa_is_accepted():
+    assert security.ALGORITHMS == ["EdDSA"]

@@ -11,9 +11,13 @@ DJANGO_IMAGE_SERVICES = {
 }
 
 
-def _env_files(service: dict) -> list[str]:
+def _entries(service: dict) -> list:
     env_file = service.get("env_file", [])
-    return [env_file] if isinstance(env_file, str) else list(env_file)
+    return [env_file] if isinstance(env_file, (str, dict)) else list(env_file)
+
+
+def _env_files(service: dict) -> list[str]:
+    return [e["path"] if isinstance(e, dict) else e for e in _entries(service)]
 
 
 def _lines(path: str) -> list[str]:
@@ -23,10 +27,16 @@ def _lines(path: str) -> list[str]:
 def test_only_django_image_services_get_the_private_key_file():
     for name in COMPOSE_FILES:
         services = yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))["services"]
+        assert DJANGO_IMAGE_SERVICES[name] <= set(services), f"{name}: expected services were renamed"
         for svc_name, svc in services.items():
             files = _env_files(svc)
             if svc_name in DJANGO_IMAGE_SERVICES[name]:
                 assert files == ["./backend/.env", PRIVATE], f"{name}: {svc_name}: {files}"
+                private_entry = _entries(svc)[1]
+                if name == "docker-compose.yml":  # dev: optional, so a fresh clone can start the DB
+                    assert private_entry == {"path": PRIVATE, "required": False}, f"{name}: {svc_name}"
+                else:  # demo: a plain entry, required (fail closed)
+                    assert private_entry == PRIVATE, f"{name}: {svc_name}"
             else:
                 assert PRIVATE not in files, f"{name}: {svc_name} must not read the private key"
 

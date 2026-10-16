@@ -14,6 +14,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core.jwt_keys import JwtKeyConfig, b64, generate_keypair, load_jwt_config
+from documents.services.pipeline import _get_service_token
 
 User = get_user_model()
 
@@ -113,6 +114,22 @@ class TokenTests(SimpleTestCase):
                 raw = _forge_hs256(_payload(), secret, cfg.key_id)
                 with self.subTest(secret=secret[:10]), self.assertRaises(TokenError):
                     AccessToken(raw)
+
+
+class HardeningTests(SimpleTestCase):
+    def test_repr_hides_the_private_key(self) -> None:
+        cfg, _ = _config()
+        text = repr(cfg)
+        self.assertNotIn(cfg.private_pem.decode(), text)
+        self.assertNotIn(b64(cfg.private_pem), text)
+        self.assertNotIn("PRIVATE KEY", text)
+
+    def test_backend_algorithm_is_eddsa(self) -> None:
+        self.assertEqual(AccessToken._token_backend.algorithm, "EdDSA")
+
+    def test_service_token_is_not_a_django_access_token(self) -> None:
+        with self.assertRaises(TokenError):
+            AccessToken(_get_service_token(7))
 
 
 class RefreshEndpointTests(TestCase):

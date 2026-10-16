@@ -35,6 +35,8 @@ The demo stack also runs `redis` (the Celery broker, not published and not persi
 
 ## Rollback
 
+> **Before rolling back past phase 5b (asymmetric JWT):** put a random `JWT_SHARED_SECRET` (never `dev-secret`) in `backend/.env.demo` and re-run `deploy/push-env.sh`. An older FastAPI image defaults that secret to the public string `dev-secret`, and `.env.demo` no longer sets it, so the rolled-back stack would accept forged HS256 tokens. Everyone is logged out again after rolling back or forward.
+
 Run **up** with `ref` set to an earlier commit SHA (CI must have passed for it, or tick `force`). The commit must contain `deploy/remote-deploy.sh`; older commits are refused (exit 2) and the VM stays on its current checkout. Each deploy builds the images for that SHA; the last 3 stay on the VM, so a recent rollback rebuilds from cache.
 
 ## Troubleshooting

@@ -17,7 +17,13 @@ copies=(
 
 for pair in "${copies[@]}"; do
   if [ ! -f "${pair%%:*}" ]; then
-    echo "error: ${pair%%:*} is missing (see ${pair%%:*}.example or backend/.env.demo.example)" >&2
+    src="${pair%%:*}"
+    case "$src" in
+      backend/.env.demo) tmpl=backend/.env.demo.example ;;
+      backend/jwt-private.env.demo) tmpl=backend/jwt-private.env.example ;;
+      *) tmpl="$src.example" ;;
+    esac
+    echo "error: $src is missing (see $tmpl)" >&2
     exit 1
   fi
 done

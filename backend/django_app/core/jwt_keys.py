@@ -4,7 +4,7 @@ import binascii
 import json
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -17,7 +17,7 @@ EPHEMERAL_KID = "dev-ephemeral"
 
 @dataclass(frozen=True)
 class JwtKeyConfig:
-    private_pem: bytes
+    private_pem: bytes = field(repr=False)
     key_id: str
     public_pems: Mapping[str, bytes]  # always contains key_id
 

@@ -15,6 +15,7 @@ def sign(payload: dict[str, Any]) -> str:
 
 
 class KidTokenBackend(TokenBackend):
+    # SIMPLE_JWT AUDIENCE/ISSUER/LEEWAY are not honoured here; the overridden hooks never read them.
     def encode(self, payload: dict[str, Any]) -> str:
         return sign(payload)
 

@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from core.config import settings as fastapi_settings
 from core.jwt_keys import b64, generate_keypair, load_jwt_config
+from core import security
 from core.security import configured_public_keys, decode_access_token
 from documents.services.pipeline import _get_service_token
 from users.models import User
@@ -133,3 +134,7 @@ def test_no_backend_module_imports_retired_jwt_library():
                 if any(n == RETIRED or n.startswith(RETIRED + ".") for n in names):
                     offenders.append(f"{path.relative_to(BACKEND)}:{node.lineno}")
     assert not offenders, f"retired JWT library still imported: {offenders}"
+
+
+def test_fastapi_accepts_only_eddsa():
+    assert security.ALGORITHMS == ["EdDSA"]
