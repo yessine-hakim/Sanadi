@@ -11,6 +11,7 @@ cd "$ROOT"
 copies=(
   "backend/.env.demo:sanadi/backend/.env"
   "backend/litellm.env:sanadi/backend/litellm.env"
+  "backend/jwt-private.env.demo:sanadi/backend/jwt-private.env"
   "backend/litellm_config.yaml:sanadi/backend/litellm_config.yaml"
 )
 
@@ -24,5 +25,5 @@ done
 for pair in "${copies[@]}"; do
   scp -- "${pair%%:*}" "azureuser@$HOST:${pair#*:}"
 done
-ssh -- "azureuser@$HOST" 'chmod 600 ~/sanadi/backend/.env ~/sanadi/backend/litellm.env'
+ssh -- "azureuser@$HOST" 'chmod 600 ~/sanadi/backend/.env ~/sanadi/backend/litellm.env ~/sanadi/backend/jwt-private.env'
 echo "pushed ${#copies[@]} files to $HOST"

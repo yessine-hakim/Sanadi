@@ -23,3 +23,5 @@ backend/fastapi_ai/tmp/
 litellm_config.yaml
 backend/litellm.env
 backend/.env.demo
+backend/jwt-private.env
+backend/jwt-private.env.demo

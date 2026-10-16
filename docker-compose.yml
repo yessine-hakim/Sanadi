@@ -51,6 +51,7 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       # Inside Compose the services reach each other by name, not localhost.
       AI_SERVICE_URL: http://fastapi_ai:8001
@@ -79,6 +80,7 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi
@@ -106,6 +108,7 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       DATABASE_URL: postgresql://sanadi:sanadi@db:5432/sanadi

@@ -6,6 +6,8 @@
 **/.env.*
 !**/.env.example
 litellm.env
+jwt-private.env
+jwt-private.env.demo
 litellm_config.yaml
 **/media
 **/staticfiles

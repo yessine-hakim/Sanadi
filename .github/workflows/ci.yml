@@ -31,7 +31,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://sanadi:sanadi@localhost:5432/sanadi
       DJANGO_SECRET_KEY: ci-only
-      JWT_SHARED_SECRET: ci-only
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +48,6 @@ jobs:
   fastapi:
     runs-on: ubuntu-latest
     env:
-      JWT_SHARED_SECRET: ci-only
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +77,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://sanadi:sanadi@localhost:5432/sanadi_contract
       DJANGO_SECRET_KEY: ci-only
-      JWT_SHARED_SECRET: ci-only
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4
@@ -120,7 +117,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DJANGO_SECRET_KEY: ci-only
-      JWT_SHARED_SECRET: ci-only
       INTERNAL_API_KEY: ci-only
     steps:
       - uses: actions/checkout@v4

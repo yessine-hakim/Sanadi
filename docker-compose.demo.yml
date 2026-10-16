@@ -44,7 +44,9 @@ services:
     image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
     pull_policy: never
     restart: "no"
-    env_file: ./backend/.env
+    env_file:
+      - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
@@ -59,7 +61,9 @@ services:
     image: sanadi-django:${SANADI_SHA:?set SANADI_SHA to the commit being deployed}
     container_name: sanadi-django
     restart: unless-stopped
-    env_file: ./backend/.env
+    env_file:
+      - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
@@ -86,7 +90,9 @@ services:
     pull_policy: never
     container_name: sanadi-worker
     restart: unless-stopped
-    env_file: ./backend/.env
+    env_file:
+      - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001
@@ -112,7 +118,9 @@ services:
     pull_policy: never
     container_name: sanadi-beat
     restart: unless-stopped
-    env_file: ./backend/.env
+    env_file:
+      - ./backend/.env
+      - ./backend/jwt-private.env
     environment:
       AI_SERVICE_URL: http://fastapi_ai:8001
       FASTAPI_BASE_URL: http://fastapi_ai:8001

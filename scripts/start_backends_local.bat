@@ -9,6 +9,10 @@ if not exist backend\.env (
   exit /b 1
 )
 
+if not exist backend\jwt-private.env (
+  echo Warning: backend\jwt-private.env is missing. Django will use a throwaway key and FastAPI will reject its tokens until you run make jwt-keys.
+)
+
 echo [1/3] Installing backend dependencies into backend\.venv ...
 pushd backend
 uv sync --all-packages --group dev
