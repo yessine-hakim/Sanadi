@@ -1,0 +1,121 @@
+"""Characterization tests: care-team discovery, doctor links and caregiver invitations."""
+from __future__ import annotations
+
+from users.models import PatientCaregiverLink, PatientDoctorLink
+
+from .helpers import CareCircleTestCase, User
+
+
+class RoleGateTests(CareCircleTestCase):
+    PATIENT_ONLY = ["available-doctors", "available-caregivers", "my-doctor", "my-caregiver"]
+
+    def test_patient_only_endpoints_refuse_other_roles(self):
+        for path in self.PATIENT_ONLY:
+            for user in (self.doctor, self.caregiver):
+                r = self.get(user, path)
+                self.assertEqual(r.status_code, 403, path)
+                self.assertEqual(r.data["detail"], "Only patients can perform this action.")
+
+    def test_caregiver_only_endpoints_refuse_other_roles(self):
+        r = self.get(self.patient, "pending-invitations")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.data["detail"], "Only caregivers can perform this action.")
+        r = self.post(self.doctor, "pending-invitations/1/respond", {"action": "accept"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_patient_only_delete_refuses_caregiver(self):
+        link = PatientCaregiverLink.objects.get()
+        self.assertEqual(self.delete(self.caregiver, f"my-caregiver/{link.pk}").status_code, 403)
+        self.assertTrue(PatientCaregiverLink.objects.exists())
+
+    def test_unauthenticated_is_rejected(self):
+        self.assertIn(self.get(None, "my-doctor").status_code, (401, 403))
+
+
+class DoctorLinkTests(CareCircleTestCase):
+    def test_list_my_doctors(self):
+        r = self.get(self.patient, "my-doctor")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["total"], 1)
+        row = r.data["items"][0]
+        self.assertEqual((row["doctor_id"], row["name"], row["specialization"]), (self.doctor.pk, "Dana Doc", "Endocrinology"))
+
+    def test_available_doctors_excludes_linked(self):
+        self.assertEqual(self.get(self.patient, "available-doctors").data["total"], 0)
+        self.assertEqual(self.get(self.other_patient, "available-doctors").data["total"], 1)
+
+    def test_link_then_duplicate_then_unlink(self):
+        r = self.post(self.other_patient, "my-doctor", {"doctor_id": self.doctor.pk})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["doctor_id"], self.doctor.pk)
+        self.assertEqual(self.post(self.other_patient, "my-doctor", {"doctor_id": self.doctor.pk}).status_code, 409)
+        link_id = r.data["id"]
+        self.assertEqual(self.delete(self.patient, f"my-doctor/{link_id}").status_code, 404)
+        self.assertEqual(self.delete(self.other_patient, f"my-doctor/{link_id}").status_code, 204)
+        self.assertFalse(PatientDoctorLink.objects.filter(pk=link_id).exists())
+
+    def test_link_requires_doctor_id(self):
+        self.assertEqual(self.post(self.patient, "my-doctor", {}).status_code, 400)
+
+    def test_booking_doctors_for_patient_and_caregiver(self):
+        self.assertEqual(self.get(self.patient, "booking/doctors").data["total"], 1)
+        self.assertEqual(self.get(self.patient, "booking/doctors", {"patient_id": self.other_patient.pk}).status_code, 403)
+        self.assertEqual(self.get(self.caregiver, "booking/doctors").status_code, 400)
+        self.assertEqual(self.get(self.caregiver, "booking/doctors", {"patient_id": self.patient.pk}).data["total"], 1)
+        self.assertEqual(self.get(self.other_caregiver, "booking/doctors", {"patient_id": self.patient.pk}).status_code, 403)
+        self.assertEqual(self.get(self.doctor, "booking/doctors").status_code, 403)
+
+
+class InvitationTests(CareCircleTestCase):
+    def _invite(self, patient=None, caregiver=None):
+        return self.post(patient or self.other_patient, "my-caregiver", {"caregiver_id": (caregiver or self.other_caregiver).pk})
+
+    def test_invite_lists_as_pending_for_both_sides(self):
+        r = self._invite()
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual((r.data["status"], r.data["responded_at"]), ("pending", None))
+        self.assertEqual(self._invite().status_code, 409)
+
+        mine = self.get(self.other_patient, "my-caregiver").data
+        self.assertEqual([i["status"] for i in mine["items"]], ["pending"])
+        inbox = self.get(self.other_caregiver, "pending-invitations").data
+        self.assertEqual([i["patient_id"] for i in inbox["items"]], [self.other_patient.pk])
+        # Accepted links are not in the inbox.
+        self.assertEqual(self.get(self.caregiver, "pending-invitations").data["total"], 0)
+
+    def test_invite_validation(self):
+        self.assertEqual(self.post(self.patient, "my-caregiver", {}).status_code, 400)
+        self.assertEqual(self.post(self.patient, "my-caregiver", {"caregiver_id": self.doctor.pk}).status_code, 404)
+
+    def test_available_caregivers_excludes_any_link(self):
+        ids = [c["id"] for c in self.get(self.patient, "available-caregivers").data["items"]]
+        self.assertEqual(ids, [self.other_caregiver.pk])
+        self._invite(patient=self.patient)
+        self.assertEqual(self.get(self.patient, "available-caregivers").data["total"], 0)
+
+    def test_accept(self):
+        link_id = self._invite().data["id"]
+        r = self.post(self.other_caregiver, f"pending-invitations/{link_id}/respond", {"action": " Accept "})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["status"], "accepted")
+        self.assertIsNotNone(PatientCaregiverLink.objects.get(pk=link_id).responded_at)
+        # Already answered: no longer pending.
+        self.assertEqual(self.post(self.other_caregiver, f"pending-invitations/{link_id}/respond", {"action": "reject"}).status_code, 404)
+
+    def test_decline(self):
+        link_id = self._invite().data["id"]
+        r = self.post(self.other_caregiver, f"pending-invitations/{link_id}/respond", {"action": "reject"})
+        self.assertEqual(r.data["status"], "rejected")
+        self.assertEqual(self.get(self.other_patient, "my-caregiver").data["items"][0]["status"], "rejected")
+
+    def test_respond_validation(self):
+        link_id = self._invite().data["id"]
+        self.assertEqual(self.post(self.other_caregiver, f"pending-invitations/{link_id}/respond", {"action": "maybe"}).status_code, 400)
+        self.assertEqual(self.post(self.caregiver, f"pending-invitations/{link_id}/respond", {"action": "accept"}).status_code, 404)
+        self.assertEqual(PatientCaregiverLink.objects.get(pk=link_id).status, "pending")
+
+    def test_patient_removes_caregiver_link(self):
+        link = PatientCaregiverLink.objects.get(patient=self.patient)
+        self.assertEqual(self.delete(self.other_patient, f"my-caregiver/{link.pk}").status_code, 404)
+        self.assertEqual(self.delete(self.patient, f"my-caregiver/{link.pk}").status_code, 204)
+        self.assertFalse(User.objects.get(pk=self.patient.pk).caregiver_links.exists())
