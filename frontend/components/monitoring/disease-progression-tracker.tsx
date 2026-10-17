@@ -196,7 +196,7 @@ export function DiseaseProgressionTracker({
                   />
                   <Tooltip
                     contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number) => [`${v}%`, 'Risk score']}
+                    formatter={(v) => [`${v}%`, 'Risk score']}
                   />
                   <ReferenceLine
                     y={45}

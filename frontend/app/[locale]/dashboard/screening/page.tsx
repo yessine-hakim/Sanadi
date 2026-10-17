@@ -88,6 +88,7 @@ function mapCataractFromScan(scan: ScreeningScan): CataractResult {
 
 import { useAuth } from '@/components/auth-context'
 import { useTranslations } from 'next-intl'
+import { Link } from '@/i18n/navigation'
 
 export default function ScreeningPage() {
   const t = useTranslations('screening')
@@ -475,7 +476,7 @@ export default function ScreeningPage() {
               </form>
 
               <Button variant="outline" className="w-full" asChild>
-                <a href="/dashboard/screening/cataract">{t('advancedDetection')}</a>
+                <Link href="/dashboard/screening/cataract">{t('advancedDetection')}</Link>
               </Button>
             </CardContent>
           </Card>

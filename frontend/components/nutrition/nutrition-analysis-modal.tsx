@@ -150,7 +150,7 @@ export function NutritionAnalysisModal({
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground italic">
-                  "{result.analyse_nutritionnelle.summary}"
+                  &ldquo;{result.analyse_nutritionnelle.summary}&rdquo;
                 </p>
               </div>
 

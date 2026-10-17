@@ -155,7 +155,7 @@ export function GeneratingState() {
       </div>
       <div className="text-center space-y-1">
         <p className="font-medium">Generating your wellness plan…</p>
-        <p className="text-sm text-muted-foreground">Building exercise schedule then calibrating meals to each day's load. This takes ~60 seconds.</p>
+        <p className="text-sm text-muted-foreground">Building exercise schedule then calibrating meals to each day&apos;s load. This takes ~60 seconds.</p>
       </div>
       <Progress value={undefined} className="w-48 h-1" />
     </div>

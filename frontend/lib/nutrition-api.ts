@@ -89,7 +89,7 @@ export async function listExercisePlans(patientId?: string, limit = 20) {
   return getJson<{ items: ExercisePlanRow[]; total: number }>(`/nutrition/exercise?${query.toString()}`)
 }
 
-export async function analyseNutritionPhoto(image: File, profile: any) {
+export async function analyseNutritionPhoto(image: File, profile: Record<string, unknown>) {
   const formData = new FormData()
   formData.append('image', image)
   formData.append('profil', JSON.stringify(profile))

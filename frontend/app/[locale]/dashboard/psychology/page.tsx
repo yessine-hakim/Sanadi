@@ -172,7 +172,6 @@ export default function PsychologyPage() {
 
   useEffect(() => {
     if (!liveEmotion) return
-    // eslint-disable-next-line no-console -- intentional debug for recognition QA
     console.log('[Sanadi] live face emotion (WS / frame)', {
       label: liveEmotion.label,
       confidence: liveEmotion.confidence,
@@ -185,7 +184,6 @@ export default function PsychologyPage() {
   useEffect(() => {
     if (!latestResult) return
     const f = latestResult.fusion
-    // eslint-disable-next-line no-console -- intentional debug for recognition QA
     console.log('[Sanadi] last therapy fusion + modalities', {
       topLevelEmotion: latestResult.emotion,
       fusion: f

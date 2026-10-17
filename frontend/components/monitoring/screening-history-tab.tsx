@@ -150,7 +150,7 @@ function ModalityCard({ m }: { m: ScreeningModalitySummary }) {
                   />
                   <Tooltip
                     contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number) => [`${v}%`, 'Score']}
+                    formatter={(v) => [`${v}%`, 'Score']}
                   />
                   {ref ? (
                     <ReferenceLine

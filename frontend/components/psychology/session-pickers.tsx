@@ -86,7 +86,6 @@ export class VoiceAvatarErrorBoundary extends Component<
     return { failed: true }
   }
   componentDidCatch(error: Error) {
-    // eslint-disable-next-line no-console -- surfaces an otherwise-silent voice-mode crash
     console.error('[Sanadi] voice avatar failed to load/render', error)
     this.props.onError(error.message)
   }
