@@ -79,6 +79,22 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `agent` | Multi-agent care-coordination pipeline — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
 | `core` | Settings, shared DB pool, CORS |
 
+The names do not line up one to one. Who pairs with whom:
+
+| Feature | Django app (data) | FastAPI module (models) |
+|---|---|---|
+| Medical documents, OCR | `documents` | `extraction` |
+| Patient self-screening (tongue, cataract) | `screening` | `screening` |
+| Doctor imaging (retinopathy, DFU, thermal foot) | `clinical` | `clinic` |
+| Risk fusion, alerts | `monitoring` | `monitoring` |
+| Care-coordination agent | `monitoring` (Celery tasks) | `agent` |
+| Meal photo analysis | (none; result is not stored) | `nutrition` |
+| Weekly wellness plan | `nutrition` | `wellness` |
+| Psychology companion | `psychology` (tables, vectors) | `psychology` |
+| Appointments, care team | `carecircle`, `users` | (none) |
+
+`screening` and `clinic` are both image models; the split is by role: `screening` is called by patients, `clinic` by doctors.
+
 ---
 
 ## 4. Documents & OCR pipeline
