@@ -202,8 +202,7 @@ def crisis_events(
     claims: dict = Depends(require_roles("doctor", "caregiver")),
 ) -> CrisisEventsResponse:
     assert_patient_access(claims, patient_id)
-    items = [item for item in service.list_crisis_events() if item.patient_id == patient_id]
-    return CrisisEventsResponse(items=items)
+    return CrisisEventsResponse(items=service.list_crisis_events(patient_id))
 
 
 @router.post("/session/end", response_model=SessionEndResponse)

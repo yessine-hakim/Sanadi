@@ -408,8 +408,8 @@ class PsychologyService:
             )
         return SessionHistoryResponse(patient_id=patient_id, items=items)
 
-    def list_crisis_events(self) -> list[CrisisEvent]:
-        return self._crisis_events.list()
+    def list_crisis_events(self, patient_id: int | None = None) -> list[CrisisEvent]:
+        return self._crisis_events.list(patient_id)
 
     def acknowledge_crisis(self, event_id: str, patient_id: int | None) -> bool:
         if self._pool is None:
