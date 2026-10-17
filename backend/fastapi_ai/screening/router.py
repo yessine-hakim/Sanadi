@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from core.rbac import require_roles
+from core.uploads import read_upload
 from monitoring.services.triggers import (
     merge_screening_metadata_only,
     record_screening_and_refresh,
@@ -59,7 +60,7 @@ def infer_tongue_diabetes(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -137,7 +138,7 @@ def tongue_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -197,7 +198,7 @@ def infer_cataract_severity(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -277,7 +278,7 @@ def cataract_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

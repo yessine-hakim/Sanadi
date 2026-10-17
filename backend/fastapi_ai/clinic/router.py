@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from core.patient_access import assert_patient_access
 from core.rbac import require_roles
+from core.uploads import read_upload
 from clinic.schemas import (
     DFUSegmentationInferenceResponse,
     DFUSegmentationModelHealthResponse,
@@ -166,7 +167,7 @@ def infer_dfu_segmentation(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -314,7 +315,7 @@ def dfu_segmentation_xai(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id must be positive.")
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 
@@ -367,7 +368,7 @@ def infer_thermal_foot_diabetes(
             detail="Uploaded file must be an image.",
         )
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -471,7 +472,7 @@ def thermal_foot_gradcam(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must be an image.",
         )
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -530,7 +531,7 @@ def infer_retinopathy(
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 
@@ -624,7 +625,7 @@ def retinopathy_gradcam(
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file must be an image.")
 
-    raw_bytes = image.file.read()
+    raw_bytes = read_upload(image)
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
 
