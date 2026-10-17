@@ -1040,6 +1040,8 @@ class DirectBookAppointmentView(APIView):
 
         role = getattr(request.user, "role", None)
         with transaction.atomic():
+            # Lock the doctor's row so two bookings for the same doctor cannot both pass the overlap check.
+            User.objects.select_for_update().filter(pk=doctor_id).first()
             overlap = Appointment.objects.filter(
                 doctor_id=doctor_id,
                 status=Appointment.Status.SCHEDULED,
@@ -1053,7 +1055,7 @@ class DirectBookAppointmentView(APIView):
                 patient=booking_patient,
                 doctor_id=doctor_id,
                 caregiver=request.user if role == UserRole.CAREGIVER else None,
-                title=title,
+                title=title[:255],
                 starts_at=starts_at,
                 ends_at=ends_at,
                 status=Appointment.Status.SCHEDULED,
