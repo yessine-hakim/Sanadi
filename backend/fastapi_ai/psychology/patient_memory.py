@@ -100,7 +100,7 @@ class PgPatientMemoryStore(MemoryStore):
                     VALUES (%s, %s, %s::vector, to_timestamp(%s), %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     params,
-                    )
+                )
         except Exception as exc:  # never fail a therapy turn; log the type only (no patient text)
             logger.warning("Patient memory insert failed: %s", type(exc).__name__)
 
@@ -118,7 +118,7 @@ class PgPatientMemoryStore(MemoryStore):
                     LIMIT 40
                     """,
                     (patient_id,),
-                    )
+                )
                 rows = cur.fetchall()
         except Exception as exc:
             logger.warning("Patient memory top failed: %s", type(exc).__name__)
@@ -157,7 +157,7 @@ class PgPatientMemoryStore(MemoryStore):
                     LIMIT %s
                     """,
                     (literal, patient_id, literal, recall),
-                    )
+                )
                 rows = cur.fetchall()
             for text, score, created, sid, snum, ended, mtype, emo, distress, clin, sup in rows:
                 payload = {

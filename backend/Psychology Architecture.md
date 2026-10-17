@@ -92,7 +92,7 @@ Settings live in **`core/config.py`**. Remote vs local is governed by **`psychol
 | Face | **`psychology_face_emotion_model`** (default `mo-thecreator/vit-Facial-Expression-Recognition`). Mapped to Sanadi’s five labels in **`PsychologyService._map_face_label_generic`**. |
 | Speech | Local ModelScope / emotion2vec pipeline: **`psychology_speech_emotion_model`** (default `iic/emotion2vec_plus_large`). Optional HF Inference audio classification when **`psychology_speech_emotion_use_hf_inference`** is true — repo **`psychology_speech_emotion_hf_model`** (default `superb/hubert-large-superb-er`). |
 | Text | Fast heuristics by default. If **`psychology_text_emotion_use_hf`** forces local **`transformers`**, or Inference is used when token + mode allow: **`psychology_text_emotion_model`**, with optional fallback **`psychology_text_emotion_hf_fallback_model`**. Explicit Inference-only flag: **`psychology_text_emotion_use_hf_inference`** (default false; many Hub models are not on Inference). |
-| Embeddings | The LLM gateway alias `sanadi-embedding` through **`core.llm.embed`** (1536 dimensions). **`embedding_dimensions`** (default 1536) must equal the migrated column dimension; a contract test checks it. If the gateway is unavailable, a deterministic hash vector of the same size is used. |
+| Embeddings | The LLM gateway alias `sanadi-embedding` through **`core.llm.embed`** (1536 dimensions). **`embedding_dimensions`** (default 1536) must equal the migrated column dimension; a contract test checks it. If the gateway is unavailable, a deterministic hash vector of the same size is used for queries and appends, but re-indexing deliberately aborts instead, so hash vectors never reach the knowledge table. |
 
 ### 3.2 Multimodal fusion (distress)
 
@@ -187,9 +187,9 @@ Language filter: unless **`psychology_kb_english_only`** is true, search filters
 |---|---|---|---|
 | GET | **`/psychology/knowledge/search`** | doctor | Query params: **`q`**, **`language`**, **`limit`**, optional **`source_version`**, **`min_ingested_at`** (ISO). |
 | GET | **`/psychology/knowledge/sources`** | doctor | Manifest listing |
-| POST | **`/psychology/knowledge/reindex`** | doctor | Returns stats + **`kb_ready`** |
-| GET | **`/psychology/rag/health`** | doctor | Chunk count, rerank tunables, latency p50, **`configured_source_version`**, etc. |
-| GET | **`/health/psychology`** | *(no auth)* | Lightweight probe: **`postgres_pool`**, **`kb_ready`** booleans |
+| POST | **`/psychology/knowledge/reindex`** | doctor | Returns stats + **`kb_ready`** (only means the database pool is available; it does not mean chunks are indexed) |
+| GET | **`/psychology/rag/health`** | doctor | **`chunk_count`** (the real indexed-state signal), rerank tunables, latency p50, **`configured_source_version`**, etc. |
+| GET | **`/health/psychology`** | *(no auth)* | Lightweight probe: **`postgres_pool`**, **`kb_ready`** booleans (both only mean the pool is available; check **`chunk_count`** on `/psychology/rag/health` for indexed state) |
 
 ---
 

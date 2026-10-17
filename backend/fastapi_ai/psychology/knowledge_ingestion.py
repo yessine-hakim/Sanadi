@@ -305,7 +305,7 @@ class KnowledgeBase:
             keys = [key for key, _, _ in specs]
             # One transaction: upsert every chunk, then prune rows that are no longer in the source.
             with pool.connection() as conn, conn.cursor() as cur:
-                for (key, _, pl), vec in zip(specs, vectors):
+                for (key, _, pl), vec in zip(specs, vectors, strict=True):
                     cur.execute(
                         """
                         INSERT INTO psychology_knowledgechunk

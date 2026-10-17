@@ -27,8 +27,10 @@ def _exempt(rel: str) -> bool:
 
 
 def test_no_tracked_file_names_the_retired_vector_db():
+    files = _tracked()
+    assert len(files) > 100  # a real scan, not an empty or truncated listing
     offenders = []
-    for rel in _tracked():
+    for rel in files:
         path = ROOT / rel
         if _exempt(rel) or not path.is_file() or path.stat().st_size > 2_000_000:
             continue

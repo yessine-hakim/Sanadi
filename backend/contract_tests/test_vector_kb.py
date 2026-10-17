@@ -125,6 +125,15 @@ def test_failed_embedding_leaves_the_table_unchanged(kb, monkeypatch):
     assert sorted(KnowledgeChunk.objects.values_list("chunk_key", "text", "ingested_at")) == before
 
 
+def test_short_embedding_response_aborts_reindex_and_keeps_the_table(kb, monkeypatch):
+    _add("keep1", "first row")
+    _add("keep2", "second row")
+    before = sorted(KnowledgeChunk.objects.values_list("chunk_key", "text"))
+    monkeypatch.setattr(llm, "embed", lambda texts, **kw: [_vec(t) for t in texts][:-1])  # one vector short
+    assert kb.reindex_sources()["indexed_chunks"] == 0
+    assert sorted(KnowledgeChunk.objects.values_list("chunk_key", "text")) == before
+
+
 def test_wrong_length_embedding_returns_empty(kb, monkeypatch):
     _add("k", "some text")
     monkeypatch.setattr(llm, "embed", lambda texts, **kw: [[0.1] * 384 for _ in texts])

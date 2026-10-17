@@ -88,13 +88,27 @@ def test_none_metadata_values_still_store_the_row(users, store):
     assert row.emotion_at_time == "" and row.session_ended_at is not None
 
 
-def test_wrong_length_vector_returns_empty(users, store, monkeypatch):
-    a, _, _ = users
+def test_wrong_length_query_vector_falls_back_to_top(users, store, monkeypatch):
+    a, b, _ = users
+    store.append(a.pk, "alpha memory")
+    store.append(b.pk, "beta memory")
+    # pgvector rejects the dimension mismatch only when it compares against a row, so the patient needs one.
     monkeypatch.setattr(llm, "embed", lambda texts, *, user_id, feature: [[0.1] * 384 for _ in texts])
+    assert store.search_by_message(a.pk, "query", 3) == store.top(a.pk, 3) == ["alpha memory"]
     store.append(a.pk, "never stored")
-    assert PatientMemory.objects.filter(patient_id=a.pk).count() == 0
-    assert store.search_by_message(a.pk, "query", 3) == []
+    assert PatientMemory.objects.filter(patient_id=a.pk).count() == 1
 
 
-def test_embedding_dimensions_match_the_column():
+@pytest.mark.parametrize("table", ["psychology_patientmemory", "psychology_knowledgechunk"])
+def test_embedding_dimensions_match_the_migrated_column(pg_pool, table):
+    with pg_pool.connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
+            "WHERE attrelid = %s::regclass AND attname = 'embedding'",
+            (table,),
+        )
+        assert cur.fetchone()[0] == f"vector({settings.embedding_dimensions})"
+
+
+def test_embedding_dimensions_match_the_model_constant():
     assert settings.embedding_dimensions == EMBEDDING_DIMENSIONS

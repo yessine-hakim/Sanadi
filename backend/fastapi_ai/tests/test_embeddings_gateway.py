@@ -128,6 +128,13 @@ def test_reindex_aborts_without_touching_the_table_when_embeddings_unavailable(k
     assert stats["indexed_chunks"] == 0  # the reindex script exits 2 on this
 
 
+def test_reindex_aborts_when_the_gateway_returns_fewer_vectors_than_texts(kb, pool, monkeypatch):
+    monkeypatch.setattr(llm, "embed", lambda texts, **kw: [[0.25] * 1536 for _ in texts][:-1])
+    stats = kb.reindex_sources()
+    assert not any("DELETE" in sql for sql, _ in pool.executed)  # no prune on partial data
+    assert stats["indexed_chunks"] == 0
+
+
 def test_reindex_writes_the_embedded_vectors(kb, pool, monkeypatch):
     fake = [0.25] * 1536
     monkeypatch.setattr(llm, "embed", lambda texts, **kw: [fake for _ in texts])
