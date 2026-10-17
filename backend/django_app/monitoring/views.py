@@ -13,7 +13,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from audit.recording import record_scope_access
-from users.access import can_access_patient_documents, parse_patient_pk
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.models import PatientCaregiverLink, User, UserRole
 from users.doctor_scope import patient_ids_for_doctor

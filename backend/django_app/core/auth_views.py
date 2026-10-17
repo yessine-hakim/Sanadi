@@ -143,7 +143,6 @@ class SanadiTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
 
-from django.conf import settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 class SanadiTokenObtainPairView(TokenObtainPairView):

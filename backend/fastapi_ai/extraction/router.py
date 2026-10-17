@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status
-from typing import Any
 import logging
 
 from core.config import settings

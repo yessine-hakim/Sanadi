@@ -19,10 +19,14 @@ USAGE
     )
     print(result['tier'], result['p_finale'], result['recommendation'])
 """
-import os, json, joblib, cv2
+import os
+import json
+import joblib
+import cv2
 import numpy as np
 import pandas as pd
-import torch, torch.nn as nn
+import torch
+import torch.nn as nn
 import timm
 from PIL import Image
 from torchvision import transforms, models
@@ -357,10 +361,10 @@ class TonguePredictor:
         try:
             self.model.load_state_dict(state_dict, strict=True)
             self.arch_used = 'resnet50_dropout_linear1'
-            print(f"[OK] Tongue loaded — ResNet50 + Dropout + Linear(2048, 1)")
+            print("[OK] Tongue loaded — ResNet50 + Dropout + Linear(2048, 1)")
         except Exception as e:
             print(f"[WARN] Strict loading failed: {str(e)[:100]}")
-            print(f"[INFO] Trying alternative architectures...")
+            print("[INFO] Trying alternative architectures...")
 
             try:
                 self.model = models.resnet50(weights=None)
@@ -370,7 +374,7 @@ class TonguePredictor:
                 )
                 self.model.load_state_dict(state_dict, strict=True)
                 self.arch_used = 'resnet50_identity_linear1'
-                print(f" Tongue loaded — Identity + Linear(2048, 1)")
+                print(" Tongue loaded — Identity + Linear(2048, 1)")
             except Exception:
                 try:
                     self.model = models.resnet50(weights=None)
@@ -380,9 +384,9 @@ class TonguePredictor:
                     )
                     self.model.load_state_dict(state_dict, strict=True)
                     self.arch_used = 'resnet50_flatten_linear1'
-                    print(f"[OK] Tongue loaded — Flatten + Linear(2048, 1)")
+                    print("[OK] Tongue loaded — Flatten + Linear(2048, 1)")
                 except Exception:
-                    print(f"[WARN] All strict attempts failed, using non-strict")
+                    print("[WARN] All strict attempts failed, using non-strict")
                     self.model = models.resnet50(weights=None)
                     self.model.fc = nn.Sequential(
                         nn.Dropout(p=0.5),
@@ -402,7 +406,7 @@ class TonguePredictor:
         ])
 
         print(f"     Architecture : {self.arch_used}")
-        print(f"     Output       : 1 logit -> sigmoid -> P(diabete)")
+        print("     Output       : 1 logit -> sigmoid -> P(diabete)")
 
     def predict(self, image_path):
         """Predict P(diabetes) from tongue image."""
@@ -470,10 +474,10 @@ class CataractPredictor:
         try:
             self.model.load_state_dict(state_dict, strict=True)
             self.arch_used = 'mobilenetv3_large_strict'
-            print(f"[OK] Cataract loaded — MobileNetV3-Large (strict)")
+            print("[OK] Cataract loaded — MobileNetV3-Large (strict)")
         except Exception as e:
             print(f"[WARN] Strict loading failed: {str(e)[:120]}")
-            print(f"[INFO] Retrying with strict=False")
+            print("[INFO] Retrying with strict=False")
             msg = self.model.load_state_dict(state_dict, strict=False)
             self.arch_used = 'mobilenetv3_large_nonstrict'
             print(f"  Missing keys    : {len(msg.missing_keys)}")

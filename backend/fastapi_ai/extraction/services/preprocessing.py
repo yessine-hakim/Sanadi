@@ -2,8 +2,6 @@
 
 import cv2
 import numpy as np
-from PIL import Image, ImageOps, ImageFilter
-import io
 import logging
 
 logger = logging.getLogger(__name__)
@@ -90,5 +88,5 @@ def _deskew(image):
         rotated = cv2.warpAffine(image, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         
         return rotated
-    except:
+    except Exception:
         return image

@@ -96,7 +96,7 @@ def run_deepeval_eval(
     try:
         from deepeval.metrics import GEval
         from deepeval.test_case import SingleTurnParams
-    except Exception as e:
+    except Exception:
         import traceback
         traceback.print_exc()
         cases = [_fallback_case(row) for row in rows]
@@ -114,7 +114,7 @@ def run_deepeval_eval(
 
     try:
         judge_model_instance = _build_judge_model(judge_provider, judge_model)
-    except Exception as e:
+    except Exception:
         import traceback
         traceback.print_exc()
         judge_model_instance = None
@@ -152,7 +152,7 @@ def run_deepeval_eval(
             model=judge_model_instance,
             threshold=0.7,
         )
-    except Exception as e:
+    except Exception:
         import traceback
         traceback.print_exc()
         cases = [_fallback_case(row) for row in rows]

@@ -20,10 +20,8 @@ from nutrition.api_schemas import (
     WellnessPlanSerializer,
 )
 from nutrition.tasks import generate_plan, regenerate_day
-from users.access import can_access_patient_documents, parse_patient_pk
+from users.access import can_access_patient_documents
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
-from users.doctor_scope import patient_ids_for_doctor
-from users.models import PatientCaregiverLink
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
 
 

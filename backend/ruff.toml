@@ -1,0 +1,7 @@
+# Correctness rules (pyflakes + serious pycodestyle); widen deliberately, not by default.
+extend-exclude = ["**/migrations"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+# Style-only: E402 (main.py and scripts load dotenv / sys.path first on purpose), E701/E702/E741 (dense model code).
+ignore = ["E402", "E701", "E702", "E741"]

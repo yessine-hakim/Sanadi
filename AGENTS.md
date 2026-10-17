@@ -78,13 +78,14 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 | Contract tests | `make contract` |
 | Regenerate API schemas and types | `make api-schema` |
 | Generate a JWT key pair (prints, writes nothing) | `make jwt-keys` |
-| Frontend | `cd frontend && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
+| Frontend | `cd frontend && pnpm lint && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
+| Python lint (correctness rules, `backend/ruff.toml`) | `cd backend && .venv/Scripts/python.exe -m ruff check .` |
 | Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
 | Demo up/down | Actions → Demo (dispatch from `main`); rollback = `up` with an older ref. Runs `docker-compose.demo.yml` on the VM via `deploy/remote-deploy.sh`; one-time setup in `deploy/README.md` |
 
 Docker Desktop may be down. Start it with PowerShell: `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`.
 
-CI (`.github/workflows/ci.yml`) runs eight jobs: `lock`, `django`, `fastapi`, `contract`, `api-schema` (regenerates the schemas and types and fails on drift), `images` (builds both Docker images), `frontend` (tsc, Vitest, build) and `deploy` (shellcheck, actionlint and the `deploy/tests` scripts).
+CI (`.github/workflows/ci.yml`) runs eight jobs (the `django` job also runs ruff, the `frontend` job also runs ESLint): `lock`, `django`, `fastapi`, `contract`, `api-schema` (regenerates the schemas and types and fails on drift), `images` (builds both Docker images), `frontend` (tsc, Vitest, build) and `deploy` (shellcheck, actionlint and the `deploy/tests` scripts).
 
 ## Workflow
 

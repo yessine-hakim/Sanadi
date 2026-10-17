@@ -7,7 +7,7 @@ import base64
 from pathlib import Path
 import re
 import requests
-from typing import List, Dict, Any, Optional
+from typing import Optional
 from PIL import Image as PILImage
 from dotenv import load_dotenv
 
@@ -412,17 +412,17 @@ Return a valid JSON object (NO text before/after, NO markdown) with this structu
         start_time = time.time()
         
         # 1. LLM vision
-        logger.info(f"Step 1/4: LLM vision...")
+        logger.info("Step 1/4: LLM vision...")
         vision_res = self.identifier_ingredients(image_path, user_id=user_id)
         
         # 2. YOLO-World
-        logger.info(f"Step 2/4: YOLO-World...")
+        logger.info("Step 2/4: YOLO-World...")
         detections = self.detecter_ingredients_yolo(image_path, vision_res["ingredients"])
 
         detections_final = self.segmenter_ingredients_sam(image_path, detections)
         
         # 3. Nutrition Analysis
-        logger.info(f"Step 3/3: Nutrition Analysis...")
+        logger.info("Step 3/3: Nutrition Analysis...")
         nutrition_res = self.analyser_nutrition(vision_res["dish"], detections_final, profil, user_id=user_id)
         
         # Clean results for serialisation
