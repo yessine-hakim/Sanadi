@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import tempfile
 import threading
 import time
 from types import SimpleNamespace
@@ -135,7 +136,7 @@ def test_get_pipeline_maps_unconfigured_to_ai_unavailable(monkeypatch):
 
 
 def test_upload_is_saved_under_a_server_generated_name(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     seen = []
 
     class Recorder:
@@ -150,7 +151,7 @@ def test_upload_is_saved_under_a_server_generated_name(monkeypatch, tmp_path):
             image=upload, profil=profil, claims={"sub": "3", "role": "patient", "user_id": 3}, _pipeline=Recorder()
         )
 
-    tmp_dir = (tmp_path / "tmp").resolve()
+    tmp_dir = tmp_path.resolve()
     assert all(os.path.dirname(os.path.realpath(p)) == str(tmp_dir) for p in seen)
     assert len(set(seen)) == 3
     assert [os.path.splitext(p)[1] for p in seen] == [".png", ".png", ".jpg"]

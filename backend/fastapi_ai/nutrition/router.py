@@ -1,14 +1,14 @@
 import json
 import logging
 import os
-import shutil
+import tempfile
 import threading
-import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException
 from core.llm import AIQuotaExceeded, AIUnavailable
 from core.patient_access import claim_user_id
 from core.rbac import require_roles
+from core.uploads import read_upload
 from .pipeline_nutrition import PipelineNutrition
 from .profil_schema import ProfilUtilisateur
 
@@ -51,14 +51,12 @@ def analyse_meal(
         raise HTTPException(status_code=400, detail=f"Invalid profile data: {str(e)}")
 
     # 2. Save temporary image
-    temp_dir = "tmp"
-    os.makedirs(temp_dir, exist_ok=True)
-    # Never trust the client filename: it could escape tmp/ or collide with another user's upload.
+    data = read_upload(image)
+    # Never trust the client filename: only its extension is kept, and only a known image one.
     ext = os.path.splitext(image.filename or "")[1].lower()
-    temp_path = os.path.join(temp_dir, f"{uuid.uuid4().hex}{ext if ext in _IMAGE_EXTS else '.jpg'}")
-    
-    with open(temp_path, "wb") as buffer:
-        shutil.copyfileobj(image.file, buffer)
+    with tempfile.NamedTemporaryFile(suffix=ext if ext in _IMAGE_EXTS else ".jpg", delete=False) as buffer:
+        buffer.write(data)
+        temp_path = buffer.name
 
     try:
         # 3. Run Pipeline
