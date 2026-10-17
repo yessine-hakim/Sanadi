@@ -31,8 +31,19 @@ def _parse_frontend_origins():
     # Keep order stable while removing duplicates.
     return list(dict.fromkeys(origins))
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-secret")
+def load_secret_key(environ, debug: bool) -> str:
+    key = environ.get("DJANGO_SECRET_KEY", "").strip()
+    if key in ("", "dev-secret", "change-me-in-production"):
+        if not debug:
+            from django.core.exceptions import ImproperlyConfigured
+
+            raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set to a real secret when DEBUG is false")
+        return "dev-secret"
+    return key
+
+
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
+SECRET_KEY = load_secret_key(os.environ, DEBUG)
 JWT_KEY_CONFIG = load_jwt_config(os.environ, DEBUG)
 ALLOWED_HOSTS = ["*"]
 
