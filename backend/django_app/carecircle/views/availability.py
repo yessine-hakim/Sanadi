@@ -1,6 +1,7 @@
 """Doctor working hours and booking against them: a doctor sets weekly availability (days, hours,
-lunch break, slot length), anyone authenticated can read a doctor's availability and the free slots for a
-date, and a patient (or someone with access to the patient) books a computed slot directly.
+lunch break, slot length). A patient linked to that doctor, or a caregiver with access to that patient
+(users.access.can_access_patient_documents), can read the availability and the free slots for a date and
+book a computed slot directly. Doctors cannot book, and an unlinked patient gets 403.
 
 A booking needs a PatientDoctorLink, a start time in the future that falls on a computed slot, and no
 overlap with another appointment; the overlap check runs inside a transaction that locks the doctor's row,

@@ -37,8 +37,10 @@ def cited_paths(text):
         if link is not None:
             if not _skipped(link):
                 found.append(LINE_SUFFIX.sub("", unquote(link.split("#")[0])).removeprefix("./"))
-        elif "/" in tick and not _skipped(tick) and EXTENSION.search(tick.rsplit("/", 1)[-1]):
-            found.append(tick.removeprefix("./"))
+        else:
+            tick = LINE_SUFFIX.sub("", tick)
+            if "/" in tick and not _skipped(tick) and EXTENSION.search(tick.rsplit("/", 1)[-1]):
+                found.append(tick.removeprefix("./"))
     return found
 
 
@@ -73,6 +75,10 @@ def test_percent_twenty_decoded():
 
 def test_backticked_path_needs_slash_and_extension():
     assert cited_paths("`core/llm.py` `core` `llm.py` `backend/.env`") == ["core/llm.py", "backend/.env"]
+
+
+def test_backticked_path_line_suffix_dropped():
+    assert cited_paths("`core/llm.py:12` `frontend/proxy.ts:12-30`") == ["core/llm.py", "frontend/proxy.ts"]
 
 
 def test_urls_anchors_absolute_globs_placeholders_skipped():

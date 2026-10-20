@@ -1,9 +1,9 @@
 """Explicit appointment slots: doctors publish, list, delete and bulk-create slots (overlaps are
-rejected, or skipped in bulk), and patients or those with access to them list bookable slots, book and
-cancel.
+rejected, or skipped in bulk). Patients, or caregivers with access to the patient, list bookable slots of a
+linked doctor, book and cancel; doctors cannot book or cancel.
 
-Booking and cancelling lock the row (select_for_update inside a transaction), so a slot cannot be booked
-twice and a cancel cannot race a booking. A slot that already has a booking cannot be deleted.
+Booking locks the slot row (select_for_update inside a transaction) and booking_slot is one-to-one, so a
+slot cannot be booked twice. Deleting a slot that already has a booking is refused (a check without a lock).
 """
 from __future__ import annotations
 

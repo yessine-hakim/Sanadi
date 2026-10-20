@@ -1,6 +1,6 @@
 # Sanadi frontend
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind and shadcn/ui on Radix, managed with pnpm. It talks to two backends, Django and FastAPI, always through same-origin paths: the auth cookie is `httpOnly`, so a cross-site API origin does not work. System overview: [backend/ARCHITECTURE.md](../backend/ARCHITECTURE.md).
+Next.js 16 (App Router), React 19, TypeScript, Tailwind and shadcn/ui on Radix, managed with pnpm. It talks to two backends, Django and FastAPI. By default the browser calls same-origin paths that the Next rewrites below proxy, because the auth cookies are `SameSite=Lax` and Safari's ITP blocks cross-site cookies (see [lib/auth.ts](lib/auth.ts)); `NEXT_PUBLIC_DJANGO_API_URL`, `NEXT_PUBLIC_FASTAPI_API_URL` and `NEXT_PUBLIC_API_URL` override that default. System overview: [backend/ARCHITECTURE.md](../backend/ARCHITECTURE.md).
 
 ## Routing to the backends
 
@@ -16,7 +16,7 @@ A Django endpoint appears in the schema only when it is listed in `ALLOWED_OPERA
 
 ## Loading data
 
-- New screens read and poll through the TanStack Query hooks in [lib/queries/](lib/queries/) (documents, wellness, audit so far). Screens not yet migrated still use `useEffect` loaders in the `lib/*-api.ts` modules; do not add new ones.
+- New screens read and poll through the TanStack Query hooks in [lib/queries/](lib/queries/) (documents, wellness, audit so far). Screens not yet migrated still load with `useEffect` in the screen, calling the `lib/*-api.ts` helpers; do not add new ones.
 - Query keys ([lib/queries/keys.ts](lib/queries/keys.ts)) always include the patient or resource id.
 - Polling uses `pollWhile` from [lib/queries/polling.ts](lib/queries/polling.ts) as `refetchInterval`. It is safe to call inline, but every observer of one query must pass the same options, since they share that query's clock.
 - Polling tests call `useFakeTimersAsClient()` from [lib/queries/test-env.ts](lib/queries/test-env.ts); without it TanStack thinks it runs on a server and never polls.
