@@ -61,7 +61,7 @@ The message pipeline accepts optional camera/audio signals and always processes 
 - **`face_frame_base64`** optional.
 - **`speech_audio_base64`** optional.
 - Optional client hints (skip server inference): **`face_emotion`** + **`face_confidence`**, **`speech_emotion`** + **`speech_confidence`**.
-- Cached face evidence (recent window) can be reused when the current frame fails or is omitted — see **`PsychologyService._fusion`** in `service.py`.
+- Cached face evidence (recent window) can be reused when the current frame fails or is omitted — see **`PsychologyService._fusion`** in `service.py`; per-frame smoothing is **`smooth_face_frame`** in `psychology/affect/fusion.py`.
 - Text-only sessions are fully supported.
 
 Implemented in **`_fusion()`** and **`MessageRequest`** validators in **`psychology/schemas.py`**.
@@ -89,7 +89,7 @@ Settings live in **`core/config.py`**. Remote vs local is governed by **`psychol
 
 | Modality | Implementation notes |
 |---|---|
-| Face | **`psychology_face_emotion_model`** (default `mo-thecreator/vit-Facial-Expression-Recognition`). Mapped to Sanadi’s five labels in **`PsychologyService._map_face_label_generic`**. |
+| Face | **`psychology_face_emotion_model`** (default `mo-thecreator/vit-Facial-Expression-Recognition`). Mapped to Sanadi’s five labels by **`map_face_label`** in `psychology/affect/labels.py`. |
 | Speech | Local ModelScope / emotion2vec pipeline: **`psychology_speech_emotion_model`** (default `iic/emotion2vec_plus_large`). Optional HF Inference audio classification when **`psychology_speech_emotion_use_hf_inference`** is true — repo **`psychology_speech_emotion_hf_model`** (default `superb/hubert-large-superb-er`). |
 | Text | Fast heuristics by default. If **`psychology_text_emotion_use_hf`** forces local **`transformers`**, or Inference is used when token + mode allow: **`psychology_text_emotion_model`**, with optional fallback **`psychology_text_emotion_hf_fallback_model`**. Explicit Inference-only flag: **`psychology_text_emotion_use_hf_inference`** (default false; many Hub models are not on Inference). |
 | Embeddings | The LLM gateway alias `sanadi-embedding` through **`core.llm.embed`** (1536 dimensions). **`embedding_dimensions`** (default 1536) must equal the migrated column dimension; a contract test checks it. If the gateway is unavailable, a deterministic hash vector of the same size is used for queries and appends, but re-indexing deliberately aborts instead, so hash vectors never reach the knowledge table. |

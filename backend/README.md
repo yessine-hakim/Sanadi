@@ -6,7 +6,7 @@
 
 Hybrid stack: **`django_app`** (identity, RBAC, relational data) and **`fastapi_ai`** (AI inference and multimodal routes) share one **PostgreSQL** database. A Celery **worker** and **beat** (the Django image) run background jobs through a **Redis** broker; see [Background jobs](ARCHITECTURE.md#background-jobs).
 
-**Related:** [README](../README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [features.md](../features.md)
+**Related:** [README](../README.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 

@@ -108,7 +108,7 @@ upload → preprocessing → azure_ocr → llm_extract → merge_validate → me
 - `extraction/services/azure_ocr.py` is the only OCR engine (Azure Document Intelligence `prebuilt-layout`); PDFs go to Azure as-is. If Azure is unconfigured or the call fails it raises `AIUnavailable`, which surfaces as HTTP 503 rather than an empty result.
 - `llm_extract.py` turns raw OCR text into structured fields via an LLM call.
 - `merge_validate.py` reconciles OCR + LLM output; `medication_verify.py` cross-checks extracted medications.
-- Django's `documents/services/medication_verify.py` and `users/access.py` handle the DB-side persistence and per-role read access.
+- Django's `documents/services/pipeline.py` persists the result, and `users/access.py` handles per-role read access. Medication verification runs only in FastAPI (`extraction/services/medication_verify.py`).
 
 Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR%20Architecture.md).
 

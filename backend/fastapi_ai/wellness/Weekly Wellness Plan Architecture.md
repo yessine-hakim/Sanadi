@@ -137,7 +137,7 @@ Mounted in `backend/fastapi_ai/main.py` with `app.include_router(wellness_router
 
 ## 7. Frontend
 
-Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`WellnessPlannerTabContent`), embedded from the nutrition dashboard.
+Primary UI: `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx` (`WellnessPlannerTabContent`), embedded from the nutrition dashboard.
 
 - **`wellness-api.ts`**: typed `WeeklyWellnessPlan`, `generateWellnessPlan`, `getWellnessPlan(patientId?)`, `regenerateWellnessDay`, `updateExerciseStatus`, `updateMealStatus`.
 - Uses the typed `djangoApi` client against Django (generated types, **`credentials: 'include'`**).
@@ -150,8 +150,8 @@ Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`Welln
 ### 8.1 Care coordination agent
 
 - Skipping a **meal** or **exercise** session triggers `_maybe_trigger_agent_on_skip` → `POST {AI_SERVICE_URL}/agent/coordinate` with `trigger: "nutrition_skip"` (Celery task `monitoring.coordinate_patient`).
-- **MCP tool** `get_nutrition_summary` (`agent/mcp_server.py`) reads `nutrition_weeklywellnessplan` and related counts; exposes `last_agent_run` from **`clinical_snapshot`** JSON for orchestrator logic.
-- **Orchestrator** (`agent/orchestrator.py`): **cooldown** (default 30 minutes) uses wellness plan snapshot **`last_agent_run`** to avoid duplicate dispatches; **`nutrition_skip`** bypasses cooldown among other triggers.
+- `get_nutrition_summary` in `agent/data_access.py` (a plain function on the shared DB pool) reads the latest `nutrition_weeklywellnessplan`, skipped exercise sessions over the last 7 days and the active nutrition goal for the agent's context.
+- **Orchestrator** (`agent/orchestrator.py`): a 30-minute **cooldown** (`agent/cooldown.py`, one `monitoring_agentcoordinationrun` row per patient) avoids duplicate dispatches; **`nutrition_skip`**, **`crisis`** and **`therapy_session`** are not cooldown-gated.
 
 ### 8.2 Psychology / Sanadi context
 
@@ -183,8 +183,8 @@ Primary UI: `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` (`Welln
 | LLM pipeline | `fastapi_ai/wellness/weekly_wellness_pipeline.py` |
 | Request schema | `fastapi_ai/wellness/weekly_wellness_schema.py` |
 | Frontend API + types | `frontend/lib/wellness-api.ts` |
-| UI | `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` |
-| Agent / MCP | `fastapi_ai/agent/mcp_server.py`, `fastapi_ai/agent/orchestrator.py` |
+| UI | `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx` |
+| Agent | `fastapi_ai/agent/data_access.py`, `fastapi_ai/agent/orchestrator.py` |
 
 ---
 
