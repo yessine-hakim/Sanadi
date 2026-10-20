@@ -9,7 +9,7 @@ The repo's docs match the code. A newcomer has a starting page for the frontend 
 
 **Success criteria**
 - Every file path cited in a tracked Markdown file outside `docs/superpowers/` exists, and a test in the `fastapi` CI job enforces it (Design 3).
-- None of the four stale references listed under "Current state" remains.
+- None of the stale references listed under "Current state" remains.
 - `frontend/README.md` exists and AGENTS.md links to it. `backend/contract_tests/README.md` explains the suite without needing ARCHITECTURE.md open.
 - The 11 modules in Design 4 each start with a module docstring.
 - No behaviour change: the Django, FastAPI and frontend suites and CI stay green.
@@ -36,6 +36,7 @@ Stale references, found by resolving every cited path and spot-checking named sy
 | same | 140, 186 | `frontend/app/dashboard/nutrition/wellness-planner/page.tsx` | `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx` |
 | `backend/ARCHITECTURE.md` | 111 | Django's `documents/services/medication_verify.py` | Only `backend/fastapi_ai/extraction/services/medication_verify.py` exists |
 | `backend/Psychology Architecture.md` | 93 | `PsychologyService._map_face_label_generic` | `map_face_label` in `psychology/affect/labels.py` |
+| `backend/README.md` | 9 | "Related" links `../features.md` | No such file; the feature matrix is the Notion page linked from the root README |
 | `README.md` | 42, 75, 81 | Nutrition vision uses Ultralytics YOLO-World | Default backend is Roboflow (`NUTRITION_YOLO_BACKEND=roboflow`, `nutrition/pipeline_nutrition.py`); `ultralytics` is an optional backend and is not in `backend/uv.lock` |
 
 `backend/Psychology Architecture.md:65` is correct (`PsychologyService._fusion` exists) but incomplete: face smoothing now lives in `psychology/affect/fusion.py` `smooth_face_frame`.
@@ -71,7 +72,8 @@ AGENTS.md gets one link to it under "Frontend routing"; its rules stay in AGENTS
   - backticked tokens that contain `/` and whose last segment ends in a dot plus letters or digits (`\.[A-Za-z0-9]+$`, so `backend/.env` counts).
 - **Skipped:** URLs (`scheme:`), absolute paths (leading `/`), anchors-only links, and tokens containing `*`, `<`, `>`, `{` or `}`.
 - **Resolution:** a path passes if it exists relative to any of: the doc's own folder, the repo root, `backend/`, `backend/fastapi_ai/`, `backend/django_app/`, `frontend/`.
-- **Allowlist:** `ALLOWED_MISSING`, the gitignored secret and live-config files the docs name on purpose: `backend/.env`, `backend/litellm.env`, `backend/jwt-private.env`, `backend/jwt-private.env.demo`, `litellm_config.yaml`, `backend/litellm_config.yaml`. They are absent in CI. The test only calls `Path.exists()`; it never opens any file it checks.
+- **Module notation:** a token like `core/jobs.enqueue` (module plus attribute) also passes if the path with its last `.suffix` replaced by `.py` resolves.
+- **Allowlist:** `ALLOWED_MISSING`, paths the docs name on purpose that never exist in a CI checkout: the gitignored secret and live-config files `backend/.env`, `backend/.env.demo`, `backend/litellm.env`, `backend/jwt-private.env`, `backend/jwt-private.env.demo`, `litellm_config.yaml`, `backend/litellm_config.yaml`; the local venv `backend/.venv`; and the VM path `sanadi/backend/jwt-private.env` (deploy/README.md). The test only calls `Path.exists()`; it never opens any file it checks.
 - **Failure output:** one line per miss, `doc: path`, so the fix is obvious.
 - **Self-tests:** the extractor on small strings (a link with an anchor and `:line`, a `%20` path, a backticked path, a URL, a glob, a placeholder), and the resolver on one existing and one missing path.
 
