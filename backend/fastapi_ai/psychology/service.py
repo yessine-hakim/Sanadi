@@ -1,3 +1,12 @@
+"""PsychologyService, the companion's per-message pipeline: affect perception (text, face, voice in
+psychology.affect) and fusion, crisis scoring over the session's history, therapy policy (mental state,
+safety tier), knowledge-base retrieval, patient memory, and the LLM reply through core.llm.
+
+Safety beats cost: a patient over the daily AI cap who is in crisis still gets the safe reply and the
+crisis escalation. create_psychology_service wires the Postgres stores when a DB pool exists and falls back
+to in-memory stores otherwise (unit tests, no database). Short-term memory keeps the last MAX_SHORT_MEMORY
+messages.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

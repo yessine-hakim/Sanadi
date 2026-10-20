@@ -1,3 +1,11 @@
+"""Doctor working hours and booking against them: a doctor sets weekly availability (days, hours,
+lunch break, slot length), anyone authenticated can read a doctor's availability and the free slots for a
+date, and a patient (or someone with access to the patient) books a computed slot directly.
+
+A booking needs a PatientDoctorLink, a start time in the future that falls on a computed slot, and no
+overlap with another appointment; the overlap check runs inside a transaction that locks the doctor's row,
+so two concurrent bookings cannot both pass.
+"""
 from __future__ import annotations
 
 from datetime import date as date_cls, datetime, time as time_cls, timedelta

@@ -1,3 +1,10 @@
+"""Explicit appointment slots: doctors publish, list, delete and bulk-create slots (overlaps are
+rejected, or skipped in bulk), and patients or those with access to them list bookable slots, book and
+cancel.
+
+Booking and cancelling lock the row (select_for_update inside a transaction), so a slot cannot be booked
+twice and a cancel cannot race a booking. A slot that already has a booking cannot be deleted.
+"""
 from __future__ import annotations
 
 from django.db import transaction

@@ -1,3 +1,11 @@
+"""The CBT/psychoeducation knowledge base in pgvector (psychology_knowledgechunk, a Django-owned
+table): ingestion from curated markdown and PDFs, chunking, embedding through the LLM gateway, and search.
+
+reindex_sources upserts every chunk and then deletes chunks whose key is no longer in the sources, so the
+table always mirrors the current sources once the embeddings succeed. Search is an exact cosine scan
+(1 - (embedding <=> query)) with no vector index, filtered by language and freshness, then reranked in
+Python. get_knowledge_base returns the process-wide instance.
+"""
 from __future__ import annotations
 
 import json

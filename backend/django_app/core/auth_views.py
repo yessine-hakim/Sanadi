@@ -1,3 +1,10 @@
+"""Sign-up, login, token refresh and logout. Tokens travel only in httpOnly cookies (access and
+refresh), never in the response body; register and login are throttled under the "auth" scope.
+
+Register creates the user and the role's profile in one transaction. For a patient it then pings FastAPI's
+internal refresh-tier route (X-Internal-Key) on a best-effort basis: signup succeeds even if FastAPI is
+down. Logout blacklists the refresh token and clears both cookies, and works without a valid session.
+"""
 import logging
 
 import httpx

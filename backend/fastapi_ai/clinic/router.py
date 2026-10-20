@@ -1,3 +1,12 @@
+"""Doctor-facing imaging routes under /clinic: diabetic foot ulcer segmentation, thermal foot
+screening and diabetic retinopathy, each with infer, explainability (Grad-CAM/XAI) and health endpoints.
+
+Every route requires the doctor role, and every patient-scoped route calls assert_patient_access before
+reading the upload (which goes through core.uploads.read_upload). Successful inferences call
+monitoring.services.triggers.record_screening_and_refresh, which stores the screening and refreshes the
+patient's risk tier without ever failing the response. Routes are plain def: torch inference and sync
+psycopg run in FastAPI's threadpool, never on the event loop.
+"""
 import json
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status

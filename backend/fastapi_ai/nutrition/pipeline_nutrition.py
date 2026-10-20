@@ -1,3 +1,12 @@
+"""Meal-photo analysis: an LLM vision call through core.llm names the ingredients, YOLO-World
+localises them, bounding-box areas (relative to the plate when one is detected) give portion sizes, and a
+second LLM call estimates nutrients against the patient's profile. The result is returned, not
+stored.
+
+NUTRITION_YOLO_BACKEND picks the detector: roboflow (default, hosted YOLO-World, needs ROBOFLOW_API_KEY),
+vision_only (no detector), or ultralytics (local weights; optional and not in the lock; its first use
+downloads CLIP). Local detection runs under _yolo_lock because set_classes mutates the shared model.
+"""
 import logging
 import os
 import threading

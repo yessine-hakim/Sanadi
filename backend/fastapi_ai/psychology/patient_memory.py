@@ -1,3 +1,10 @@
+"""Per-patient episodic memory in pgvector (psychology_patientmemory, a Django-owned table whose rows
+cascade-delete with the patient): PgPatientMemoryStore adds, lists and searches memories with an exact
+cosine scan, scored by psychology.memory_scoring.
+
+Every query filters on patient_id, so a search never returns another patient's rows. build_memory_store
+returns the Postgres store when a DB pool exists, otherwise the in-process InMemoryMemoryStore.
+"""
 from __future__ import annotations
 
 import logging

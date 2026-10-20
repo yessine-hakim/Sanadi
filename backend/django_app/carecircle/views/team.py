@@ -1,3 +1,10 @@
+"""The patient's care team: patients list verified doctors and link to them, invite caregivers, and
+remove either link; caregivers list and answer pending invitations.
+
+Only verified doctors (DoctorProfile.is_verified) are listed or linkable. Caregiver links start pending
+and grant access only once accepted. A caregiver listing a patient's doctors for booking is
+checked with users.access.can_access_patient_documents, the same rule the rest of the API uses.
+"""
 from __future__ import annotations
 
 from django.utils.timezone import now

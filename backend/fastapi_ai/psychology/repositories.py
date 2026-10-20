@@ -1,3 +1,12 @@
+"""Postgres persistence for the psychology companion, through the shared core.db pool with literal SQL
+(checked by the contract tests): session, emotion-trend and crisis stores, the psychology profile
+(physician-review flag, semantic profile JSON), session history, and get_patient_health_context, which
+reads monitoring and nutrition tables so the companion can mention risk tier and plan adherence.
+
+Every query is scoped by patient_id. Recording a crisis enqueues the care-coordination task
+(monitoring.coordinate_patient) through core.jobs.enqueue, and spawn_therapy_session_coordination does the
+same when session_memory closes a therapy session.
+"""
 from __future__ import annotations
 
 import json

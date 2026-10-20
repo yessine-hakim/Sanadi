@@ -1,3 +1,11 @@
+"""Diabetic retinopathy cascade on fundus photos: a V5.1 binary classifier (no DR vs DR, with
+EigenCAM) gates a V8 four-class severity grader (ConvNeXt-Base with a triple-pooling head, with HiResCAM),
+and RetinopathyService maps the result to the ICDR 0-4 scale.
+
+Weights are local files (best_v5_1.pt, best_v8.pt under clinic/models/retinopathy/), never downloaded.
+The torch device is resolved once per process (CPU in production). Each service holds an _inference_lock
+because the CAM hooks keep state on the shared model; do not call the model outside it.
+"""
 from __future__ import annotations
 
 import base64
