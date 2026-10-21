@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "nutrition",
     "carecircle",
     "audit",
+    "coordination",
 ]
 
 MIDDLEWARE = [
