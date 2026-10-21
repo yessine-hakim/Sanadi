@@ -73,7 +73,7 @@ def test_response_model_check_accepts_any_2xx_json_schema():
 
 
 def test_response_model_check_flags_missing_models_and_unknown_routes(schema):
-    # Real routes: /nutrition/analyse has no response_model today, /agent/coordinate has one.
+    # Real routes: /nutrition/analyse has no response_model today, /agent/compose has one.
     # If /nutrition/analyse gains a response_model, pick another route without one from the generated schema.
-    routes = [("POST", "/nutrition/analyse"), ("POST", "/agent/coordinate"), ("GET", "/no/such/route")]
+    routes = [("POST", "/nutrition/analyse"), ("POST", "/agent/compose"), ("GET", "/no/such/route")]
     assert routes_missing_response_model(schema, routes) == ["POST /nutrition/analyse", "GET /no/such/route"]

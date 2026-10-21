@@ -128,26 +128,6 @@ class PatientMedication(models.Model):
         return f"{self.name_display or self.name_raw} for patient {self.patient_id}"
 
 
-class AgentCoordinationRun(models.Model):
-    """Last time the care-coordination agent (fastapi_ai/agent) dispatched for a patient.
-
-    Written directly by FastAPI via raw psycopg (fastapi_ai/agent/cooldown.py), not
-    through this ORM -- same shared-DB pattern already used for RiskAssessment /
-    HealthAlert writes (see backend/ARCHITECTURE.md sec 6). Backs the orchestrator's
-    cooldown gate; previously this was a JSON field bolted onto the nutrition
-    weekly-plan row, which had no real place to enforce a concurrency-safe claim.
-    """
-
-    patient = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="agent_coordination_run"
-    )
-    last_run_at = models.DateTimeField(null=True, blank=True)
-    last_trigger = models.CharField(max_length=32, blank=True)
-
-    def __str__(self) -> str:
-        return f"AgentCoordinationRun(patient={self.patient_id}, last_run_at={self.last_run_at})"
-
-
 class PatientLabResult(models.Model):
     patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="patient_lab_results")
     source_document = models.ForeignKey(

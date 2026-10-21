@@ -33,8 +33,8 @@ BLOCKING_FUNCS = {
     "optimize_image_for_ocr", "run_structured_extract", "run_vision_extract",
     "assert_patient_access", "_doctor_linked_to_patient", "_caregiver_linked_to_patient",  # sync psycopg
 }
-BLOCKING_ROOTS = {"cv2", "data_access"}  # every call on these is sync I/O or CPU
-BLOCKING_DOTTED = {"cooldown.read_last_run", "cooldown.try_claim_run", "cooldown.record_run"}  # sync psycopg
+BLOCKING_ROOTS = {"cv2"}  # every call on these is sync I/O or CPU
+BLOCKING_DOTTED: set[str] = set()
 
 # "module:function": one-line reason it may call blocking-looking code on the loop.
 ALLOWED: dict[str, str] = {}
@@ -118,7 +118,7 @@ def test_scanner_ignores_offloaded_and_plain_def_calls():
 
 
 def test_async_routes_do_not_call_blocking_code():
-    files = {*ROOT.glob("*/*router*.py"), ROOT / "agent" / "orchestrator.py", ROOT / "extraction/services/orchestrator.py"}
+    files = {*ROOT.glob("*/*router*.py"), ROOT / "extraction/services/orchestrator.py"}
     offenders = []
     for path in sorted(files):
         module = path.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".")

@@ -163,7 +163,6 @@ def test_scan_finds_the_known_files():
     literals, _ = scan()
     files = {path for path, _, _ in literals}
     assert {
-        "agent/data_access.py",
         "core/patient_access.py",
         "monitoring/services/persistence.py",
         "psychology/repositories.py",

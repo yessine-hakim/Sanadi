@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/agent/coordinate": {
+    "/agent/compose": {
         parameters: {
             query?: never;
             header?: never;
@@ -14,30 +14,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Coordinate Patient
-         * @description Run the care coordination agent for a single patient.
+         * Compose Messages
+         * @description Word the signals Django chose, per role. AIUnavailable/AIQuotaExceeded become 503/429 app-wide.
          */
-        post: operations["coordinate_patient_agent_coordinate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/agent/coordinate/all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Coordinate All
-         * @description Run coordination for all patients with active alerts in the last 24 hours (nightly batch).
-         */
-        post: operations["coordinate_all_agent_coordinate_all_post"];
+        post: operations["compose_messages_agent_compose_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -969,49 +949,28 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** CoordinateAllRequest */
-        CoordinateAllRequest: {
-            /**
-             * Trigger
-             * @default cron
-             * @enum {string}
-             */
-            trigger: "cron" | "manual";
-        };
-        /** CoordinateAllResponse */
-        CoordinateAllResponse: {
-            /** Errors */
-            errors: string[];
-            /** Messages Dispatched */
-            messages_dispatched: number;
-            /** Patients Processed */
-            patients_processed: number;
-        };
-        /** CoordinateRequest */
-        CoordinateRequest: {
+        /** ComposeRequest */
+        ComposeRequest: {
             /** Patient Id */
             patient_id: number;
+            /** Roles */
+            roles: {
+                [key: string]: components["schemas"]["SignalIn"][] | null;
+            };
             /**
-             * Trigger
-             * @default manual
+             * Urgency
              * @enum {string}
              */
-            trigger: "cron" | "manual" | "nutrition_skip" | "crisis" | "therapy_session";
+            urgency: "urgent" | "digest";
         };
-        /** CoordinateResponse */
-        CoordinateResponse: {
-            /** Messages Dispatched */
-            messages_dispatched: number;
-            /** Patient Id */
-            patient_id: number;
-            /** Risk Tier */
-            risk_tier?: string | null;
-            /** Skipped Reason */
-            skipped_reason?: string | null;
-            /** Status */
-            status: string;
-            /** Trigger */
-            trigger: string;
+        /** ComposeResponse */
+        ComposeResponse: {
+            /** Caregiver */
+            caregiver?: string | null;
+            /** Doctor */
+            doctor?: string | null;
+            /** Patient */
+            patient?: string | null;
         };
         /** CrisisAckRequest */
         CrisisAckRequest: {
@@ -1597,6 +1556,15 @@ export interface components {
             /** Started At */
             started_at?: string | null;
         };
+        /** SignalIn */
+        SignalIn: {
+            /** Facts */
+            facts: {
+                [key: string]: unknown;
+            };
+            /** Kind */
+            kind: string;
+        };
         /** TherapyMessageInput */
         TherapyMessageInput: {
             /** Content */
@@ -1873,7 +1841,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    coordinate_patient_agent_coordinate_post: {
+    compose_messages_agent_compose_post: {
         parameters: {
             query?: never;
             header?: {
@@ -1884,7 +1852,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CoordinateRequest"];
+                "application/json": components["schemas"]["ComposeRequest"];
             };
         };
         responses: {
@@ -1894,42 +1862,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoordinateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    coordinate_all_agent_coordinate_all_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Internal-Key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CoordinateAllRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoordinateAllResponse"];
+                    "application/json": components["schemas"]["ComposeResponse"];
                 };
             };
             /** @description Validation Error */

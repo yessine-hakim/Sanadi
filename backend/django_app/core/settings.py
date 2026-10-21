@@ -168,11 +168,6 @@ CELERY_TASK_SOFT_TIME_LIMIT = 840
 CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 1800}
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
-    "coordinate-all-nightly": {
-        "task": "monitoring.coordinate_all",
-        "schedule": crontab(hour=2, minute=0),
-        "kwargs": {"trigger": "cron"},
-    },
     "care-digest-daily": {"task": "coordination.digest_all", "schedule": crontab(hour=8, minute=0)},
     "fail-stuck-jobs": {"task": "jobs.fail_stuck", "schedule": 300.0},
 }

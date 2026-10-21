@@ -451,83 +451,56 @@
         "title": "CataractModelHealthResponse",
         "type": "object"
       },
-      "CoordinateAllRequest": {
+      "ComposeRequest": {
         "properties": {
-          "trigger": {
-            "default": "cron",
-            "enum": [
-              "cron",
-              "manual"
-            ],
-            "title": "Trigger",
-            "type": "string"
-          }
-        },
-        "title": "CoordinateAllRequest",
-        "type": "object"
-      },
-      "CoordinateAllResponse": {
-        "properties": {
-          "errors": {
-            "items": {
-              "type": "string"
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "roles": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/SignalIn"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
-            "title": "Errors",
-            "type": "array"
+            "propertyNames": {
+              "enum": [
+                "patient",
+                "caregiver",
+                "doctor"
+              ]
+            },
+            "title": "Roles",
+            "type": "object"
           },
-          "messages_dispatched": {
-            "title": "Messages Dispatched",
-            "type": "integer"
-          },
-          "patients_processed": {
-            "title": "Patients Processed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "patients_processed",
-          "messages_dispatched",
-          "errors"
-        ],
-        "title": "CoordinateAllResponse",
-        "type": "object"
-      },
-      "CoordinateRequest": {
-        "properties": {
-          "patient_id": {
-            "title": "Patient Id",
-            "type": "integer"
-          },
-          "trigger": {
-            "default": "manual",
+          "urgency": {
             "enum": [
-              "cron",
-              "manual",
-              "nutrition_skip",
-              "crisis",
-              "therapy_session"
+              "urgent",
+              "digest"
             ],
-            "title": "Trigger",
+            "title": "Urgency",
             "type": "string"
           }
         },
         "required": [
-          "patient_id"
+          "patient_id",
+          "urgency",
+          "roles"
         ],
-        "title": "CoordinateRequest",
+        "title": "ComposeRequest",
         "type": "object"
       },
-      "CoordinateResponse": {
+      "ComposeResponse": {
         "properties": {
-          "messages_dispatched": {
-            "title": "Messages Dispatched",
-            "type": "integer"
-          },
-          "patient_id": {
-            "title": "Patient Id",
-            "type": "integer"
-          },
-          "risk_tier": {
+          "caregiver": {
             "anyOf": [
               {
                 "type": "string"
@@ -536,9 +509,9 @@
                 "type": "null"
               }
             ],
-            "title": "Risk Tier"
+            "title": "Caregiver"
           },
-          "skipped_reason": {
+          "doctor": {
             "anyOf": [
               {
                 "type": "string"
@@ -547,24 +520,21 @@
                 "type": "null"
               }
             ],
-            "title": "Skipped Reason"
+            "title": "Doctor"
           },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "trigger": {
-            "title": "Trigger",
-            "type": "string"
+          "patient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient"
           }
         },
-        "required": [
-          "status",
-          "patient_id",
-          "messages_dispatched",
-          "trigger"
-        ],
-        "title": "CoordinateResponse",
+        "title": "ComposeResponse",
         "type": "object"
       },
       "CrisisAckRequest": {
@@ -2065,6 +2035,25 @@
         "title": "SessionStartResponse",
         "type": "object"
       },
+      "SignalIn": {
+        "properties": {
+          "facts": {
+            "additionalProperties": true,
+            "title": "Facts",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "facts"
+        ],
+        "title": "SignalIn",
+        "type": "object"
+      },
       "TherapyMessageInput": {
         "properties": {
           "content": {
@@ -2717,10 +2706,10 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/agent/coordinate": {
+    "/agent/compose": {
       "post": {
-        "description": "Run the care coordination agent for a single patient.",
-        "operationId": "coordinate_patient_agent_coordinate_post",
+        "description": "Word the signals Django chose, per role. AIUnavailable/AIQuotaExceeded become 503/429 app-wide.",
+        "operationId": "compose_messages_agent_compose_post",
         "parameters": [
           {
             "in": "header",
@@ -2743,7 +2732,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CoordinateRequest"
+                "$ref": "#/components/schemas/ComposeRequest"
               }
             }
           },
@@ -2754,7 +2743,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoordinateResponse"
+                  "$ref": "#/components/schemas/ComposeResponse"
                 }
               }
             },
@@ -2771,67 +2760,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Coordinate Patient",
-        "tags": [
-          "agent"
-        ]
-      }
-    },
-    "/agent/coordinate/all": {
-      "post": {
-        "description": "Run coordination for all patients with active alerts in the last 24 hours (nightly batch).",
-        "operationId": "coordinate_all_agent_coordinate_all_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Internal-Key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CoordinateAllRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoordinateAllResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Coordinate All",
+        "summary": "Compose Messages",
         "tags": [
           "agent"
         ]
