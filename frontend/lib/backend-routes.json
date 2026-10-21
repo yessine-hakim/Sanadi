@@ -13,7 +13,6 @@
     { "source": "/monitoring/:path*" },
     { "source": "/extraction/:path*" },
     { "source": "/wellness/:path*" },
-    { "source": "/agent/:path*" },
     { "source": "/health" }
   ],
   "localeExempt": ["/api"]

@@ -11,6 +11,5 @@ export const expectedRewrites = (B: string, F: string) => [
   { source: '/monitoring/:path*', destination: `${F}/monitoring/:path*` },
   { source: '/extraction/:path*', destination: `${F}/extraction/:path*` },
   { source: '/wellness/:path*', destination: `${F}/wellness/:path*` },
-  { source: '/agent/:path*', destination: `${F}/agent/:path*` },
   { source: '/health', destination: `${F}/health` },
 ]

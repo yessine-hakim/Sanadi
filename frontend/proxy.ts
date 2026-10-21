@@ -20,5 +20,5 @@ export const config = {
   // above proxyClientMaxBodySize. The word list is derived from lib/backend-routes.json and kept in sync
   // by proxy.test.ts (which prints the exact string to paste when the JSON changes); the segment
   // boundary keeps look-alikes such as /screening-info and /healthy on locale handling.
-  matcher: ['/((?!_next|(?:admin|agent|api|clinic|extraction|health|media|monitoring|nutrition|psychology|screening|wellness)(?:/|$)|.*\\..*).*)'],
+  matcher: ['/((?!_next|(?:admin|api|clinic|extraction|health|media|monitoring|nutrition|psychology|screening|wellness)(?:/|$)|.*\\..*).*)'],
 }
