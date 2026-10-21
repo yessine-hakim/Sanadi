@@ -173,6 +173,7 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=2, minute=0),
         "kwargs": {"trigger": "cron"},
     },
+    "care-digest-daily": {"task": "coordination.digest_all", "schedule": crontab(hour=8, minute=0)},
     "fail-stuck-jobs": {"task": "jobs.fail_stuck", "schedule": 300.0},
 }
 CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False

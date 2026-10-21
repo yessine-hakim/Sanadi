@@ -1,0 +1,172 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.utils import timezone
+
+from carecircle.models import FamilyUpdate
+from clinical.models import CrisisEscalation
+from coordination.models import CoordinationRun, CoordinationSignal
+from coordination.service import Superseded, evaluate
+from coordination.tests.factories import link_caregiver, link_doctor, make_caregiver, make_doctor, make_patient
+from documents.models import MedicalDocument
+from monitoring.models import HealthAlert, PatientLabResult, RiskAssessment
+from nutrition.models import ExerciseSession
+from psychology.models import PsychologyCrisisEvent
+
+
+def fake_compose(patient_id, urgency, roles, source="llm"):
+    return {role: f"{urgency} for {role}" if items else None for role, items in roles.items()}, source
+
+
+class EvaluateTests(TestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.p = make_patient()
+        patcher = patch("coordination.service.compose", side_effect=fake_compose)
+        self.compose = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def team(self):
+        self.doc, self.cg = make_doctor(), make_caregiver()
+        link_doctor(self.p, self.doc)
+        link_caregiver(self.p, self.cg)
+
+    def crisis(self):
+        return PsychologyCrisisEvent.objects.create(patient=self.p, probability=0.9, action_taken="hotline")
+
+    def adherence_drop(self):
+        for _ in range(3):
+            ExerciseSession.objects.create(
+                patient=self.p, title="Walk", intensity="low", duration_minutes=20,
+                scheduled_for=self.now - timedelta(days=1), status="skipped",
+            )
+
+    def lab(self):
+        doc = MedicalDocument.objects.create(
+            patient=self.p, original_filename="a.pdf", mime_type="application/pdf", storage_path="a"
+        )
+        PatientLabResult.objects.create(
+            patient=self.p, source_document=doc, test_name="HbA1c", value="9.1",
+            unit="%", reference_range="4-6", is_out_of_range=True,
+        )
+
+    def test_crisis_event_messages_everyone_and_escalates(self):
+        self.team()
+        self.crisis()
+        run = evaluate(self.p.pk, "event")
+        assert run.status == "sent"
+        assert run.composed_by == "llm"
+        assert run.messages_sent == 3
+        alert = HealthAlert.objects.get(patient=self.p, agent_audience="patient", severity="critical")
+        assert alert.title == "Urgent: crisis support"
+        assert HealthAlert.objects.filter(patient=self.p, agent_audience="doctor").count() == 1
+        assert FamilyUpdate.objects.filter(patient=self.p, caregiver=self.cg, source="agent").count() == 1
+        esc = CrisisEscalation.objects.get(patient=self.p)
+        assert esc.physician == self.doc
+        assert esc.summary == "urgent for doctor"
+        assert esc.status == "open"
+        assert CoordinationSignal.objects.get(patient=self.p).run == run
+
+    def test_event_run_leaves_notable_for_digest(self):
+        RiskAssessment.objects.create(patient=self.p, tier="high", score=0.7, assessed_at=self.now)
+        run = evaluate(self.p.pk, "event")
+        assert run.status == "nothing_to_send"
+        self.compose.assert_not_called()
+        signal = CoordinationSignal.objects.get(patient=self.p)
+        assert (signal.kind, signal.sent_at) == ("risk_up", None)
+
+    def test_digest_sends_notable_once_per_role(self):
+        self.team()
+        self.adherence_drop()
+        self.lab()
+        run = evaluate(self.p.pk, "digest")
+        assert run.status == "sent"
+        self.compose.assert_called_once()
+        alert = HealthAlert.objects.get(patient=self.p, agent_audience="patient")
+        assert (alert.title, alert.severity) == ("Daily care summary", "info")
+        assert HealthAlert.objects.filter(patient=self.p, agent_audience="doctor").count() == 1
+        assert FamilyUpdate.objects.filter(patient=self.p).count() == 1
+        assert not CoordinationSignal.objects.filter(sent_at__isnull=True).exists()
+
+    def test_digest_sends_leftover_urgent_separately(self):
+        self.crisis()
+        self.adherence_drop()
+        run = evaluate(self.p.pk, "digest")
+        assert self.compose.call_count == 2
+        severities = sorted(HealthAlert.objects.filter(patient=self.p).values_list("severity", flat=True))
+        assert severities == ["critical", "info"]
+        assert run.messages_sent == 2
+        assert CrisisEscalation.objects.filter(patient=self.p).count() == 1
+
+    def test_second_run_sends_nothing(self):
+        self.crisis()
+        evaluate(self.p.pk, "event")
+        run = evaluate(self.p.pk, "event")
+        self.compose.assert_called_once()
+        assert run.status == "nothing_to_send"
+        assert CrisisEscalation.objects.filter(patient=self.p).count() == 1
+
+    def test_no_signals_makes_no_http_call(self):
+        with patch("coordination.compose.httpx.post") as post:
+            run = evaluate(self.p.pk, "digest")
+        post.assert_not_called()
+        self.compose.assert_not_called()
+        assert run.status == "nothing_to_send"
+        assert run.finished_at is not None
+
+    def test_crisis_without_care_team_still_escalates(self):
+        self.crisis()
+        run = evaluate(self.p.pk, "event")
+        assert run.messages_sent == 1
+        assert HealthAlert.objects.filter(patient=self.p, agent_audience="patient").count() == 1
+        assert not HealthAlert.objects.filter(patient=self.p, agent_audience="doctor").exists()
+        esc = CrisisEscalation.objects.get(patient=self.p)
+        assert esc.physician is None
+        assert esc.summary.startswith("A crisis was detected")
+
+    def test_pending_caregiver_is_not_a_recipient(self):
+        link_caregiver(self.p, make_caregiver(), status="pending")
+        self.crisis()
+        evaluate(self.p.pk, "event")
+        assert not FamilyUpdate.objects.filter(patient=self.p).exists()
+        assert self.compose.call_args.args[2]["caregiver"] is None
+
+    def test_template_source_is_recorded(self):
+        self.compose.side_effect = lambda *a: fake_compose(*a, source="template")
+        self.crisis()
+        assert evaluate(self.p.pk, "event").composed_by == "template"
+
+    def test_concurrent_send_is_superseded(self):
+        self.crisis()
+
+        def other_run_wins(*args):
+            CoordinationSignal.objects.update(sent_at=timezone.now())
+            return fake_compose(*args)
+
+        self.compose.side_effect = other_run_wins
+        with self.assertRaises(Superseded):
+            evaluate(self.p.pk, "event")
+        run = CoordinationRun.objects.latest("started_at")
+        assert run.status == "superseded"
+        assert run.finished_at is not None
+        assert HealthAlert.objects.filter(patient=self.p).count() == 0
+        assert not CrisisEscalation.objects.exists()
+
+    def test_detector_error_marks_run_failed(self):
+        with patch("coordination.service.detect_all", side_effect=RuntimeError("secret detail")):
+            with self.assertRaises(RuntimeError):
+                evaluate(self.p.pk, "event")
+        run = CoordinationRun.objects.get(patient=self.p)
+        assert (run.status, run.error) == ("failed", "RuntimeError")
+
+    def test_write_error_rolls_back_and_marks_failed(self):
+        self.team()
+        self.crisis()
+        with patch("coordination.service.FamilyUpdate.objects.create", side_effect=ValueError):
+            with self.assertRaises(ValueError):
+                evaluate(self.p.pk, "event")
+        run = CoordinationRun.objects.get(patient=self.p)
+        assert (run.status, run.error) == ("failed", "ValueError")
+        assert not HealthAlert.objects.exists()
+        assert CoordinationSignal.objects.get(patient=self.p).sent_at is None
