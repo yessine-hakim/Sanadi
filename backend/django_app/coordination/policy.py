@@ -5,6 +5,7 @@ from coordination.models import CoordinationSignal
 
 LOOKBACK_DAYS = 7
 SKIP_THRESHOLD = 3
+COMPOSE_TIMEOUT = {"urgent": 30.0, "digest": 60.0}  # seconds to wait for FastAPI wording
 
 LEVELS: dict[str, str] = {
     "crisis": "urgent",
