@@ -80,10 +80,9 @@ def detect_adherence_drop(patient, since: datetime, now: datetime) -> list[Detec
 
 
 def detect_high_distress(patient, since: datetime, now: datetime) -> list[Detected]:
-    a = EmotionAssessment.objects.filter(
-        patient=patient, assessed_at__gte=since, distress_level__in=("high", "crisis")
-    ).order_by("-assessed_at", "-id").first()
-    if a is None:
+    # Only the latest assessment counts: an earlier high that has since eased is no longer news.
+    a = EmotionAssessment.objects.filter(patient=patient, assessed_at__gte=since).order_by("-assessed_at", "-id").first()
+    if a is None or a.distress_level not in ("high", "crisis"):
         return []
     specifics = {"emotion": a.dominant_emotion, "distress_level": a.distress_level}
     return [Detected("high_distress", str(a.id), {

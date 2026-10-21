@@ -185,6 +185,11 @@ class DistressTests(Base):
         self.make(when=self.now - timedelta(days=8))
         assert self.run_detector() == []
 
+    def test_latest_low_after_earlier_high_does_not_fire(self):
+        self.make("high", when=self.now - timedelta(days=5))
+        self.make("low", when=self.now - timedelta(days=1))
+        assert self.run_detector() == []
+
     def test_facts_only_for_audience(self):
         self.make()
         self.assert_facts_match_audience()
