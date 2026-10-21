@@ -25,7 +25,7 @@ flowchart LR
 ```
 
 - **`django_app`** — identity, RBAC, relational data, document/OCR orchestration, admin. The system of record for user-owned data (profiles, links, documents, plans).
-- **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, the care-coordination agent.
+- **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, and the wording of care-coordination messages.
 - **PostgreSQL** — one physical database (the `db` service in `docker-compose.yml` for local development). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§6](#6-monitoring-risk-fusion--alerts) and [§7](#7-shared-database-contract-tests)) — there is no ORM or schema boundary between the two services beyond convention.
 - Django reaches FastAPI over HTTP via `AI_SERVICE_URL` (defaults to `http://127.0.0.1:8001` locally, `http://fastapi_ai:8001` in Docker Compose). FastAPI never calls back into Django.
 
@@ -61,7 +61,8 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `users` | Accounts, roles, patient/doctor/caregiver profiles, care-team links |
 | `documents` | Document upload, storage, OCR pipeline orchestration (calls FastAPI `extraction`) |
 | `clinical` | Clinical records, synthetic dataset generation for model training |
-| `monitoring` | `HealthAlert` / risk-tier persistence, coordination-agent cron command |
+| `monitoring` | `HealthAlert` / risk-tier persistence |
+| `coordination` | Care coordination: detectors, rules, daily digest, message writes — see [coordination/README.md](django_app/coordination/README.md) |
 | `screening` | Screening request/result persistence (models run in FastAPI) |
 | `nutrition` | Meal/exercise plans, adherence tracking |
 | `psychology` | Session/assessment persistence (chat + inference run in FastAPI) |
@@ -76,7 +77,7 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 | `psychology` | Chat, emotion assessment, knowledge base and patient memory in pgvector — see [Psychology Architecture.md](Psychology%20Architecture.md) |
 | `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
 | `clinic` | Retinopathy and other clinic-facing inference |
-| `agent` | Multi-agent care-coordination pipeline — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
+| `agent` | Wording for care-coordination messages (`POST /agent/compose` only) — see [agent_architecture.md](fastapi_ai/agent/agent_architecture.md) |
 | `core` | Settings, shared DB pool, CORS |
 
 The names do not line up one to one. Who pairs with whom:
@@ -87,7 +88,7 @@ The names do not line up one to one. Who pairs with whom:
 | Patient self-screening (tongue, cataract) | `screening` | `screening` |
 | Doctor imaging (retinopathy, DFU, thermal foot) | `clinical` | `clinic` |
 | Risk fusion, alerts | `monitoring` | `monitoring` |
-| Care-coordination agent | `monitoring` (Celery tasks) | `agent` |
+| Care coordination | `coordination` | `agent` (compose only) |
 | Meal photo analysis | (none; result is not stored) | `nutrition` |
 | Weekly wellness plan | `nutrition` | `wellness` |
 | Psychology companion | `psychology` (tables, vectors) | `psychology` |
@@ -126,7 +127,7 @@ Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR
 
 `monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but a Django migration touching these tables could break FastAPI's raw SQL, so `backend/contract_tests/` plans every literal SQL statement in FastAPI against the migrated schema in CI (`make contract` locally).
 
-A `HealthAlert` (or a nutrition/psychology trigger) can fan out to the **care-coordination agent** (`fastapi_ai/agent/`), a three-stage pipeline (Context → RiskReasoner → Dispatch) that drafts and sends patient/caregiver/doctor updates. Full sequence, cooldown rules, and data-access contracts: [agent_architecture.md](fastapi_ai/agent/agent_architecture.md).
+A new crisis or risk assessment publishes the Celery task `coordination.evaluate`, and a daily beat task runs a digest. The Django `coordination` app detects signals, applies fixed rules and writes the `HealthAlert`, `FamilyUpdate` and `CrisisEscalation` rows itself. It asks FastAPI (`fastapi_ai/agent/`) only to word the messages. Flow, signals and the send-once rule: [coordination/README.md](django_app/coordination/README.md). Compose contract: [agent_architecture.md](fastapi_ai/agent/agent_architecture.md).
 
 ---
 
@@ -193,7 +194,7 @@ The frontend's API types are generated, not hand-written. `make api-schema` writ
 
 | Simplification | Why it's fine today | What a hardening pass would touch |
 |---|---|---|
-| FastAPI writes some tables directly via raw `psycopg` (monitoring, agent dispatch) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API (the schema contract is already checked by `backend/contract_tests/`) |
+| FastAPI writes some tables directly via raw `psycopg` (monitoring) instead of going through Django | Fast to build, single shared DB, small team | Route these writes through a Django-owned internal API (the schema contract is already checked by `backend/contract_tests/`) |
 | RBAC is a single `role` field plus per-view relationship checks, no shared policy/ability layer | Three roles, checks are still simple enough to read at a glance | A CASL-style shared ability definition once role/permission combinations grow past a handful of views |
 | Patient-data access is audited (`audit.AuditEvent`), but other clinical state changes are not: they are point-in-time DB rows with no event log | Access was the compliance-relevant gap; no requirement yet for the rest | An append-only audit trail for clinical actions (document verdicts, risk-tier changes) if this needs to satisfy real health-data audit requirements |
 
@@ -204,6 +205,6 @@ The frontend's API types are generated, not hand-written. `make api-schema` writ
 - [OCR Architecture.md](OCR%20Architecture.md) — full extraction pipeline, prompts, evaluation
 - [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, pgvector knowledge base and memory
 - [fastapi_ai/wellness/Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) — nutrition/wellness generation
-- [fastapi_ai/agent/agent_architecture.md](fastapi_ai/agent/agent_architecture.md) — care-coordination multi-agent pipeline
+- [fastapi_ai/agent/agent_architecture.md](fastapi_ai/agent/agent_architecture.md) — care-coordination compose endpoint
 - [fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md) — risk fusion model package
 - [README.md](README.md) — Docker/local run instructions

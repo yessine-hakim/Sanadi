@@ -149,9 +149,7 @@ Primary UI: `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx
 
 ### 8.1 Care coordination agent
 
-- Skipping a **meal** or **exercise** session triggers `_maybe_trigger_agent_on_skip` → `POST {AI_SERVICE_URL}/agent/coordinate` with `trigger: "nutrition_skip"` (Celery task `monitoring.coordinate_patient`).
-- `get_nutrition_summary` in `agent/data_access.py` (a plain function on the shared DB pool) reads the latest `nutrition_weeklywellnessplan`, skipped exercise sessions over the last 7 days and the active nutrition goal for the agent's context.
-- **Orchestrator** (`agent/orchestrator.py`): a 30-minute **cooldown** (`agent/cooldown.py`, one `monitoring_agentcoordinationrun` row per patient) avoids duplicate dispatches; **`nutrition_skip`**, **`crisis`** and **`therapy_session`** are not cooldown-gated.
+- Skipped meals and exercise sessions no longer trigger a run. The `adherence_drop` detector in `django_app/coordination/detectors.py` counts them (3 or more in 7 days) and the signal goes out in the daily care digest. See `django_app/coordination/README.md`.
 
 ### 8.2 Psychology / Sanadi context
 
@@ -184,7 +182,7 @@ Primary UI: `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx
 | Request schema | `fastapi_ai/wellness/weekly_wellness_schema.py` |
 | Frontend API + types | `frontend/lib/wellness-api.ts` |
 | UI | `frontend/app/[locale]/dashboard/nutrition/wellness-planner/page.tsx` |
-| Agent | `fastapi_ai/agent/data_access.py`, `fastapi_ai/agent/orchestrator.py` |
+| Skip adherence signal | `django_app/coordination/detectors.py` |
 
 ---
 
