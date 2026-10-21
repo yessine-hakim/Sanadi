@@ -1,0 +1,239 @@
+from datetime import timedelta
+
+from django.test import TestCase
+from django.utils import timezone
+
+from coordination import detectors as d
+from coordination.policy import AUDIENCES
+from coordination.tests.factories import make_patient
+from documents.models import MedicalDocument
+from monitoring.models import PatientLabResult, RiskAssessment
+from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
+from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologySession
+
+CAREGIVER_KEYS = {"themes", "skips", "distress", "tier_label"}
+
+
+class Base(TestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.since = self.now - timedelta(days=7)
+        self.patient = make_patient()
+
+    def run_detector(self):
+        return getattr(d, self.detector)(self.patient, self.since, self.now)
+
+    def assert_facts_match_audience(self):
+        found = self.run_detector()
+        assert found
+        for x in found:
+            assert set(x.facts) == AUDIENCES[x.kind]
+
+
+def risk(patient, tier, when, score=0.5):
+    return RiskAssessment.objects.create(patient=patient, tier=tier, score=score, assessed_at=when)
+
+
+class CrisisTests(Base):
+    detector = "detect_crisis"
+
+    def make(self, **kw):
+        return PsychologyCrisisEvent.objects.create(patient=self.patient, probability=0.9, action_taken="hotline", **kw)
+
+    def test_fires(self):
+        e = self.make()
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("crisis", str(e.id))]
+
+    def test_does_not_fire(self):
+        self.make(acknowledged_at=self.now)
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        e = self.make()
+        PsychologyCrisisEvent.objects.filter(pk=e.pk).update(created_at=self.now - timedelta(days=8))
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        self.make()
+        self.assert_facts_match_audience()
+
+
+class RiskTests(Base):
+    detector = "detect_risk"
+
+    def test_fires_critical(self):
+        risk(self.patient, "high", self.now - timedelta(days=10))
+        new = risk(self.patient, "critical", self.now - timedelta(days=1), score=0.97)
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("risk_critical", str(new.id))]
+
+    def test_fires_up(self):
+        new = risk(self.patient, "high", self.now - timedelta(days=1))
+        out = self.run_detector()  # no previous counts as low
+        assert [(x.kind, x.key) for x in out] == [("risk_up", str(new.id))]
+
+    def test_does_not_fire(self):
+        risk(self.patient, "low", self.now - timedelta(days=3))
+        risk(self.patient, "low", self.now - timedelta(days=1))
+        assert self.run_detector() == []
+        risk(self.patient, "critical", self.now - timedelta(hours=2))
+        risk(self.patient, "critical", self.now - timedelta(hours=1))
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        risk(self.patient, "critical", self.now - timedelta(days=8))
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        risk(self.patient, "critical", self.now - timedelta(days=1))
+        self.assert_facts_match_audience()
+
+
+class LabTests(Base):
+    detector = "detect_lab_out_of_range"
+
+    def make(self, **kw):
+        doc = MedicalDocument.objects.create(
+            patient=self.patient, original_filename="a.pdf", mime_type="application/pdf", storage_path="a"
+        )
+        values = dict(patient=self.patient, source_document=doc, test_name="HbA1c", value="9.1",
+                      unit="%", reference_range="4-6", is_out_of_range=True)
+        values.update(kw)
+        return PatientLabResult.objects.create(**values)
+
+    def test_fires(self):
+        lab = self.make()  # observed_at null: falls back to created_at
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("lab_out_of_range", str(lab.id))]
+
+    def test_does_not_fire(self):
+        self.make(is_out_of_range=False)
+        self.make(is_out_of_range=None)
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        self.make(observed_at=self.now - timedelta(days=8))
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        self.make()
+        self.assert_facts_match_audience()
+
+
+class AdherenceTests(Base):
+    detector = "detect_adherence_drop"
+
+    def skip_exercises(self, n, when=None):
+        for _ in range(n):
+            ExerciseSession.objects.create(
+                patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
+                scheduled_for=when or self.now - timedelta(days=1), status="skipped",
+            )
+
+    def skip_meal(self, plan, day_index, meal_type):
+        Meal.objects.create(
+            wellness_plan=plan, day_index=day_index, meal_type=meal_type, name="m", description="d",
+            calories_kcal=1, carbs_g=1, protein_g=1, fat_g=1, sugar_g=1,
+            glycemic_index="low", glycemic_load="low", diabetes_rationale="r", status="skipped",
+        )
+
+    def test_fires_on_exercises_and_meals(self):
+        self.skip_exercises(2)
+        plan = WeeklyWellnessPlan.objects.create(patient=self.patient, week_start=self.now.date() - timedelta(days=2))
+        self.skip_meal(plan, 1, "lunch")  # yesterday
+        out = self.run_detector()
+        iso = self.now.isocalendar()
+        assert [(x.kind, x.key) for x in out] == [("adherence_drop", f"{iso.year}-W{iso.week:02d}")]
+        assert out[0].facts["doctor"] == {"skipped_exercises": 2, "skipped_meals": 1}
+
+    def test_does_not_fire(self):
+        self.skip_exercises(2)
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        self.skip_exercises(3, when=self.now - timedelta(days=8))
+        plan = WeeklyWellnessPlan.objects.create(patient=self.patient, week_start=self.now.date() - timedelta(days=20))
+        for i, t in enumerate(["breakfast", "lunch", "dinner"]):
+            self.skip_meal(plan, i, t)
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        self.skip_exercises(3)
+        self.assert_facts_match_audience()
+
+
+class DistressTests(Base):
+    detector = "detect_high_distress"
+
+    def make(self, level="high", when=None):
+        return EmotionAssessment.objects.create(
+            patient=self.patient, dominant_emotion="sad", distress_level=level,
+            summary="secret feelings", assessed_at=when or self.now - timedelta(hours=1),
+        )
+
+    def test_fires(self):
+        a = self.make("crisis")
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("high_distress", str(a.id))]
+
+    def test_does_not_fire(self):
+        self.make("moderate")
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        self.make(when=self.now - timedelta(days=8))
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        self.make()
+        self.assert_facts_match_audience()
+
+
+class TherapySummaryTests(Base):
+    detector = "detect_therapy_summary"
+    SUMMARY = {"themes": ["sleep"], "techniques_used": ["CBT"], "risk_flags": ["isolation"],
+               "summary": "long private narrative"}
+
+    def make(self, ended_at="default", summary="default"):
+        return PsychologySession.objects.create(
+            patient=self.patient, started_at=self.now - timedelta(hours=2),
+            ended_at=self.now - timedelta(hours=1) if ended_at == "default" else ended_at,
+            session_summary_json=TherapySummaryTests.SUMMARY if summary == "default" else summary,
+        )
+
+    def test_fires(self):
+        s = self.make()
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("therapy_summary", str(s.session_id))]
+        assert out[0].facts["doctor"]["risk_flags"] == ["isolation"]
+
+    def test_does_not_fire(self):
+        self.make(ended_at=None)
+        self.make(summary=None)
+        assert self.run_detector() == []
+
+    def test_old_data_is_ignored(self):
+        self.make(ended_at=self.now - timedelta(days=8))
+        assert self.run_detector() == []
+
+    def test_facts_only_for_audience(self):
+        self.make()
+        self.assert_facts_match_audience()
+
+
+class CaregiverFactsTests(Base):
+    def test_caregiver_facts_are_restricted(self):
+        TherapySummaryTests.make(self)
+        DistressTests.make(self)
+        risk(self.patient, "critical", self.now - timedelta(days=1), score=0.9731)
+        LabTests.make(self, value="9.1234")
+        AdherenceTests.skip_exercises(self, 3)
+        PsychologyCrisisEvent.objects.create(patient=self.patient, probability=0.9, action_taken="hotline")
+        found = d.detect_all(self.patient, self.now)
+        assert {x.kind for x in found} == set(AUDIENCES) - {"risk_up"}
+        for x in found:
+            cg = x.facts.get("caregiver", {})
+            assert set(cg) <= CAREGIVER_KEYS
+            for secret in ("0.9731", "9.1234", "long private narrative", "secret feelings"):
+                assert secret not in str(cg)
