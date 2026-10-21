@@ -13,8 +13,11 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from agent.compose import ComposeInvalid, compose
 from agent.orchestrator import run_coordination
 from agent.schemas import (
+    ComposeRequest,
+    ComposeResponse,
     CoordinateAllRequest,
     CoordinateAllResponse,
     CoordinateRequest,
@@ -84,3 +87,13 @@ async def coordinate_all(req: CoordinateAllRequest) -> CoordinateAllResponse:
         messages_dispatched=total_dispatched,
         errors=errors,
     )
+
+
+@router.post("/compose", response_model=ComposeResponse)
+async def compose_messages(req: ComposeRequest) -> ComposeResponse:
+    """Word the signals Django chose, per role. AIUnavailable/AIQuotaExceeded become 503/429 app-wide."""
+    try:
+        return await compose(req)
+    except ComposeInvalid as exc:
+        logger.warning("[AgentRouter/compose] patient=%s unusable reply: %s", req.patient_id, exc)
+        raise HTTPException(status_code=502, detail="Unusable model reply")
