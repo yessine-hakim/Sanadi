@@ -53,6 +53,6 @@ Both enqueue digest runs and return at once. Beat runs the same thing daily at 0
 Compose runs outside any transaction. The commit then locks the chosen signals with `select_for_update()` and checks `sent_at` is still null on all of them.
 
 - All unsent: write the messages, set `sent_at`, finish the run as `sent`.
-- Any already sent: write nothing, finish as `superseded`, and retry the task once after 60 s.
+- Any already sent: write nothing, finish as `superseded`, and retry the task after 60 s, up to 3 times.
 
 A redelivered task (`acks_late`) therefore finds nothing unsent, or runs cleanly. There is no cooldown. A patient with no unsent signals costs no LLM call.
