@@ -15,6 +15,7 @@ import logging
 from pathlib import Path
 from threading import Lock
 
+from core.jobs import COORDINATION_EVALUATE, enqueue
 from monitoring.fusion_v11 import sanadi_predictor as gp
 from monitoring.services.persistence import (
     fetch_latest_screening_scores,
@@ -196,6 +197,7 @@ class MonitoringFusionService:
         assessment_id = persist_risk_assessment(user_id, result)
         result["risk_assessment_id"] = assessment_id
         if assessment_id is not None:
+            enqueue(COORDINATION_EVALUATE, user_id, "event")
             alert_id = persist_health_alert(
                 user_id, assessment_id, result, previous_tier=previous_tier
             )

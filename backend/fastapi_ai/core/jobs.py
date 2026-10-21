@@ -10,9 +10,9 @@ from core.config import settings
 
 logger = logging.getLogger(__name__)
 
-COORDINATE_PATIENT = "monitoring.coordinate_patient"
+COORDINATION_EVALUATE = "coordination.evaluate"
 # Every name FastAPI sends; contract_tests/test_task_names.py proves the worker registers each one.
-PUBLISHED_TASKS = frozenset({COORDINATE_PATIENT})
+PUBLISHED_TASKS = frozenset({COORDINATION_EVALUATE})
 
 
 @lru_cache(maxsize=1)

@@ -128,6 +128,8 @@ class CoordinationTaskTests(TestCase):
 
 
 class NutritionSkipEnqueueTests(TestCase):
+    """Skipping a meal or exercise session no longer triggers care coordination."""
+
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="skipper", password="test", role="patient")
         self.factory = APIRequestFactory()
@@ -137,59 +139,21 @@ class NutritionSkipEnqueueTests(TestCase):
         force_authenticate(request, user=self.patient)
         return view.as_view()(request, pk=pk)
 
-    def _assert_skip_enqueues(self, view, pk: int) -> None:
-        with (
-            patch("threading.Thread", side_effect=AssertionError("no thread")),
-            patch("nutrition.views.coordinate_patient.delay") as delay,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            resp = self._patch(view, pk, "skipped")
-        self.assertEqual(resp.status_code, 200)
-        delay.assert_called_once_with(self.patient.pk, "nutrition_skip")
-
-    def test_exercise_skip_enqueues_coordination(self) -> None:
+    def test_skip_enqueues_nothing(self) -> None:
         session = ExerciseSession.objects.create(
             patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
             scheduled_for=timezone.now() + timedelta(days=1),
         )
-        self._assert_skip_enqueues(ExerciseStatusView, session.pk)
-
-    def test_meal_skip_enqueues_coordination(self) -> None:
         plan = WeeklyWellnessPlan.objects.create(patient=self.patient, week_start=timezone.now().date())
         meal = Meal.objects.create(
             wellness_plan=plan, day_index=0, meal_type="lunch", name="Salad", description="d",
             calories_kcal=1, carbs_g=1, protein_g=1, fat_g=1, sugar_g=1,
             glycemic_index="low", glycemic_load="low", diabetes_rationale="r",
         )
-        self._assert_skip_enqueues(MealStatusView, meal.pk)
-
-    def test_skip_survives_broker_outage(self) -> None:
-        session = ExerciseSession.objects.create(
-            patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
-            scheduled_for=timezone.now() + timedelta(days=1),
-        )
-        with (
-            patch("nutrition.views.coordinate_patient.delay", side_effect=OperationalError("redis down")),
-            self.assertLogs("core.ai_tasks", level="ERROR") as logs,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            resp = self._patch(ExerciseStatusView, session.pk, "skipped")
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn("could not enqueue monitoring.coordinate_patient", logs.output[0])
-        session.refresh_from_db()
-        self.assertEqual(session.status, "skipped")
-
-    def test_non_skip_status_does_not_enqueue(self) -> None:
-        session = ExerciseSession.objects.create(
-            patient=self.patient, title="Walk", intensity="low", duration_minutes=20,
-            scheduled_for=timezone.now() + timedelta(days=1),
-        )
-        with (
-            patch("nutrition.views.coordinate_patient.delay") as delay,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            self._patch(ExerciseStatusView, session.pk, "completed")
-        delay.assert_not_called()
+        with patch("core.ai_tasks.transaction.on_commit") as on_commit:
+            self.assertEqual(self._patch(ExerciseStatusView, session.pk, "skipped").status_code, 200)
+            self.assertEqual(self._patch(MealStatusView, meal.pk, "skipped").status_code, 200)
+        on_commit.assert_not_called()
 
 
 class CoordinationCommandTests(TestCase):

@@ -4,8 +4,7 @@
 reads monitoring and nutrition tables so the companion can mention risk tier and plan adherence.
 
 Every query is scoped by patient_id. Recording a crisis enqueues the care-coordination task
-(monitoring.coordinate_patient) through core.jobs.enqueue, and spawn_therapy_session_coordination does the
-same when session_memory closes a therapy session.
+(coordination.evaluate) through core.jobs.enqueue.
 """
 from __future__ import annotations
 
@@ -17,15 +16,11 @@ from typing import Any
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from core.jobs import COORDINATE_PATIENT, enqueue
+from core.jobs import COORDINATION_EVALUATE, enqueue
 from psychology.schemas import CrisisEvent, TherapyMessageInput, TrendPoint
 from psychology.storage import CrisisStore, SessionRecord, SessionStore, TrendStore
 
 logger = logging.getLogger(__name__)
-
-
-def spawn_therapy_session_coordination(patient_id: int) -> None:
-    enqueue(COORDINATE_PATIENT, int(patient_id), "therapy_session")
 
 
 def _parse_dt(value: Any) -> datetime:
@@ -218,7 +213,7 @@ class PsqlCrisisStore(CrisisStore):
                     (event.id, event.patient_id, event.session_id, event.probability, event.action_taken),
                 )
             conn.commit()
-        enqueue(COORDINATE_PATIENT, event.patient_id, "crisis")
+        enqueue(COORDINATION_EVALUATE, event.patient_id, "event")
 
     def list(self, patient_id: int | None = None) -> list[CrisisEvent]:
         with self._pool.connection() as conn:

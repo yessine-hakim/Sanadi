@@ -206,13 +206,6 @@ def build_summary_dict(session: SessionRecord) -> dict[str, Any]:
     }
 
 
-def _schedule_post_therapy_coordination(patient_id: int) -> None:
-    """Best-effort enqueue of the care agent after a therapy session row is saved (a broker error is logged, not raised)."""
-    from psychology.repositories import spawn_therapy_session_coordination
-
-    spawn_therapy_session_coordination(patient_id)
-
-
 def session_history(pool: Any, patient_id: int, limit: int) -> SessionHistoryResponse:
     if pool is None:
         return SessionHistoryResponse(patient_id=patient_id, items=[])
@@ -276,7 +269,6 @@ def end_session(
 
     if pool is not None and defer:
         sessions.put_session(session)
-        _schedule_post_therapy_coordination(patient_id)
         messages_snapshot = list(session.messages)
         started_at = session.started_at
         preferred_language = session.preferred_language
@@ -326,7 +318,6 @@ def end_session(
             session_number=sess_num,
         )
         sessions.put_session(session)
-        _schedule_post_therapy_coordination(patient_id)
         logger.info("psychology.session.end session_id=%s patient_id=%s", session_id, patient_id)
         return SessionEndResponse(
             session_id=session_id,

@@ -11,7 +11,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.ai_tasks import enqueue_after_commit
-from monitoring.tasks import coordinate_patient
 from nutrition.api_schemas import (
     GenerateWellnessPlanSerializer,
     ItemStatusUpdateSerializer,
@@ -24,9 +23,6 @@ from users.access import can_access_patient_documents
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from nutrition.models import ExerciseSession, Meal, NutritionGoal, RecoveryPlan, WeeklyWellnessPlan
 
-
-def _maybe_trigger_agent_on_skip(patient_id: int) -> None:
-    enqueue_after_commit(coordinate_patient, patient_id, "nutrition_skip")
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -394,11 +390,8 @@ class ExerciseStatusView(APIView):
             session = ExerciseSession.objects.get(pk=pk, patient=request.user)
         except ExerciseSession.DoesNotExist:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        prev_status = session.status
         session.status = new_status
         session.save(update_fields=["status"])
-        if new_status == "skipped" and prev_status != "skipped":
-            _maybe_trigger_agent_on_skip(request.user.pk)
         return Response({"id": session.id, "status": session.status})
 
 
@@ -415,9 +408,6 @@ class MealStatusView(APIView):
             meal = Meal.objects.select_related("wellness_plan").get(pk=pk, wellness_plan__patient=request.user)
         except Meal.DoesNotExist:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        prev_status = meal.status
         meal.status = new_status
         meal.save(update_fields=["status"])
-        if new_status == "skipped" and prev_status != "skipped":
-            _maybe_trigger_agent_on_skip(request.user.pk)
         return Response({"id": meal.id, "status": meal.status})

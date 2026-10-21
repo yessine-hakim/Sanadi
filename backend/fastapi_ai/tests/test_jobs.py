@@ -16,8 +16,8 @@ from psychology.schemas import CrisisEvent
 def test_enqueue_sends_by_name(monkeypatch):
     client = MagicMock()
     monkeypatch.setattr(jobs, "_client", lambda: client)
-    jobs.enqueue(jobs.COORDINATE_PATIENT, 7, "crisis")
-    client.send_task.assert_called_once_with("monitoring.coordinate_patient", args=[7, "crisis"])
+    jobs.enqueue(jobs.COORDINATION_EVALUATE, 7, "event")
+    client.send_task.assert_called_once_with("coordination.evaluate", args=[7, "event"])
 
 
 def test_enqueue_swallows_broker_errors(monkeypatch, caplog):
@@ -25,7 +25,7 @@ def test_enqueue_swallows_broker_errors(monkeypatch, caplog):
     client.send_task.side_effect = ConnectionError("redis down")
     monkeypatch.setattr(jobs, "_client", lambda: client)
     with caplog.at_level(logging.WARNING, logger=jobs.logger.name):
-        jobs.enqueue(jobs.COORDINATE_PATIENT, 7, "crisis")
+        jobs.enqueue(jobs.COORDINATION_EVALUATE, 7, "event")
     assert any(r.levelno == logging.WARNING for r in caplog.records)
 
 
@@ -43,7 +43,7 @@ def test_enqueue_fails_fast_when_broker_is_down(monkeypatch, caplog):
     try:
         with caplog.at_level(logging.WARNING, logger=jobs.logger.name):
             started = time.monotonic()
-            jobs.enqueue(jobs.COORDINATE_PATIENT, 7, "crisis")
+            jobs.enqueue(jobs.COORDINATION_EVALUATE, 7, "event")
             elapsed = time.monotonic() - started
     finally:
         jobs._client.cache_clear()
@@ -82,11 +82,25 @@ def test_crisis_store_enqueues_instead_of_thread(monkeypatch):
         probability=0.9, action_taken="alert", created_at=datetime(2026, 1, 1),
     )
     repositories.PsqlCrisisStore(_Pool()).add(event)
-    enqueue.assert_called_once_with(jobs.COORDINATE_PATIENT, 9, "crisis")
+    enqueue.assert_called_once_with(jobs.COORDINATION_EVALUATE, 9, "event")
 
 
-def test_therapy_session_coordination_enqueues(monkeypatch):
+def _refresh(monkeypatch, persisted_id):
+    from monitoring.services import fusion_service
+
     enqueue = MagicMock()
-    monkeypatch.setattr(repositories, "enqueue", enqueue)
-    repositories.spawn_therapy_session_coordination("5")
-    enqueue.assert_called_once_with(jobs.COORDINATE_PATIENT, 5, "therapy_session")
+    monkeypatch.setattr(fusion_service, "enqueue", enqueue, raising=False)
+    monkeypatch.setattr(fusion_service.MonitoringFusionService, "predict_for_patient", lambda self, uid: {})
+    monkeypatch.setattr(fusion_service, "fetch_previous_tier", lambda uid: "low")
+    monkeypatch.setattr(fusion_service, "persist_risk_assessment", lambda uid, result: persisted_id)
+    monkeypatch.setattr(fusion_service, "persist_health_alert", lambda *a, **k: None)
+    fusion_service.MonitoringFusionService().refresh_tier_for_patient(7)
+    return enqueue
+
+
+def test_risk_assessment_enqueues_evaluate(monkeypatch):
+    _refresh(monkeypatch, 42).assert_called_once_with("coordination.evaluate", 7, "event")
+
+
+def test_no_enqueue_when_assessment_not_saved(monkeypatch):
+    _refresh(monkeypatch, None).assert_not_called()
