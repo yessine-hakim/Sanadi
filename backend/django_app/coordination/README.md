@@ -36,6 +36,8 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 
 Caregiver facts never hold scores, lab values or therapy content beyond broad themes.
 
+A crisis message to the patient always ends with the fixed safety line from `templates.py` ("You are not alone..."). The service appends it to LLM-written text, so it never depends on the model.
+
 ## Run the digest
 
 Needs Redis and a Celery worker (see the root `AGENTS.md` commands).
