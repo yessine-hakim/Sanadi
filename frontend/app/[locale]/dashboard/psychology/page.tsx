@@ -46,6 +46,7 @@ export default function PsychologyPage() {
   const [sessionToolsOpen, setSessionToolsOpen] = useState(false)
   const [breathingCueDismissed, setBreathingCueDismissed] = useState(false)
   const lastAssistantReplySigRef = useRef<string>('')
+  const blockedForReviewRef = useRef(false)
   const { preferredSessionLang, setPreferredSessionLang, sanadiAvatarPath, selectSanadiAvatar } = useSessionPrefs()
 
   const role = user?.role
@@ -62,8 +63,10 @@ export default function PsychologyPage() {
     if (!patientId) return null
     if (!forceNew && sessionId) return sessionId
     setStartingSession(true)
+    blockedForReviewRef.current = false
     try {
       const payload = await startPsychologySession(patientId, preferredSessionLang)
+      if (payload.allowed === false && payload.physician_review_required) blockedForReviewRef.current = true
       if (payload.allowed === false || !payload.session_id) return null
       setSessionId(payload.session_id)
       return payload.session_id
@@ -243,7 +246,7 @@ export default function PsychologyPage() {
     setChatError(null)
     const sid = await ensureSessionStarted(true)
     if (!sid) {
-      setChatError('Session could not start. Please try again.')
+      setChatError(blockedForReviewRef.current ? t('reviewRequiredNotice') : 'Session could not start. Please try again.')
       return
     }
     try {

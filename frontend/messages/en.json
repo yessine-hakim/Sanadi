@@ -570,9 +570,22 @@
     "assignedPatient": "Assigned patient",
     "chiefComplaint": "Chief Complaint:",
     "priorityLabel": "Priority:",
-    "recommendationLabel": "Recommendation:"
+    "recommendationLabel": "Recommendation:",
+    "openCasesTitle": "Open cases",
+    "noOpenCases": "No open cases.",
+    "caseKindCrisis": "Crisis",
+    "caseKindReview": "Review requested",
+    "caseStatusOpen": "Open",
+    "caseStatusInReview": "In review",
+    "caseUnassigned": "Unassigned",
+    "caseMarkInReview": "Mark in review",
+    "caseClose": "Close…",
+    "caseCloseNote": "Resolution note",
+    "caseConfirmClose": "Confirm close",
+    "caseCancel": "Cancel"
   },
   "psychology": {
+    "reviewRequiredNotice": "Your care team needs to review your recent sessions before your next one. If you need help now, contact your doctor or emergency services.",
     "title": "Sanadi",
     "subtitle": "AI-powered mental wellness support",
     "greeting": "Hello, I'm Sanadi",

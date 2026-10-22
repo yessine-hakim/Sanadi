@@ -11,3 +11,7 @@ export const wellnessKeys = {
 export const auditKeys = {
   access: (patientId: string) => ['audit', 'access', patientId] as const,
 }
+
+export const clinicalKeys = {
+  cases: (doctorId: string) => ['clinical', 'cases', doctorId] as const,
+}

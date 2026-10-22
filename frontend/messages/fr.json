@@ -570,9 +570,22 @@
     "assignedPatient": "Patient assigné",
     "chiefComplaint": "Motif principal :",
     "priorityLabel": "Priorité :",
-    "recommendationLabel": "Recommandation :"
+    "recommendationLabel": "Recommandation :",
+    "openCasesTitle": "Cas ouverts",
+    "noOpenCases": "Aucun cas ouvert.",
+    "caseKindCrisis": "Crise",
+    "caseKindReview": "Révision demandée",
+    "caseStatusOpen": "Ouvert",
+    "caseStatusInReview": "En révision",
+    "caseUnassigned": "Non assigné",
+    "caseMarkInReview": "Marquer en révision",
+    "caseClose": "Clôturer…",
+    "caseCloseNote": "Note de résolution",
+    "caseConfirmClose": "Confirmer la clôture",
+    "caseCancel": "Annuler"
   },
   "psychology": {
+    "reviewRequiredNotice": "Votre équipe soignante doit examiner vos dernières séances avant la prochaine. Si vous avez besoin d'aide maintenant, contactez votre médecin ou les services d'urgence.",
     "title": "Sanadi",
     "subtitle": "Soutien au bien-être mental par IA",
     "greeting": "Bonjour, je suis Sanadi",

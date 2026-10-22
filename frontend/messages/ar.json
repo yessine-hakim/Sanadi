@@ -570,9 +570,22 @@
     "assignedPatient": "المريض المعيّن",
     "chiefComplaint": "الشكوى الرئيسية:",
     "priorityLabel": "الأولوية:",
-    "recommendationLabel": "التوصية:"
+    "recommendationLabel": "التوصية:",
+    "openCasesTitle": "الحالات المفتوحة",
+    "noOpenCases": "لا توجد حالات مفتوحة.",
+    "caseKindCrisis": "أزمة",
+    "caseKindReview": "طُلبت مراجعة",
+    "caseStatusOpen": "مفتوحة",
+    "caseStatusInReview": "قيد المراجعة",
+    "caseUnassigned": "غير معيّنة",
+    "caseMarkInReview": "تحديد كقيد المراجعة",
+    "caseClose": "إغلاق…",
+    "caseCloseNote": "ملاحظة الحل",
+    "caseConfirmClose": "تأكيد الإغلاق",
+    "caseCancel": "إلغاء"
   },
   "psychology": {
+    "reviewRequiredNotice": "يحتاج فريق الرعاية الخاص بك إلى مراجعة جلساتك الأخيرة قبل جلستك التالية. إذا كنت بحاجة إلى مساعدة الآن، فتواصل مع طبيبك أو خدمات الطوارئ.",
     "title": "سنادي",
     "subtitle": "دعم الصحة النفسية بالذكاء الاصطناعي",
     "greeting": "مرحباً، أنا سنادي",

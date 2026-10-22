@@ -1,13 +1,15 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Image as ImageIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import RoleGuard from '@/components/auth/role-guard'
+import { useAuth } from '@/components/auth-context'
+import { OpenCasesPanel } from '@/components/clinical/open-cases-panel'
 
 function PanelLoading({ label }: { label: string }) {
   return (
@@ -39,11 +41,17 @@ import {
 
 export default function ClinicalPage() {
   const t = useTranslations('clinical')
+  const { user } = useAuth()
+  const doctorId = String(user?.id ?? '')
   const [summary, setSummary] = useState({ critical_cases: 0, high_risk: 0, stable: 0, pending_review: 0 })
   const [priorities, setPriorities] = useState<ClinicalPriorityRow[]>([])
   const [imagingQueue, setImagingQueue] = useState<ImagingQueueRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const loadSummary = useCallback(() => {
+    void getClinicalSummary().then(setSummary).catch(() => {})
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -122,6 +130,8 @@ export default function ClinicalPage() {
             </CardContent>
           </Card>
         </div>
+
+        <OpenCasesPanel doctorId={doctorId} onChanged={loadSummary} />
 
         {error && <p className="text-sm text-destructive">{error}</p>}
         {loading && <p className="text-sm text-muted-foreground">{t('loadingInsights')}</p>}
