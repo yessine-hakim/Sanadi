@@ -9,7 +9,7 @@ from coordination.tests.factories import make_patient
 from documents.models import MedicalDocument
 from monitoring.models import PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
-from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologySession
+from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologyProfile, PsychologySession
 
 CAREGIVER_KEYS = {"themes", "skips", "distress", "tier_label"}
 
@@ -272,6 +272,19 @@ class TherapySummaryTests(Base):
         self.assert_facts_match_audience()
 
 
+class ReviewRequestedTests(Base):
+    def test_review_requested_keyed_by_request_time(self):
+        at = self.now - timedelta(days=30)  # no lookback window
+        PsychologyProfile.objects.create(user=self.patient, physician_review_required=True, physician_review_requested_at=at)
+        [found] = d.detect_review_requested(self.patient, self.now - timedelta(days=7), self.now)
+        assert (found.kind, found.key) == ("review_requested", at.isoformat())
+        assert found.facts == {"patient": {}, "doctor": {"source": "session_summary"}}
+
+    def test_review_not_requested_when_unlocked_or_no_time(self):
+        PsychologyProfile.objects.create(user=self.patient, physician_review_required=True)
+        assert d.detect_review_requested(self.patient, self.now, self.now) == []
+
+
 class CaregiverFactsTests(Base):
     def test_caregiver_facts_are_restricted(self):
         TherapySummaryTests.make(self)
@@ -280,6 +293,8 @@ class CaregiverFactsTests(Base):
         LabTests.make(self, value="9.1234")
         AdherenceTests.skip_exercises(self, 3)
         PsychologyCrisisEvent.objects.create(patient=self.patient, probability=0.9, action_taken="hotline")
+        PsychologyProfile.objects.create(
+            user=self.patient, physician_review_required=True, physician_review_requested_at=self.now)
         found = d.detect_all(self.patient, self.now)
         assert {x.kind for x in found} == set(AUDIENCES) - {"risk_up"}
         for x in found:

@@ -9,7 +9,7 @@ from django.db.models.functions import Coalesce
 from coordination.policy import LOOKBACK_DAYS, SKIP_THRESHOLD
 from monitoring.models import PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession, Meal
-from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologySession
+from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologyProfile, PsychologySession
 
 
 @dataclass(frozen=True)
@@ -126,6 +126,18 @@ def detect_therapy_summary(patient, since: datetime, now: datetime) -> list[Dete
     return out
 
 
+def detect_review_requested(patient, since: datetime, now: datetime) -> list[Detected]:
+    # Keyed by request time, not windowed: the lock stays until a doctor closes it, and a re-request is a new case.
+    profile = PsychologyProfile.objects.filter(
+        user=patient, physician_review_required=True, physician_review_requested_at__isnull=False
+    ).first()
+    if profile is None:
+        return []
+    return [Detected("review_requested", profile.physician_review_requested_at.isoformat(), {
+        "patient": {}, "doctor": {"source": "session_summary"},
+    })]
+
+
 DETECTORS = (
     detect_crisis,
     detect_risk,
@@ -133,6 +145,7 @@ DETECTORS = (
     detect_adherence_drop,
     detect_high_distress,
     detect_therapy_summary,
+    detect_review_requested,
 )
 
 

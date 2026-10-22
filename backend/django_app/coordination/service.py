@@ -18,6 +18,9 @@ from monitoring.models import HealthAlert
 from users.models import PatientCaregiverLink, PatientDoctorLink
 
 
+CASE_KINDS = ("crisis", "review_requested")  # signals that open a doctor case
+
+
 class Superseded(Exception):
     """Another run sent some of the selected signals first."""
 
@@ -71,6 +74,10 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
             crisis = any(s.kind == "crisis" for s in signals)
             if crisis and source == "llm" and texts["patient"] and safety not in texts["patient"]:
                 texts["patient"] = f"{texts['patient']} {safety}"  # the model may drop it; the patient must see it
+            no_doctor = templates.TEXT[("no_doctor", "patient")]
+            case = any(s.kind in CASE_KINDS for s in signals)
+            if doctor is None and case and texts["patient"] and no_doctor not in texts["patient"]:
+                texts["patient"] = f"{texts['patient']} {no_doctor}"
             batches.append((urgency, signals, texts))
             sources.add(source)
 
@@ -85,7 +92,7 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
                 if texts[audience]:
                     HealthAlert.objects.create(
                         patient=patient, title=title, message=texts[audience], severity=severity,
-                        status="active", triggered_at=now, agent_audience=audience,
+                        status="active", triggered_at=now, agent_audience=audience, run=run,
                     )
                     sent += 1
             if texts["caregiver"]:
@@ -95,10 +102,11 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
                     )
                     sent += 1
             for s in signals:
-                if s.kind == "crisis":
+                if s.kind in CASE_KINDS:
                     CrisisEscalation.objects.create(
-                        patient=patient, physician=doctor, status="open",
-                        summary=texts["doctor"] or templates.TEXT[("crisis", "doctor")],
+                        patient=patient, physician=doctor, status="open", kind=s.kind, run=run,
+                        crisis_event_id=s.key if s.kind == "crisis" else None,
+                        summary=texts["doctor"] or templates.TEXT[(s.kind, "doctor")],
                     )
         CoordinationSignal.objects.filter(pk__in=ids).update(sent_at=now, run=run)
         run.messages_sent = sent

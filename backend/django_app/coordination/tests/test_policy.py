@@ -10,7 +10,7 @@ def sig(kind):
 
 class PolicyTests(SimpleTestCase):
     def test_levels(self):
-        assert {k for k, v in LEVELS.items() if v == "urgent"} == {"crisis", "risk_critical"}
+        assert {k for k, v in LEVELS.items() if v == "urgent"} == {"crisis", "risk_critical", "review_requested"}
         assert set(LEVELS) == set(AUDIENCES)
 
     def test_event_selects_urgent_only(self):

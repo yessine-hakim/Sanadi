@@ -13,7 +13,7 @@ from coordination.tests.factories import link_caregiver, link_doctor, make_careg
 from documents.models import MedicalDocument
 from monitoring.models import HealthAlert, PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession
-from psychology.models import PsychologyCrisisEvent
+from psychology.models import PsychologyCrisisEvent, PsychologyProfile
 
 
 def fake_compose(patient_id, urgency, roles, source="llm"):
@@ -35,6 +35,10 @@ class EvaluateTests(TestCase):
 
     def crisis(self):
         return PsychologyCrisisEvent.objects.create(patient=self.p, probability=0.9, action_taken="hotline")
+
+    def review(self, at=None):
+        PsychologyProfile.objects.update_or_create(user=self.p, defaults={
+            "physician_review_required": True, "physician_review_requested_at": at or self.now})
 
     def adherence_drop(self):
         for _ in range(3):
@@ -142,7 +146,7 @@ class EvaluateTests(TestCase):
         self.crisis()
         evaluate(self.p.pk, "event")
         message = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
-        assert message == "urgent for patient " + templates.TEXT[("crisis", "patient")]
+        assert message == "urgent for patient " + templates.TEXT[("crisis", "patient")] + " " + templates.TEXT[("no_doctor", "patient")]
 
     def test_template_crisis_text_has_the_safety_line_once(self):
         self.compose.side_effect = lambda *a: (templates.render(a[1], a[2]), "template")
@@ -189,3 +193,51 @@ class EvaluateTests(TestCase):
         assert (run.status, run.error) == ("failed", "ValueError")
         assert not HealthAlert.objects.exists()
         assert CoordinationSignal.objects.get(patient=self.p).sent_at is None
+
+    def test_crisis_case_links_event_and_run(self):
+        self.team(); event = self.crisis()
+        run = evaluate(self.p.pk, "event")
+        esc = CrisisEscalation.objects.get(patient=self.p)
+        assert (esc.kind, esc.crisis_event_id, esc.run_id) == ("crisis", event.id, run.pk)
+        assert set(HealthAlert.objects.filter(patient=self.p).values_list("run_id", flat=True)) == {run.pk}
+
+    def test_review_request_opens_review_case_without_caregiver(self):
+        self.team(); self.review()
+        evaluate(self.p.pk, "event")
+        esc = CrisisEscalation.objects.get(patient=self.p)
+        assert (esc.kind, esc.crisis_event_id, esc.physician) == ("review_requested", None, self.doc)
+        assert not FamilyUpdate.objects.filter(patient=self.p).exists()
+        assert HealthAlert.objects.get(patient=self.p, agent_audience="patient").title == "Urgent: clinician review requested"
+
+    def test_new_request_time_opens_new_case(self):
+        self.review(self.now - timedelta(days=2)); evaluate(self.p.pk, "event")
+        self.review(self.now); evaluate(self.p.pk, "event")
+        assert CrisisEscalation.objects.filter(patient=self.p, kind="review_requested").count() == 2
+
+    def test_no_doctor_line_for_crisis_and_review_only(self):
+        self.crisis(); evaluate(self.p.pk, "event")
+        msg = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert msg.endswith(templates.TEXT[("no_doctor", "patient")])
+        other = make_patient()
+        PsychologyProfile.objects.create(
+            user=other, physician_review_required=True, physician_review_requested_at=self.now)
+        evaluate(other.pk, "event")
+        msg = HealthAlert.objects.get(patient=other, agent_audience="patient").message
+        assert msg.endswith(templates.TEXT[("no_doctor", "patient")])
+
+    def test_no_doctor_line_appears_once_in_template_text(self):
+        self.compose.side_effect = lambda *a: (templates.render(a[1], a[2]), "template")
+        self.crisis(); evaluate(self.p.pk, "event")
+        msg = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert msg.count(templates.TEXT[("no_doctor", "patient")]) == 1
+
+    def test_no_doctor_line_absent_when_doctor_linked(self):
+        self.team(); self.crisis(); evaluate(self.p.pk, "event")
+        msg = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert templates.TEXT[("no_doctor", "patient")] not in msg
+
+    def test_no_doctor_line_absent_for_risk_critical(self):
+        RiskAssessment.objects.create(patient=self.p, tier="critical", score=0.9, assessed_at=self.now)
+        evaluate(self.p.pk, "event")
+        msg = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert templates.TEXT[("no_doctor", "patient")] not in msg

@@ -10,6 +10,7 @@ COMPOSE_TIMEOUT = {"urgent": 30.0, "digest": 60.0}  # seconds to wait for FastAP
 LEVELS: dict[str, str] = {
     "crisis": "urgent",
     "risk_critical": "urgent",
+    "review_requested": "urgent",
     "risk_up": "notable",
     "lab_out_of_range": "notable",
     "adherence_drop": "notable",
@@ -21,6 +22,7 @@ _ALL = frozenset({"patient", "caregiver", "doctor"})
 AUDIENCES: dict[str, frozenset[str]] = {
     "crisis": _ALL,
     "risk_critical": _ALL,
+    "review_requested": frozenset({"patient", "doctor"}),
     "adherence_drop": _ALL,
     "high_distress": _ALL,
     "risk_up": frozenset({"patient", "doctor"}),
@@ -28,7 +30,11 @@ AUDIENCES: dict[str, frozenset[str]] = {
     "therapy_summary": frozenset({"caregiver", "doctor"}),
 }
 
-URGENT_TITLES = {"crisis": "Urgent: crisis support", "risk_critical": "Urgent: risk is now critical"}
+URGENT_TITLES = {
+    "crisis": "Urgent: crisis support",
+    "review_requested": "Urgent: clinician review requested",
+    "risk_critical": "Urgent: risk is now critical",
+}
 DIGEST_TITLE = "Daily care summary"
 
 
