@@ -13,14 +13,12 @@ from core.patient_access import assert_patient_access, claim_user_id
 from core.rbac import require_roles
 from core.security import decode_access_token
 from psychology.schemas import (
-    CrisisAckRequest,
     CrisisEventsResponse,
     EmotionFrameRequest,
     EmotionFrameResponse,
     EmotionLabel,
     MessageRequest,
     MessageResponse,
-    PhysicianClearGateRequest,
     SessionEndRequest,
     SessionEndResponse,
     SessionHistoryResponse,
@@ -229,28 +227,6 @@ def knowledge_sources(
 def knowledge_reindex() -> dict:
     stats = knowledge_base.reindex_sources()
     return {"kb_ready": knowledge_base.enabled, **stats}
-
-
-@router.post("/crisis/ack")
-def crisis_acknowledge(
-    payload: CrisisAckRequest,
-    claims: dict = Depends(require_roles("doctor", "caregiver")),
-) -> dict:
-    assert_patient_access(claims, payload.patient_id)
-    ok = service.acknowledge_crisis(payload.event_id, payload.patient_id)
-    if not ok:
-        raise HTTPException(status_code=404, detail="Crisis event not found or already acknowledged")
-    return {"ok": True}
-
-
-@router.post("/physician/clear-gate")
-def physician_clear_gate(
-    payload: PhysicianClearGateRequest,
-    claims: dict = Depends(require_roles("doctor")),
-) -> dict:
-    assert_patient_access(claims, payload.patient_id)
-    service.clear_physician_gate(payload.patient_id)
-    return {"ok": True}
 
 
 @router.post("/voice/transcribe", response_model=VoiceTranscribeResponse)

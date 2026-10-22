@@ -105,15 +105,6 @@ class MessageResponse(BaseModel):
     retrieval_quality: str = "ok"
 
 
-class CrisisAckRequest(BaseModel):
-    event_id: str
-    patient_id: int = Field(gt=0)
-
-
-class PhysicianClearGateRequest(BaseModel):
-    patient_id: int = Field(gt=0)
-
-
 class EmotionFrameRequest(BaseModel):
     patient_id: int = Field(gt=0)
     frame_base64: str = Field(min_length=20)

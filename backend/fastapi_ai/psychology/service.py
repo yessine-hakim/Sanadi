@@ -339,20 +339,6 @@ class PsychologyService:
     def list_crisis_events(self, patient_id: int | None = None) -> list[CrisisEvent]:
         return self._crisis_events.list(patient_id)
 
-    def acknowledge_crisis(self, event_id: str, patient_id: int | None) -> bool:
-        if self._pool is None:
-            return False
-        from psychology.repositories import acknowledge_crisis_event
-
-        return acknowledge_crisis_event(self._pool, event_id, patient_id)
-
-    def clear_physician_gate(self, patient_id: int) -> None:
-        if self._pool is None:
-            return
-        from psychology.repositories import clear_physician_review_required
-
-        clear_physician_review_required(self._pool, patient_id)
-
     def end_session(self, session_id: str, patient_id: int, background_tasks: Any | None = None) -> SessionEndResponse:
         return session_memory.end_session(self._sessions, self._memories, self._pool, session_id, patient_id, background_tasks)
 

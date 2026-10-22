@@ -304,18 +304,23 @@ def set_physician_review_required(pool: Any, patient_id: int, required: bool) ->
         conn.commit()
 
 
-def clear_physician_review_required(pool: Any, patient_id: int) -> None:
+def request_physician_review(pool: Any, patient_id: int) -> None:
+    """Raise the therapy lock and stamp the request time; Django's coordination run opens the review case."""
+    ensure_psychology_profile(pool, patient_id)
     with pool.connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 UPDATE psychology_psychologyprofile
-                SET physician_review_required = false, updated_at = NOW() AT TIME ZONE 'utc'
+                SET physician_review_required = true,
+                    physician_review_requested_at = NOW() AT TIME ZONE 'utc',
+                    updated_at = NOW() AT TIME ZONE 'utc'
                 WHERE user_id = %s
                 """,
                 (patient_id,),
             )
         conn.commit()
+    enqueue(COORDINATION_EVALUATE, patient_id, "event")
 
 
 def format_semantic_profile_compact(semantic: dict[str, Any] | None, *, max_chars: int = 900) -> str:
@@ -625,29 +630,3 @@ def get_patient_health_context(pool: Any, patient_id: int) -> dict[str, Any]:
         "semantic_profile_json": sem_dict,
         "integrated_care_compact": combined,
     }
-
-
-def acknowledge_crisis_event(pool: Any, event_id: str, patient_id: int | None) -> bool:
-    with pool.connection() as conn:
-        with conn.cursor() as cur:
-            if patient_id is None:
-                cur.execute(
-                    """
-                    UPDATE psychology_psychologycrisisevent
-                    SET acknowledged_at = NOW() AT TIME ZONE 'utc'
-                    WHERE id = %s::uuid AND acknowledged_at IS NULL
-                    """,
-                    (event_id,),
-                )
-            else:
-                cur.execute(
-                    """
-                    UPDATE psychology_psychologycrisisevent
-                    SET acknowledged_at = NOW() AT TIME ZONE 'utc'
-                    WHERE id = %s::uuid AND patient_id = %s AND acknowledged_at IS NULL
-                    """,
-                    (event_id, patient_id),
-                )
-            updated = cur.rowcount > 0
-        conn.commit()
-    return updated

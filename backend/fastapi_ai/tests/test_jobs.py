@@ -90,6 +90,17 @@ def test_crisis_store_enqueues_instead_of_thread(monkeypatch):
     assert "created_at" in sql and event.created_at in params  # the column has no DB default
 
 
+def test_review_request_sets_time_and_enqueues(monkeypatch):
+    enqueue = MagicMock()
+    monkeypatch.setattr(repositories, "enqueue", enqueue)
+    monkeypatch.setattr(repositories, "ensure_psychology_profile", lambda pool, pid: None)
+    _Cursor.calls.clear()
+    repositories.request_physician_review(_Pool(), 9)
+    sql, params = _Cursor.calls[-1]
+    assert "physician_review_requested_at" in sql and params == (9,)
+    enqueue.assert_called_once_with(jobs.COORDINATION_EVALUATE, 9, "event")
+
+
 def _refresh(monkeypatch, persisted_id):
     from monitoring.services import fusion_service
 

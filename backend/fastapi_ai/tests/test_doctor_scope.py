@@ -1,9 +1,5 @@
-import pytest
-from pydantic import ValidationError
-
 from core import patient_access
 from core.internal_auth import require_internal_key
-from psychology.schemas import CrisisAckRequest
 
 
 class _Cursor:
@@ -52,12 +48,6 @@ def test_doctor_link_query_requires_a_verified_profile(monkeypatch):
     sql = " ".join(cursor.sql.split())
     assert "JOIN users_doctorprofile" in sql
     assert "is_verified" in sql
-
-
-def test_crisis_ack_requires_patient_id():
-    with pytest.raises(ValidationError):
-        CrisisAckRequest(event_id="evt-1")
-    assert CrisisAckRequest(event_id="evt-1", patient_id=3).patient_id == 3
 
 
 def test_kb_reindex_is_internal_only():

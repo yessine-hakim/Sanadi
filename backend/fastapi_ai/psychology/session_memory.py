@@ -63,7 +63,7 @@ def finalize_pool_session_memory(
     from psychology.repositories import (
         count_completed_psychology_sessions,
         get_semantic_profile_json,
-        set_physician_review_required,
+        request_physician_review,
         set_semantic_profile_json,
     )
 
@@ -127,7 +127,7 @@ def finalize_pool_session_memory(
     if merged_sem is not None:
         set_semantic_profile_json(pool, patient_id, merged_sem)
     if req_review:
-        set_physician_review_required(pool, patient_id, True)
+        request_physician_review(pool, patient_id)
         if review_reason:
             logger.info("physician review required after consolidation: %s", review_reason)
     return stored
