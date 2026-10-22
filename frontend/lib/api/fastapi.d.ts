@@ -333,23 +333,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/psychology/crisis/ack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Crisis Acknowledge */
-        post: operations["crisis_acknowledge_psychology_crisis_ack_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/psychology/crisis/events": {
         parameters: {
             query?: never;
@@ -446,23 +429,6 @@ export interface paths {
         put?: never;
         /** Message */
         post: operations["message_psychology_message_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/psychology/physician/clear-gate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Physician Clear Gate */
-        post: operations["physician_clear_gate_psychology_physician_clear_gate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -972,13 +938,6 @@ export interface components {
             /** Patient */
             patient?: string | null;
         };
-        /** CrisisAckRequest */
-        CrisisAckRequest: {
-            /** Event Id */
-            event_id: string;
-            /** Patient Id */
-            patient_id: number;
-        };
         /** CrisisEvent */
         CrisisEvent: {
             /** Acknowledged At */
@@ -1347,11 +1306,6 @@ export interface components {
          * @enum {string}
          */
         Modality: "face" | "speech" | "text";
-        /** PhysicianClearGateRequest */
-        PhysicianClearGateRequest: {
-            /** Patient Id */
-            patient_id: number;
-        };
         /** RetinopathyGradcamResponse */
         RetinopathyGradcamResponse: {
             /** Attention Area */
@@ -2389,41 +2343,6 @@ export interface operations {
             };
         };
     };
-    crisis_acknowledge_psychology_crisis_ack_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CrisisAckRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     crisis_events_psychology_crisis_events_get: {
         parameters: {
             query: {
@@ -2602,41 +2521,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    physician_clear_gate_psychology_physician_clear_gate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PhysicianClearGateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

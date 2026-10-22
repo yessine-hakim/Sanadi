@@ -198,26 +198,6 @@ export async function listCrisisEvents(patientId: number) {
   return payload.items
 }
 
-export async function acknowledgeCrisisEvent(eventId: string, patientId: number) {
-  const response = await fetchWithFallback(`${base()}${psychologyPrefix()}/crisis/ack`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ event_id: eventId, patient_id: patientId }),
-  })
-  return parseJson<{ ok: boolean }>(response)
-}
-
-export async function clearPhysicianSessionGate(patientId: number) {
-  const response = await fetchWithFallback(`${base()}${psychologyPrefix()}/physician/clear-gate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ patient_id: patientId }),
-  })
-  return parseJson<{ ok: boolean }>(response)
-}
-
 export async function detectEmotionFrame(patientId: number, frameBase64: string) {
   const response = await fetchWithFallback(`${base()}${psychologyPrefix()}/emotion/frame`, {
     method: 'POST',

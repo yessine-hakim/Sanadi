@@ -537,25 +537,6 @@
         "title": "ComposeResponse",
         "type": "object"
       },
-      "CrisisAckRequest": {
-        "properties": {
-          "event_id": {
-            "title": "Event Id",
-            "type": "string"
-          },
-          "patient_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Patient Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "event_id",
-          "patient_id"
-        ],
-        "title": "CrisisAckRequest",
-        "type": "object"
-      },
       "CrisisEvent": {
         "properties": {
           "acknowledged_at": {
@@ -1500,20 +1481,6 @@
         ],
         "title": "Modality",
         "type": "string"
-      },
-      "PhysicianClearGateRequest": {
-        "properties": {
-          "patient_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Patient Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "patient_id"
-        ],
-        "title": "PhysicianClearGateRequest",
-        "type": "object"
       },
       "RetinopathyGradcamResponse": {
         "properties": {
@@ -3459,54 +3426,6 @@
         ]
       }
     },
-    "/psychology/crisis/ack": {
-      "post": {
-        "operationId": "crisis_acknowledge_psychology_crisis_ack_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CrisisAckRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Crisis Acknowledge Psychology Crisis Ack Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Crisis Acknowledge",
-        "tags": [
-          "psychology"
-        ]
-      }
-    },
     "/psychology/crisis/events": {
       "get": {
         "operationId": "crisis_events_psychology_crisis_events_get",
@@ -3835,54 +3754,6 @@
           }
         ],
         "summary": "Message",
-        "tags": [
-          "psychology"
-        ]
-      }
-    },
-    "/psychology/physician/clear-gate": {
-      "post": {
-        "operationId": "physician_clear_gate_psychology_physician_clear_gate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhysicianClearGateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Physician Clear Gate Psychology Physician Clear Gate Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Physician Clear Gate",
         "tags": [
           "psychology"
         ]

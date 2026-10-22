@@ -21,6 +21,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinical/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clinical_cases_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinical/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["clinical_cases_partial_update"];
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -198,6 +230,39 @@ export interface components {
          * @enum {string}
          */
         ActionEnum: "view" | "change" | "delete" | "download";
+        /** @description Documents one case; the views build plain dicts. */
+        ClinicalCase: {
+            id: number;
+            patient_id: number;
+            patient_name: string;
+            kind: components["schemas"]["KindEnum"];
+            status: components["schemas"]["ClinicalCaseStatusEnum"];
+            summary: string;
+            physician_name: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ClinicalCaseList: {
+            items: components["schemas"]["ClinicalCase"][];
+            total: number;
+        };
+        /**
+         * @description * `open` - Open
+         *     * `in_review` - In Review
+         *     * `closed` - Closed
+         * @enum {string}
+         */
+        ClinicalCaseStatusEnum: "open" | "in_review" | "closed";
+        ClinicalCaseUpdateRequest: {
+            status: components["schemas"]["ClinicalCaseUpdateStatusEnum"];
+            note?: string;
+        };
+        /**
+         * @description * `in_review` - in_review
+         *     * `closed` - closed
+         * @enum {string}
+         */
+        ClinicalCaseUpdateStatusEnum: "in_review" | "closed";
         DocumentListResponse: {
             items: components["schemas"]["MedicalDocumentList"][];
             total: number;
@@ -244,6 +309,12 @@ export interface components {
         ItemStatusUpdateRequest: {
             status: components["schemas"]["ItemStatusEnum"];
         };
+        /**
+         * @description * `crisis` - Crisis
+         *     * `review_requested` - Review requested
+         * @enum {string}
+         */
+        KindEnum: "crisis" | "review_requested";
         /**
          * @description * `ok` - Ok
          *     * `skipped` - Skipped
@@ -440,6 +511,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessEventList"];
+                };
+            };
+        };
+    };
+    clinical_cases_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalCaseList"];
+                };
+            };
+        };
+    };
+    clinical_cases_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalCaseUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ClinicalCaseUpdateRequest"];
+                "multipart/form-data": components["schemas"]["ClinicalCaseUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalCase"];
                 };
             };
         };

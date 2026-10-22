@@ -47,6 +47,86 @@
                 }
             }
         },
+        "/api/v1/clinical/cases": {
+            "get": {
+                "operationId": "clinical_cases_retrieve",
+                "tags": [
+                    "clinical"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ClinicalCaseList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/clinical/cases/{id}": {
+            "patch": {
+                "operationId": "clinical_cases_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "clinical"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClinicalCaseUpdateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClinicalCaseUpdateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClinicalCaseUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ClinicalCase"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/documents": {
             "get": {
                 "operationId": "documents_list",
@@ -528,6 +608,98 @@
                 "type": "string",
                 "description": "* `view` - View\n* `change` - Change\n* `delete` - Delete\n* `download` - Download"
             },
+            "ClinicalCase": {
+                "type": "object",
+                "description": "Documents one case; the views build plain dicts.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "patient_id": {
+                        "type": "integer"
+                    },
+                    "patient_name": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/KindEnum"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ClinicalCaseStatusEnum"
+                    },
+                    "summary": {
+                        "type": "string"
+                    },
+                    "physician_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "kind",
+                    "patient_id",
+                    "patient_name",
+                    "physician_name",
+                    "status",
+                    "summary"
+                ]
+            },
+            "ClinicalCaseList": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ClinicalCase"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total"
+                ]
+            },
+            "ClinicalCaseStatusEnum": {
+                "enum": [
+                    "open",
+                    "in_review",
+                    "closed"
+                ],
+                "type": "string",
+                "description": "* `open` - Open\n* `in_review` - In Review\n* `closed` - Closed"
+            },
+            "ClinicalCaseUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/ClinicalCaseUpdateStatusEnum"
+                    },
+                    "note": {
+                        "type": "string",
+                        "maxLength": 2000
+                    }
+                },
+                "required": [
+                    "status"
+                ]
+            },
+            "ClinicalCaseUpdateStatusEnum": {
+                "enum": [
+                    "in_review",
+                    "closed"
+                ],
+                "type": "string",
+                "description": "* `in_review` - in_review\n* `closed` - closed"
+            },
             "DocumentListResponse": {
                 "type": "object",
                 "properties": {
@@ -652,6 +824,14 @@
                 "required": [
                     "status"
                 ]
+            },
+            "KindEnum": {
+                "enum": [
+                    "crisis",
+                    "review_requested"
+                ],
+                "type": "string",
+                "description": "* `crisis` - Crisis\n* `review_requested` - Review requested"
             },
             "LlmRefinementStatusEnum": {
                 "enum": [
