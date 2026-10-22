@@ -30,17 +30,17 @@ def evaluate(patient_id: int, reason: str, *, now: datetime | None = None) -> Co
         _run(run, patient, reason, now)
     # Both writes happen here, outside the rolled-back atomic block, so they persist.
     except Superseded:
-        _finish(run, CoordinationRun.Status.SUPERSEDED, now)
+        _finish(run, CoordinationRun.Status.SUPERSEDED)
         raise
     except Exception as exc:
         run.error = type(exc).__name__  # never str(exc): it can carry patient data or URLs
-        _finish(run, CoordinationRun.Status.FAILED, now, "error")
+        _finish(run, CoordinationRun.Status.FAILED, "error")
         raise
     return run
 
 
-def _finish(run: CoordinationRun, status: str, now: datetime, *fields: str) -> None:
-    run.status, run.finished_at = status, now
+def _finish(run: CoordinationRun, status: str, *fields: str) -> None:
+    run.status, run.finished_at = status, timezone.now()  # not the run's reference `now`, which predates started_at
     run.save(update_fields=["status", "finished_at", *fields])
 
 
@@ -53,7 +53,7 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
     unsent = list(CoordinationSignal.objects.filter(patient=patient, sent_at__isnull=True).order_by("id"))
     urgent, notable = select(unsent, reason)
     if not urgent and not notable:
-        _finish(run, CoordinationRun.Status.NOTHING_TO_SEND, now)
+        _finish(run, CoordinationRun.Status.NOTHING_TO_SEND)
         return
 
     link = PatientDoctorLink.objects.filter(patient=patient).select_related("doctor").order_by("id").first()
@@ -67,6 +67,10 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
         if signals:
             roles = roles_payload(signals, has_doctor=doctor is not None, has_caregivers=bool(caregivers))
             texts, source = compose(patient.pk, urgency, roles)
+            safety = templates.TEXT[("crisis", "patient")]
+            crisis = any(s.kind == "crisis" for s in signals)
+            if crisis and source == "llm" and texts["patient"] and safety not in texts["patient"]:
+                texts["patient"] = f"{texts['patient']} {safety}"  # the model may drop it; the patient must see it
             batches.append((urgency, signals, texts))
             sources.add(source)
 
@@ -99,4 +103,4 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
         CoordinationSignal.objects.filter(pk__in=ids).update(sent_at=now, run=run)
         run.messages_sent = sent
         run.composed_by = "template" if "template" in sources else "llm"
-        _finish(run, CoordinationRun.Status.SENT, now, "messages_sent", "composed_by")
+        _finish(run, CoordinationRun.Status.SENT, "messages_sent", "composed_by")

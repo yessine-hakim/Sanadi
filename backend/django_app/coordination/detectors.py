@@ -23,27 +23,37 @@ def detect_crisis(patient, since: datetime, now: datetime) -> list[Detected]:
     events = PsychologyCrisisEvent.objects.filter(patient=patient, acknowledged_at__isnull=True, created_at__gte=since)
     out = []
     for e in events:
-        specifics = {"probability": e.probability, "action_taken": e.action_taken}
         out.append(Detected("crisis", str(e.id), {
-            "patient": specifics, "doctor": specifics, "caregiver": {"distress": "crisis"},
+            "patient": {"action_taken": e.action_taken},  # no probability: the patient is never quoted a number
+            "doctor": {"probability": e.probability, "action_taken": e.action_taken},
+            "caregiver": {"distress": "crisis"},
         }))
     return out
 
 
+_TIER_RANK = {"low": 0, "moderate": 1, "high": 2, "critical": 3}  # as FastAPI monitoring/services/persistence.py
+
+
 def detect_risk(patient, since: datetime, now: datetime) -> list[Detected]:
-    latest = list(RiskAssessment.objects.filter(patient=patient).order_by("-assessed_at", "-id")[:2])
-    if not latest or latest[0].assessed_at < since:
+    # Every step in the window is checked against its predecessor, so no transition is lost between runs.
+    recent = list(RiskAssessment.objects.filter(patient=patient, assessed_at__gte=since).order_by("assessed_at", "id"))
+    if not recent:
         return []
-    newest = latest[0]
-    before = latest[1].tier if len(latest) > 1 else "low"  # no previous assessment counts as low
-    specifics = {"tier": newest.tier, "score": newest.score, "drivers": newest.drivers}
-    if newest.tier == "critical" and before != "critical":
-        return [Detected("risk_critical", str(newest.id), {
-            "patient": specifics, "doctor": specifics, "caregiver": {"tier_label": "critical"},
-        })]
-    if newest.tier == "high" and before == "low":
-        return [Detected("risk_up", str(newest.id), {"patient": specifics, "doctor": specifics})]
-    return []
+    before = (
+        RiskAssessment.objects.filter(patient=patient, assessed_at__lt=since).order_by("-assessed_at", "-id").first()
+    )
+    previous = before.tier if before else "low"  # no previous assessment counts as low
+    out = []
+    for a in recent:
+        specifics = {"tier": a.tier, "score": a.score, "drivers": a.drivers}
+        if a.tier == "critical" and previous != "critical":
+            out.append(Detected("risk_critical", str(a.id), {
+                "patient": specifics, "doctor": specifics, "caregiver": {"tier_label": "critical"},
+            }))
+        elif a.tier == "high" and _TIER_RANK.get(previous, 0) < _TIER_RANK["high"]:
+            out.append(Detected("risk_up", str(a.id), {"patient": specifics, "doctor": specifics}))
+        previous = a.tier
+    return out
 
 
 def detect_lab_out_of_range(patient, since: datetime, now: datetime) -> list[Detected]:
@@ -90,6 +100,12 @@ def detect_high_distress(patient, since: datetime, now: datetime) -> list[Detect
     })]
 
 
+def _emotion_labels(trail) -> list[str]:
+    """Up to 3 distinct emotion labels from build_summary_dict's emotions_trail; labels only, never free text."""
+    labels = [x for x in trail if isinstance(x, str) and x] if isinstance(trail, list) else []
+    return list(dict.fromkeys(labels))[:3]
+
+
 def detect_therapy_summary(patient, since: datetime, now: datetime) -> list[Detected]:
     sessions = PsychologySession.objects.filter(
         patient=patient, ended_at__gte=since, session_summary_json__isnull=False
@@ -97,13 +113,14 @@ def detect_therapy_summary(patient, since: datetime, now: datetime) -> list[Dete
     out = []
     for s in sessions:
         summary = s.session_summary_json if isinstance(s.session_summary_json, dict) else {}
-        themes = summary.get("themes") or []
+        themes = _emotion_labels(summary.get("emotions_trail"))
         out.append(Detected("therapy_summary", str(s.session_id), {
             "caregiver": {"themes": themes},
             "doctor": {
-                "themes": themes,
-                "techniques": summary.get("techniques_used") or [],
+                "last_state": summary.get("last_state"),
+                "techniques_used": summary.get("techniques_used") or [],
                 "risk_flags": summary.get("risk_flags") or [],
+                "themes": themes,
             },
         }))
     return out

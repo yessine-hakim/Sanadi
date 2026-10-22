@@ -26,13 +26,13 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 
 | Kind | Fires when | Level | Patient | Caregiver | Doctor |
 |---|---|---|---|---|---|
-| `crisis` | each unacknowledged `PsychologyCrisisEvent` | urgent | yes | yes | yes, plus `CrisisEscalation` |
-| `risk_critical` | latest risk tier is critical, the one before was not | urgent | yes | general only | score, drivers |
-| `risk_up` | latest risk tier rose from low to high | notable | yes | no | yes |
+| `crisis` | each unacknowledged `PsychologyCrisisEvent` | urgent | yes | distress level | yes, plus `CrisisEscalation` |
+| `risk_critical` | a risk assessment's tier is critical, the one before it was not | urgent | yes | general only | score, drivers |
+| `risk_up` | a risk assessment's tier is high, the one before it was low or moderate | notable | yes | no | yes |
 | `lab_out_of_range` | each new out-of-range lab result | notable | yes | no | value, range |
 | `adherence_drop` | 3 or more skipped meals or exercise sessions in 7 days | notable | yes | yes | one line |
-| `high_distress` | latest emotion assessment is high or crisis | notable | yes | themes | yes |
-| `therapy_summary` | each ended therapy session with a summary | notable | no | themes | handoff |
+| `high_distress` | latest emotion assessment is high or crisis | notable | yes | distress level | yes |
+| `therapy_summary` | each ended therapy session with a summary | notable | no | themes (emotion labels) | handoff |
 
 Caregiver facts never hold scores, lab values or therapy content beyond broad themes.
 

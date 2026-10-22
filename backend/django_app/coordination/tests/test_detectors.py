@@ -58,6 +58,10 @@ class CrisisTests(Base):
         self.make()
         self.assert_facts_match_audience()
 
+    def test_patient_facts_hold_no_probability(self):
+        self.make()
+        assert self.run_detector()[0].facts["patient"] == {"action_taken": "hotline"}
+
 
 class RiskTests(Base):
     detector = "detect_risk"
@@ -73,11 +77,33 @@ class RiskTests(Base):
         out = self.run_detector()  # no previous counts as low
         assert [(x.kind, x.key) for x in out] == [("risk_up", str(new.id))]
 
+    def test_moderate_to_high_fires_up(self):
+        risk(self.patient, "moderate", self.now - timedelta(days=10))
+        new = risk(self.patient, "high", self.now - timedelta(days=1))
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("risk_up", str(new.id))]
+
+    def test_repeated_critical_in_window_fires_once(self):
+        risk(self.patient, "low", self.now - timedelta(days=3))
+        first = risk(self.patient, "critical", self.now - timedelta(days=2))
+        risk(self.patient, "critical", self.now - timedelta(days=1))
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("risk_critical", str(first.id))]
+
+    def test_every_step_in_window_fires(self):
+        risk(self.patient, "low", self.now - timedelta(days=3))
+        high = risk(self.patient, "high", self.now - timedelta(days=2))
+        critical = risk(self.patient, "critical", self.now - timedelta(days=1))
+        out = self.run_detector()
+        assert [(x.kind, x.key) for x in out] == [("risk_up", str(high.id)), ("risk_critical", str(critical.id))]
+
     def test_does_not_fire(self):
         risk(self.patient, "low", self.now - timedelta(days=3))
         risk(self.patient, "low", self.now - timedelta(days=1))
         assert self.run_detector() == []
-        risk(self.patient, "critical", self.now - timedelta(hours=2))
+
+    def test_critical_after_older_critical_does_not_fire(self):
+        risk(self.patient, "critical", self.now - timedelta(days=8))  # predecessor of any age counts
         risk(self.patient, "critical", self.now - timedelta(hours=1))
         assert self.run_detector() == []
 
@@ -197,8 +223,13 @@ class DistressTests(Base):
 
 class TherapySummaryTests(Base):
     detector = "detect_therapy_summary"
-    SUMMARY = {"themes": ["sleep"], "techniques_used": ["CBT"], "risk_flags": ["isolation"],
-               "summary": "long private narrative"}
+    # The shape FastAPI psychology/session_memory.py build_summary_dict writes.
+    SUMMARY = {
+        "session_id": "s1", "last_state": "anxious", "last_patient_message_excerpt": "long private narrative",
+        "risk_flags": ["hopeless"], "breakthroughs": [], "triggers": [],
+        "emotions_trail": ["sad", None, "anxious", "sad", "angry", "calm"],
+        "techniques_used": ["CBT"], "session_phases_seen": ["opening"],
+    }
 
     def make(self, ended_at="default", summary="default"):
         return PsychologySession.objects.create(
@@ -211,7 +242,21 @@ class TherapySummaryTests(Base):
         s = self.make()
         out = self.run_detector()
         assert [(x.kind, x.key) for x in out] == [("therapy_summary", str(s.session_id))]
-        assert out[0].facts["doctor"]["risk_flags"] == ["isolation"]
+        themes = ["sad", "anxious", "angry"]  # up to 3 distinct labels, in order seen
+        assert out[0].facts == {
+            "caregiver": {"themes": themes},
+            "doctor": {"last_state": "anxious", "techniques_used": ["CBT"], "risk_flags": ["hopeless"],
+                       "themes": themes},
+        }
+
+    def test_malformed_trail_gives_no_themes(self):
+        for trail in (None, "sad", [{"label": "sad"}, 3, ""]):
+            PsychologySession.objects.all().delete()
+            self.make(summary={**TherapySummaryTests.SUMMARY, "emotions_trail": trail})
+            assert self.run_detector()[0].facts["caregiver"] == {"themes": []}
+        PsychologySession.objects.all().delete()
+        self.make(summary={"last_state": "neutral"})
+        assert self.run_detector()[0].facts["caregiver"] == {"themes": []}
 
     def test_does_not_fire(self):
         self.make(ended_at=None)

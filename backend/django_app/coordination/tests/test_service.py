@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from carecircle.models import FamilyUpdate
 from clinical.models import CrisisEscalation
+from coordination import templates
 from coordination.models import CoordinationRun, CoordinationSignal
 from coordination.service import Superseded, evaluate
 from coordination.tests.factories import link_caregiver, link_doctor, make_caregiver, make_doctor, make_patient
@@ -136,6 +137,24 @@ class EvaluateTests(TestCase):
         self.compose.side_effect = lambda *a: fake_compose(*a, source="template")
         self.crisis()
         assert evaluate(self.p.pk, "event").composed_by == "template"
+
+    def test_llm_crisis_text_gets_the_safety_line(self):
+        self.crisis()
+        evaluate(self.p.pk, "event")
+        message = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert message == "urgent for patient " + templates.TEXT[("crisis", "patient")]
+
+    def test_template_crisis_text_has_the_safety_line_once(self):
+        self.compose.side_effect = lambda *a: (templates.render(a[1], a[2]), "template")
+        self.crisis()
+        evaluate(self.p.pk, "event")
+        message = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert message.count(templates.TEXT[("crisis", "patient")]) == 1
+
+    def test_finished_at_is_after_started_at(self):
+        self.crisis()
+        run = evaluate(self.p.pk, "event", now=self.now - timedelta(hours=1))
+        assert run.finished_at >= run.started_at
 
     def test_concurrent_send_is_superseded(self):
         self.crisis()
