@@ -44,6 +44,7 @@ class CoordinationSignal(models.Model):
         ADHERENCE_DROP = "adherence_drop", "Adherence drop"
         HIGH_DISTRESS = "high_distress", "High distress"
         THERAPY_SUMMARY = "therapy_summary", "Therapy summary"
+        REVIEW_REQUESTED = "review_requested", "Review requested"
 
     class Level(models.TextChoices):
         URGENT = "urgent", "Urgent"

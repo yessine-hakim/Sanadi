@@ -68,6 +68,13 @@ class HealthAlert(models.Model):
         null=True,
         blank=True,
     )
+    run = models.ForeignKey(
+        "coordination.CoordinationRun",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="alerts",
+    )
 
     class Meta:
         ordering = ["-triggered_at", "-created_at"]

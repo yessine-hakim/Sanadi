@@ -8,6 +8,10 @@ class CrisisEscalation(models.Model):
         IN_REVIEW = "in_review", "In Review"
         CLOSED = "closed", "Closed"
 
+    class Kind(models.TextChoices):
+        CRISIS = "crisis", "Crisis"
+        REVIEW_REQUESTED = "review_requested", "Review requested"
+
     patient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -31,6 +35,29 @@ class CrisisEscalation(models.Model):
     summary = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    kind = models.CharField(max_length=24, choices=Kind.choices, default=Kind.CRISIS)
+    crisis_event = models.OneToOneField(
+        "psychology.PsychologyCrisisEvent",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="escalation",
+    )
+    run = models.ForeignKey(
+        "coordination.CoordinationRun",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="escalations",
+    )
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="closed_crisis_escalations",
+    )
+    resolution_note = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-created_at"]

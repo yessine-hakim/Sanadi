@@ -19,6 +19,7 @@ class PsychologyProfile(models.Model):
     personality_notes = models.TextField(blank=True)
     preferred_language = models.CharField(max_length=16, default="en")
     physician_review_required = models.BooleanField(default=False)
+    physician_review_requested_at = models.DateTimeField(null=True, blank=True)
     semantic_profile_json = models.JSONField(
         default=dict,
         blank=True,
