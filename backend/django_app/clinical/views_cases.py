@@ -51,6 +51,8 @@ class ClinicalCaseDetailView(APIView):
             case = update_case(
                 pk, request.user, serializer.validated_data["status"], serializer.validated_data.get("note", "")
             )
+        except CrisisEscalation.DoesNotExist:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         except AlreadyClosed:
             return Response({"detail": "Case is already closed."}, status=status.HTTP_409_CONFLICT)
         except InvalidTransition as exc:

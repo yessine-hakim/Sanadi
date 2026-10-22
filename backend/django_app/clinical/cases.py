@@ -37,8 +37,14 @@ def case_payload(case: CrisisEscalation) -> dict:
 
 
 def update_case(case_id: int, user, status: str, note: str, *, now: datetime | None = None) -> CrisisEscalation:
+    if status not in (CrisisEscalation.Status.IN_REVIEW, CrisisEscalation.Status.CLOSED):
+        raise InvalidTransition(f"Cannot move a case to {status!r}.")
     now = now or timezone.now()
     with transaction.atomic():
+        # Lock order: patient's profile, then the case. Closes for one patient queue up here, so each sees the
+        # other's committed close when it checks for remaining open cases. No profile row means nothing to unlock.
+        patient_id = CrisisEscalation.objects.values_list("patient_id", flat=True).get(pk=case_id)
+        list(PsychologyProfile.objects.select_for_update().filter(user_id=patient_id))
         case = CrisisEscalation.objects.select_for_update(of=("self",)).select_related("patient", "physician").get(pk=case_id)
         if case.status == CrisisEscalation.Status.CLOSED:
             raise AlreadyClosed

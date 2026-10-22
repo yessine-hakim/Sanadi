@@ -83,6 +83,18 @@ class CaseApiTests(TestCase):
         self.assertEqual(self._list(doctor).data["items"], [])
         self.assertEqual(self._patch(doctor, self.case.pk, {"status": "in_review"}).status_code, 403)
 
+    def test_patch_forbidden_for_patient_and_caregiver(self):
+        caregiver = make_caregiver()
+        link_caregiver(self.patient, caregiver)
+        for user in (self.patient, caregiver):
+            self.assertEqual(self._patch(user, self.case.pk, {"status": "in_review"}).status_code, 403)
+        self.case.refresh_from_db()
+        self.assertEqual(self.case.status, "open")
+
+    def test_update_case_rejects_other_statuses(self):
+        with self.assertRaises(cases.InvalidTransition):
+            cases.update_case(self.case.pk, self.doctor, "open", "")
+
     def test_mark_in_review(self):
         response = self._patch(self.doctor, self.case.pk, {"status": "in_review"})
         self.assertEqual(response.status_code, 200)
