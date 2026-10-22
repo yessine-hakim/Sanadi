@@ -18,12 +18,20 @@ describe('clinical case queries', () => {
     expect(caseActions('in_review')).toEqual({ markInReview: false, close: true })
   })
 
-  it('invalidates the case list and calls onChanged after an update', async () => {
+  it('calls onChanged only after a successful update', () => {
+    const onChanged = vi.fn()
+    const options = updateCaseOptions(new QueryClient(), '5', onChanged)
+    options.onSuccess()
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('invalidates the case list when an update settles, even on error', async () => {
+    // A 409 means a colleague closed the case first; the stale row must go.
     const client = new QueryClient()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const onChanged = vi.fn()
-    await updateCaseOptions(client, '5', onChanged).onSuccess!()
+    await updateCaseOptions(client, '5', onChanged).onSettled()
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['clinical', 'cases', '5'] })
-    expect(onChanged).toHaveBeenCalledOnce()
+    expect(onChanged).not.toHaveBeenCalled()
   })
 })

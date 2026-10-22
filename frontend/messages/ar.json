@@ -573,6 +573,7 @@
     "recommendationLabel": "التوصية:",
     "openCasesTitle": "الحالات المفتوحة",
     "noOpenCases": "لا توجد حالات مفتوحة.",
+    "openCasesError": "تعذّر تحميل الحالات المفتوحة.",
     "caseKindCrisis": "أزمة",
     "caseKindReview": "طُلبت مراجعة",
     "caseStatusOpen": "مفتوحة",

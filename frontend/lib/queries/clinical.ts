@@ -15,10 +15,9 @@ export const casesQueryOptions = (doctorId: string) => ({
 export const updateCaseOptions = (client: QueryClient, doctorId: string, onChanged?: () => void) => ({
   mutationFn: (v: { id: number; status: 'in_review' | 'closed'; note?: string }) =>
     updateClinicalCase(v.id, { status: v.status, note: v.note }),
-  onSuccess: async () => {
-    await client.invalidateQueries({ queryKey: clinicalKeys.cases(doctorId) })
-    onChanged?.()
-  },
+  onSuccess: () => onChanged?.(),
+  // On error too: a 409 means a colleague closed the case first, so the row is stale.
+  onSettled: () => client.invalidateQueries({ queryKey: clinicalKeys.cases(doctorId) }),
 })
 
 export function useClinicalCases(doctorId: string) {

@@ -573,6 +573,7 @@
     "recommendationLabel": "Recommendation:",
     "openCasesTitle": "Open cases",
     "noOpenCases": "No open cases.",
+    "openCasesError": "Could not load open cases.",
     "caseKindCrisis": "Crisis",
     "caseKindReview": "Review requested",
     "caseStatusOpen": "Open",

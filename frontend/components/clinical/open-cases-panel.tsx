@@ -11,7 +11,7 @@ import { caseActions, useClinicalCases, useUpdateClinicalCase } from '@/lib/quer
 
 export function OpenCasesPanel({ doctorId, onChanged }: { doctorId: string; onChanged: () => void }) {
   const t = useTranslations('clinical')
-  const { data } = useClinicalCases(doctorId)
+  const { data, isError } = useClinicalCases(doctorId)
   const update = useUpdateClinicalCase(doctorId, onChanged)
   const [closingId, setClosingId] = useState<number | null>(null)
   const [note, setNote] = useState('')
@@ -31,7 +31,11 @@ export function OpenCasesPanel({ doctorId, onChanged }: { doctorId: string; onCh
         <CardTitle>{t('openCasesTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {items.length === 0 && <p className="text-sm text-muted-foreground">{t('noOpenCases')}</p>}
+        {isError ? (
+          <p className="text-sm text-destructive">{t('openCasesError')}</p>
+        ) : (
+          items.length === 0 && <p className="text-sm text-muted-foreground">{t('noOpenCases')}</p>
+        )}
         {items.map((c) => {
           const actions = caseActions(c.status)
           const closing = closingId === c.id
