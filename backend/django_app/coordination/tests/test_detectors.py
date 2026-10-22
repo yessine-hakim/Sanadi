@@ -280,9 +280,15 @@ class ReviewRequestedTests(Base):
         assert (found.kind, found.key) == ("review_requested", at.isoformat())
         assert found.facts == {"patient": {}, "doctor": {"source": "session_summary"}}
 
-    def test_review_not_requested_when_unlocked_or_no_time(self):
+    def test_review_not_requested_without_request_time(self):
         PsychologyProfile.objects.create(user=self.patient, physician_review_required=True)
         assert d.detect_review_requested(self.patient, self.now, self.now) == []
+
+    def test_review_detected_even_when_lock_already_cleared(self):
+        # A doctor's close can clear the lock before evaluate runs; the request time alone identifies the request.
+        PsychologyProfile.objects.create(user=self.patient, physician_review_requested_at=self.now)
+        [found] = d.detect_review_requested(self.patient, self.now, self.now)
+        assert found.key == self.now.isoformat()
 
 
 class CaregiverFactsTests(Base):

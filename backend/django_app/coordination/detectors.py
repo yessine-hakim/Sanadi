@@ -127,10 +127,9 @@ def detect_therapy_summary(patient, since: datetime, now: datetime) -> list[Dete
 
 
 def detect_review_requested(patient, since: datetime, now: datetime) -> list[Detected]:
-    # Keyed by request time, not windowed: the lock stays until a doctor closes it, and a re-request is a new case.
-    profile = PsychologyProfile.objects.filter(
-        user=patient, physician_review_required=True, physician_review_requested_at__isnull=False
-    ).first()
+    # Keyed by request time alone, not windowed or gated on the lock: a close can clear the lock before this runs,
+    # a sent key is a no-op (signal unique key), and a re-request is a new case.
+    profile = PsychologyProfile.objects.filter(user=patient, physician_review_requested_at__isnull=False).first()
     if profile is None:
         return []
     return [Detected("review_requested", profile.physician_review_requested_at.isoformat(), {

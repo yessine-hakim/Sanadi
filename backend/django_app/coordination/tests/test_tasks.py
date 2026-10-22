@@ -41,9 +41,16 @@ class TaskTests(TestCase):
         PsychologyProfile.objects.create(
             user=b, physician_review_required=True, physician_review_requested_at=timezone.now()
         )
-        PsychologyProfile.objects.create(user=c)  # unlocked
+        PsychologyProfile.objects.create(user=c)  # no request time
         assert urgent_sweep() == 2
         assert sorted(call.args for call in delay.call_args_list) == sorted([(a.pk, "event"), (b.pk, "event")])
+
+    @patch("coordination.tasks.evaluate_task.delay")
+    def test_sweep_enqueues_unsent_review_even_when_lock_cleared(self, delay):
+        p = make_patient()
+        PsychologyProfile.objects.create(user=p, physician_review_requested_at=timezone.now())
+        assert urgent_sweep() == 1
+        delay.assert_called_once_with(p.pk, "event")
 
     @patch("coordination.tasks.evaluate_task.delay")
     def test_sweep_skips_sent_acknowledged_and_old(self, delay):
@@ -64,9 +71,7 @@ class TaskTests(TestCase):
     def test_sweep_skips_review_already_sent_and_dedupes_patient(self, delay):
         p, q = make_patient(), make_patient()
         requested = timezone.now()
-        profile = PsychologyProfile.objects.create(
-            user=p, physician_review_required=True, physician_review_requested_at=requested
-        )
+        profile = PsychologyProfile.objects.create(user=p, physician_review_requested_at=requested)  # unlocked
         CoordinationSignal.objects.create(
             patient=p, kind="review_requested", level="urgent",
             key=profile.physician_review_requested_at.isoformat(), sent_at=timezone.now(),

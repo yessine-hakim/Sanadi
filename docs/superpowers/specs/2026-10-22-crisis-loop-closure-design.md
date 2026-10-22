@@ -67,16 +67,16 @@ Statuses are unchanged: `open → in_review → closed`; `closed` is final. `phy
 
 1. **Crisis** (unchanged trigger): event row, lock, `coordination.evaluate(patient, "event")`.
 2. **Summary-raised lock** (new): `session_memory.py` sets `physician_review_required = true` and `physician_review_requested_at = now` in one statement, then enqueues `coordination.evaluate(patient, "event")` through `core/jobs.enqueue` (task already in `PUBLISHED_TASKS`).
-3. **Detector** `detect_review_requested(patient, since, now)`: if the profile has `physician_review_required` and a `physician_review_requested_at`, return one signal with key `physician_review_requested_at.isoformat()`, no lookback window. Facts: `patient: {}`, `doctor: {"source": "session_summary"}`. The `(patient, kind, key)` unique constraint makes repeats no-ops; a later lock has a new timestamp and opens a new case.
+3. **Detector** `detect_review_requested(patient, since, now)`: if the profile has a `physician_review_requested_at` (the lock is not checked: a close may have cleared it before this runs), return one signal with key `physician_review_requested_at.isoformat()`, no lookback window. Facts: `patient: {}`, `doctor: {"source": "session_summary"}`. The `(patient, kind, key)` unique constraint makes repeats no-ops; a later lock has a new timestamp and opens a new case.
 4. **Policy:** `LEVELS["review_requested"] = "urgent"`; audiences patient and doctor. Templates for `("review_requested", "patient")` ("A member of your care team will look at your recent sessions before your next one.") and `("review_requested", "doctor")` ("The session summary asked for a clinician review before this patient's next AI session."). `urgent_title` covers the new kind.
-5. **Send:** in the existing transaction, one `CrisisEscalation` per crisis or review signal with `kind`, `crisis_event` (crisis: the event with id = signal key), `run`, and `physician` (first linked doctor or none). Every `HealthAlert` gets `run`.
+5. **Send:** in the existing transaction, one `CrisisEscalation` per crisis or review signal with `kind`, `crisis_event` (crisis: the event with id = signal key), `run`, and `physician` (first linked doctor or none), then set `physician_review_required = true` on the profile, so an open case always keeps the patient locked. Every `HealthAlert` gets `run`.
 6. **No linked doctor:** when the urgent batch has a crisis or review signal and `doctor is None`, append `templates.TEXT[("no_doctor", "patient")]` ("You don't have a doctor linked yet. Link one in Care Circle so someone can follow up.") to the patient text, with the same "the model may drop it" guard as the safety line. Django admin for `CrisisEscalation` gets `list_filter = ("status", "kind", ("physician", EmptyFieldListFilter))` and `list_display` with patient, kind, status, physician, created_at.
 
 ### Backstop sweep
 
 `coordination.urgent_sweep` (shared task, beat every 5 minutes, `crontab(minute="*/5")`) enqueues `evaluate_task.delay(pk, "event")` for each patient with either:
 - a `PsychologyCrisisEvent` with `acknowledged_at` null, `created_at >= now - LOOKBACK_DAYS`, and no `CoordinationSignal(kind="crisis", key=str(event.id), sent_at not null)`; or
-- a profile with `physician_review_required` and `physician_review_requested_at` set, and no sent `review_requested` signal with that key.
+- a profile with `physician_review_requested_at` set (lock not checked, no lookback), and no sent `review_requested` signal with that key.
 
 Evaluate is idempotent, so a duplicate enqueue sends nothing. No AI, DB only.
 

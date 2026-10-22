@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from carecircle.models import FamilyUpdate
+from clinical.cases import update_case
 from clinical.models import CrisisEscalation
 from coordination import templates
 from coordination.models import CoordinationRun, CoordinationSignal
@@ -213,6 +214,22 @@ class EvaluateTests(TestCase):
         self.review(self.now - timedelta(days=2)); evaluate(self.p.pk, "event")
         self.review(self.now); evaluate(self.p.pk, "event")
         assert CrisisEscalation.objects.filter(patient=self.p, kind="review_requested").count() == 2
+
+    def test_review_after_last_case_closed_reopens_and_relocks(self):
+        # The close cleared the lock before the newer request was evaluated; the request time alone is the signal.
+        self.team(); self.review(self.now - timedelta(days=1)); evaluate(self.p.pk, "event")
+        update_case(CrisisEscalation.objects.get(patient=self.p).pk, self.doc, "closed", "ok")
+        assert not PsychologyProfile.objects.get(user=self.p).physician_review_required
+        PsychologyProfile.objects.filter(user=self.p).update(physician_review_requested_at=self.now)
+        evaluate(self.p.pk, "event")
+        assert CrisisEscalation.objects.filter(patient=self.p, kind="review_requested", status="open").count() == 1
+        assert PsychologyProfile.objects.get(user=self.p).physician_review_required
+
+    def test_crisis_after_lock_cleared_relocks(self):
+        PsychologyProfile.objects.create(user=self.p, physician_review_required=False)
+        self.crisis(); evaluate(self.p.pk, "event")
+        assert CrisisEscalation.objects.filter(patient=self.p, kind="crisis", status="open").exists()
+        assert PsychologyProfile.objects.get(user=self.p).physician_review_required
 
     def test_no_doctor_line_for_crisis_and_review_only(self):
         self.crisis(); evaluate(self.p.pk, "event")

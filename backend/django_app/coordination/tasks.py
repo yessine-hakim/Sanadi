@@ -39,9 +39,7 @@ def urgent_sweep() -> int:
     }
     ids |= {
         p.user_id
-        for p in PsychologyProfile.objects.filter(
-            physician_review_required=True, physician_review_requested_at__isnull=False
-        )
+        for p in PsychologyProfile.objects.filter(physician_review_requested_at__isnull=False)
         if p.physician_review_requested_at.isoformat() not in sent_review
     }
     for pk in ids:

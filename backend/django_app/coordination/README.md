@@ -44,13 +44,13 @@ When the patient has no linked doctor, a crisis or review message to the patient
 
 ## Sweep
 
-`coordination.urgent_sweep` runs every 5 minutes and re-enqueues an event run for each patient with unsent crisis or review work (unacknowledged events and still-locked profiles inside the lookback). It is how work lost between FastAPI and the worker is recovered.
+`coordination.urgent_sweep` runs every 5 minutes and re-enqueues an event run for each patient with unsent crisis or review work (unacknowledged crisis events inside the lookback, and any profile whose review request time has no sent signal, with no lookback). It is how work lost between FastAPI and the worker is recovered.
 
 ## Cases
 
-A `CrisisEscalation` is the doctor's case: `kind` (`crisis` or `review_requested`), `crisis_event` and the opening `run` (`HealthAlert.run` links the alerts to that run), `closed_by` and `resolution_note`. One case opens per crisis or review signal. Doctors list and update them at `GET /api/v1/clinical/cases` and `PATCH /api/v1/clinical/cases/{id}` (`in_review`, or `closed` with a required note).
+A `CrisisEscalation` is the doctor's case: `kind` (`crisis` or `review_requested`), `crisis_event` and the opening `run` (`HealthAlert.run` links the alerts to that run), `closed_by` and `resolution_note`. One case opens per crisis or review signal, and the same send sets `physician_review_required`, so an open case always keeps the patient locked even if a close cleared the lock after FastAPI set it. A review request is identified by its request time alone, not by the lock. Doctors list and update them at `GET /api/v1/clinical/cases` and `PATCH /api/v1/clinical/cases/{id}` (`in_review`, or `closed` with a required note).
 
-Closing runs in one transaction under a per-patient lock: it acknowledges the crisis event, resolves the run's alerts when no sibling case from that run is open, and clears `physician_review_required` when the patient has no open case left. This is the only way the therapy lock is lifted. A patient with no linked doctor is unlocked in Django admin (filter by unassigned physician).
+Closing runs in one transaction under a per-patient lock: it acknowledges the crisis event, resolves the run's alerts when no sibling case from that run is open, and clears `physician_review_required` when the patient has no open case left. This is the only way the therapy lock is lifted. A patient with no linked doctor is unlocked in Django admin (filter by unassigned physician) with the "Close selected cases" action, which runs the same close; the close fields are read-only there.
 
 ## Run the digest
 

@@ -15,6 +15,7 @@ from coordination.detectors import detect_all
 from coordination.models import CoordinationRun, CoordinationSignal
 from coordination.policy import DIGEST_TITLE, LEVELS, roles_payload, select, urgent_title
 from monitoring.models import HealthAlert
+from psychology.models import PsychologyProfile
 from users.models import PatientCaregiverLink, PatientDoctorLink
 
 
@@ -108,6 +109,11 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
                         crisis_event_id=s.key if s.kind == "crisis" else None,
                         summary=texts["doctor"] or templates.TEXT[(s.kind, "doctor")],
                     )
+        if any(s.kind in CASE_KINDS for s in urgent + notable):
+            # An open case always means a locked patient: a close may have cleared the lock since FastAPI set it.
+            # Lock order: signals, then profile; update_case takes profile then case, so the two cannot cycle.
+            # No profile row means nothing to lock (FastAPI creates it on the first session).
+            PsychologyProfile.objects.filter(user=patient).update(physician_review_required=True)
         CoordinationSignal.objects.filter(pk__in=ids).update(sent_at=now, run=run)
         run.messages_sent = sent
         run.composed_by = "template" if "template" in sources else "llm"
