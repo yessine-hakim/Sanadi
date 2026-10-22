@@ -25,6 +25,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
     - 5b, asymmetric JWT: implemented; [spec](docs/superpowers/specs/2026-10-16-asymmetric-jwt-design.md), [plan](docs/superpowers/plans/2026-10-16-asymmetric-jwt.md).
     - 5c, audit log of patient-data access: implemented; [spec](docs/superpowers/specs/2026-10-16-audit-log-design.md), [plan](docs/superpowers/plans/2026-10-16-audit-log.md).
 - Care-coordination redesign: implemented. Django `coordination` app decides with rules and sends; FastAPI only composes wording; [spec](docs/superpowers/specs/2026-10-21-care-coordination-redesign-design.md), [plan](docs/superpowers/plans/2026-10-21-care-coordination-redesign.md).
+- Gap fixes, in order: A crisis loop closure, B notifications, C consent and disclaimer, D account basics, E glucose log. A: spec approved, not implemented; [spec](docs/superpowers/specs/2026-10-22-crisis-loop-closure-design.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
 
