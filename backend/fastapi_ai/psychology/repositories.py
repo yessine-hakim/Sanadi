@@ -207,10 +207,12 @@ class PsqlCrisisStore(CrisisStore):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    INSERT INTO psychology_psychologycrisisevent (id, patient_id, session_id, probability, action_taken)
-                    VALUES (%s::uuid, %s, (SELECT id FROM psychology_psychologysession WHERE session_id = %s::uuid), %s, %s)
+                    INSERT INTO psychology_psychologycrisisevent
+                      (id, patient_id, session_id, probability, action_taken, created_at)
+                    VALUES (%s::uuid, %s, (SELECT id FROM psychology_psychologysession WHERE session_id = %s::uuid), %s, %s, %s)
                     """,
-                    (event.id, event.patient_id, event.session_id, event.probability, event.action_taken),
+                    # created_at is auto_now_add in Django: the column has no DB default.
+                    (event.id, event.patient_id, event.session_id, event.probability, event.action_taken, event.created_at),
                 )
             conn.commit()
         enqueue(COORDINATION_EVALUATE, event.patient_id, "event")

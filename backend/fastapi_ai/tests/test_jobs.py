@@ -52,7 +52,9 @@ def test_enqueue_fails_fast_when_broker_is_down(monkeypatch, caplog):
 
 
 class _Cursor:
-    def execute(self, *a, **k): ...
+    calls: list = []
+
+    def execute(self, *a, **k): self.calls.append(a)
     def __enter__(self): return self
     def __exit__(self, *a): return False
 
@@ -81,8 +83,11 @@ def test_crisis_store_enqueues_instead_of_thread(monkeypatch):
         id="11111111-1111-1111-1111-111111111111", patient_id=9, session_id="s",
         probability=0.9, action_taken="alert", created_at=datetime(2026, 1, 1),
     )
+    _Cursor.calls.clear()
     repositories.PsqlCrisisStore(_Pool()).add(event)
     enqueue.assert_called_once_with(jobs.COORDINATION_EVALUATE, 9, "event")
+    sql, params = _Cursor.calls[-1]
+    assert "created_at" in sql and event.created_at in params  # the column has no DB default
 
 
 def _refresh(monkeypatch, persisted_id):
