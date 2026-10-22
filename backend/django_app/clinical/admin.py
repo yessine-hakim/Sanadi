@@ -5,6 +5,13 @@ from .models import (
     CrisisEscalation,
     ImagingAnalysis,
 )
-admin.site.register(CrisisEscalation)
+
+
+@admin.register(CrisisEscalation)
+class CrisisEscalationAdmin(admin.ModelAdmin):
+    list_display = ("id", "patient", "kind", "status", "physician", "created_at")
+    list_filter = ("status", "kind", ("physician", admin.EmptyFieldListFilter))
+
+
 admin.site.register(ClinicalCaseReview)
 admin.site.register(ImagingAnalysis)
