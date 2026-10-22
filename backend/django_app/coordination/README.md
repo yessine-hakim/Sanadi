@@ -7,6 +7,7 @@ Rules decide, the model writes. Detectors turn patient data into signals, `polic
 ```
 crisis saved (FastAPI psychology) ──┐
 risk assessment saved (FastAPI)  ───┼──► coordination.evaluate(patient_id, reason="event")
+beat every 5 min ─► coordination.urgent_sweep ─► coordination.evaluate(patient_id, reason="event") for unsent crisis/review work
 beat 08:00 ─► coordination.digest_all ─► one task per patient ─► coordination.evaluate(patient_id, reason="digest")
 
 coordination.evaluate (Django worker)
@@ -18,7 +19,7 @@ coordination.evaluate (Django worker)
 
 An event run never sends notable signals; they wait for the digest. A digest run also sends any urgent signal an earlier event run failed to send.
 
-Messages go to the existing screens: `HealthAlert` for patient and doctor, `FamilyUpdate` (`source='agent'`) for caregivers. A crisis also opens one `CrisisEscalation`. Every run leaves a `CoordinationRun` row (read-only in Django admin).
+Messages go to the existing screens: `HealthAlert` for patient and doctor, `FamilyUpdate` (`source='agent'`) for caregivers. A crisis or a review request also opens one `CrisisEscalation` (the doctor's case, see below). Every run leaves a `CoordinationRun` row (read-only in Django admin).
 
 ## Signals
 
@@ -27,6 +28,7 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 | Kind | Fires when | Level | Patient | Caregiver | Doctor |
 |---|---|---|---|---|---|
 | `crisis` | each unacknowledged `PsychologyCrisisEvent` | urgent | yes | distress level | yes, plus `CrisisEscalation` |
+| `review_requested` | each summary-raised therapy lock (`PsychologyProfile.physician_review_requested_at`, the key) | urgent | yes | no | yes, plus `CrisisEscalation` |
 | `risk_critical` | a risk assessment's tier is critical, the one before it was not | urgent | yes | general only | score, drivers |
 | `risk_up` | a risk assessment's tier is high, the one before it was low or moderate | notable | yes | no | yes |
 | `lab_out_of_range` | each new out-of-range lab result | notable | yes | no | value, range |
@@ -37,6 +39,18 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 Caregiver facts never hold scores, lab values or therapy content beyond broad themes.
 
 A crisis message to the patient always ends with the fixed safety line from `templates.py` ("You are not alone..."). The service appends it to LLM-written text, so it never depends on the model.
+
+When the patient has no linked doctor, a crisis or review message to the patient gets a fixed "no doctor linked" line added.
+
+## Sweep
+
+`coordination.urgent_sweep` runs every 5 minutes and re-enqueues an event run for each patient with unsent crisis or review work (unacknowledged events and still-locked profiles inside the lookback). It is how work lost between FastAPI and the worker is recovered.
+
+## Cases
+
+A `CrisisEscalation` is the doctor's case: `kind` (`crisis` or `review_requested`), `crisis_event` and the opening `run` (`HealthAlert.run` links the alerts to that run), `closed_by` and `resolution_note`. One case opens per crisis or review signal. Doctors list and update them at `GET /api/v1/clinical/cases` and `PATCH /api/v1/clinical/cases/{id}` (`in_review`, or `closed` with a required note).
+
+Closing runs in one transaction under a per-patient lock: it acknowledges the crisis event, resolves the run's alerts when no sibling case from that run is open, and clears `physician_review_required` when the patient has no open case left. This is the only way the therapy lock is lifted. A patient with no linked doctor is unlocked in Django admin (filter by unassigned physician).
 
 ## Run the digest
 

@@ -29,7 +29,7 @@ A crisis already reaches every linked doctor as a critical `HealthAlert` and ope
 - `review_requested` signals go to patient and doctor, not caregivers: a model-raised review is more private than a crisis.
 - The sweep runs every 5 minutes.
 - The resolution note is required to close, at most 2000 characters after trimming. `in_review` takes no note.
-- The therapy screen already shows `block_reason` when `start_session` refuses; the plan verifies this.
+- The therapy screen did not show `block_reason` when `start_session` refused; it now shows a review notice.
 
 ## Current state (2026-10-22)
 
@@ -125,7 +125,7 @@ An "Open cases" panel on `frontend/app/[locale]/dashboard/clinical/page.tsx`, un
 - The rest of the page keeps its `useEffect` loader. The panel takes an `onChanged` prop; the page passes a function that reloads the summary, so the critical count drops after a close.
 - Strings in `messages/*.json` under `clinical`.
 
-No patient-side UI: `start_session` already returns `block_reason`, and the next start after the last case closes is allowed.
+Patient side: `start_session` returns `block_reason`, and the therapy screen shows a review notice when a locked patient starts a session. The next start after the last case closes is allowed.
 
 ## Error handling
 

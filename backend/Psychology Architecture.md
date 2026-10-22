@@ -196,7 +196,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search filters
 ## 6) Safety and crisis controls
 
 - Crisis probability from text; threshold + history trigger; crisis event persisted; safe static crisis reply; recommendation steers to clinician contact.
-- Physician gate: blocks new sessions when active; **`POST /psychology/physician/clear-gate`** (**doctor**) clears.
+- Physician gate: blocks new sessions when active (`physician_review_required`). The crisis path sets it; session consolidation sets it through `request_physician_review` (also stamps `physician_review_requested_at` and enqueues `coordination.evaluate`). FastAPI never clears it: a doctor closing the Django case (`PATCH /api/v1/clinical/cases/{id}`) lifts it when the patient has no open case left. Patients with no linked doctor are unlocked in Django admin.
 
 ### Runtime anomaly telemetry
 
@@ -213,7 +213,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search filters
 
 **Episodic memory:** **`build_memory_store()`** in **`patient_memory.py`**, tuned by **`psychology_memory_*`**. Session turns use **`psychology_memory_search_limit`** (bounded in code between 3 and 12). Optional **English translation** before the memory insert: **`psychology_memory_translate_to_english`** (LLM, `sanadi-small`). Memory is cleared with `scripts/clear_patient_memory.py` (`--patient-id N` or `--all`; needs `--yes` unless `--dry-run`).
 
-**Session end:** **`run_session_consolidation()`** updates **`semantic_profile_json`** and may set **`physician_review_required`**. **`mem0_enabled`** in config is reserved: when true, consolidation still uses the native LLM path and only logs that Mem0 was requested (**`memory_consolidation.py`**).
+**Session end:** **`run_session_consolidation()`** updates **`semantic_profile_json`** and may request physician review (see section 6). **`mem0_enabled`** in config is reserved: when true, consolidation still uses the native LLM path and only logs that Mem0 was requested (**`memory_consolidation.py`**).
 
 ### RBAC snapshot (`router.py`)
 
@@ -221,8 +221,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search filters
 |---|---|
 | **`/session/start`**, **`GET /session/{id}`**, **`GET /sessions/history/{patient_id}`**, **`GET /trends/{patient_id}`** | patient, doctor, caregiver — patients may only read **their own** history (see **`_assert_session_history_access`**) |
 | **`/message`**, **`/emotion/frame`**, **`/voice/*`**, **`/session/end`**, **`WS /ws/emotion/{patient_id}`** | patient, doctor |
-| **`GET /crisis/events`**, **`POST /crisis/ack`** | doctor, caregiver (caregiver **must** pass **`patient_id`** on ack) |
-| **`/physician/clear-gate`** | doctor |
+| **`GET /crisis/events`** | doctor, caregiver (**`patient_id`** required) |
 | **`/knowledge/*`**, **`GET /rag/health`** | doctor |
 
 WebSocket **`/psychology/ws/emotion/{patient_id}`**: token via query **`token`** or cookie **`access_token`**; **patient** may only subscribe to **own** **`patient_id`**. Per-frame inference **`asyncio.wait_for(..., 2.5s)`**; loop sleep **~0.25s** (~4 fps). Client sends JSON **`{ "frame_base64": "..." }`** per frame.
@@ -235,8 +234,7 @@ WebSocket **`/psychology/ws/emotion/{patient_id}`**: token via query **`token`**
 - `GET /psychology/session/{session_id}`
 - `GET /psychology/sessions/history/{patient_id}?limit=…` (default 25, max 60)
 - `GET /psychology/trends/{patient_id}`
-- `GET /psychology/crisis/events?patient_id=…` (optional filter)
-- `POST /psychology/crisis/ack`
+- `GET /psychology/crisis/events?patient_id=…`
 
 ---
 
