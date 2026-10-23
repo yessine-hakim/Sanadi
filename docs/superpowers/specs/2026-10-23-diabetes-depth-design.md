@@ -36,13 +36,17 @@ Three sub-projects, each its own spec then plan (per `AGENTS.md`). The order is 
 
 ### D1: Glucose log and lab trends
 
+Status: implemented on branch `diabetes-d1-glucose-labs`. Spec: [glucose-log-and-lab-trends-design](2026-10-23-glucose-log-and-lab-trends-design.md); plan: [glucose-log-and-lab-trends](../plans/2026-10-23-glucose-log-and-lab-trends.md). The bullets below are the original roadmap text; where the spec differs, the spec wins.
+
 - **Django** (`monitoring` app): new `GlucoseReading` (patient, `mg_dl`, `measured_at`, `context`: fasting / before meal / after meal / bedtime / other, `source`: manual / csv, optional `note`). Store mg/dL; display mmol/L by user preference.
-- **Entry**: manual form plus CSV import (LibreView and Dexcom Clarity exports) **[call]**. Import runs as a Celery task through `enqueue_after_commit`, idempotent on (patient, `measured_at`, `mg_dl`). Live app and device connections are out of scope for now (owner's call, 2026-10-23); the web research on which vendors allow it was dropped with them.
+- **Entry**: manual form plus CSV import (LibreView and Dexcom Clarity exports) **[call]**. The import runs synchronously in the request (bounded to 10 MB and 60,000 rows, so no Celery task), idempotent on (patient, `measured_at`, `mg_dl`), with undo of the last import. Live app and device connections were dropped (owner's call, 2026-10-23), along with the web research on which vendors allow them.
 - **Metrics** (computed in Django, pure functions, tested): time in range 70-180 mg/dL, time below 70, time above 250, mean, GMI, coefficient of variation, per 7/14/30 days. The 70-180 band is the common consensus target; make the band a per-patient setting that a doctor can change.
-- **Alerts**: a low or a sustained-high reading raises a `HealthAlert` via the existing monitoring path. Severe low (<54) is `critical`.
+- **Alerts**: a low or a sustained-high reading raises an alert through `coordination` (patient, doctor, and caregivers for lows). Severe low (<54) is `urgent`.
 - **Labs**: normalise `PatientLabResult` to a canonical analyte list (HbA1c, fasting glucose, creatinine, eGFR, urine albumin/creatinine ratio, LDL, HDL, triglycerides, total cholesterol, ALT, TSH, B12). Add unit conversion (HbA1c % to mmol/mol, glucose mg/dL to mmol/L, cholesterol and creatinine pairs) and ADA-style target ranges kept in one table in code. Per-analyte trend endpoint (series, last value, direction, out-of-range flag).
 - **Profile sync**: when a new HbA1c lab or fasting reading arrives, update `hba1c_level` / `blood_glucose_level` on the profile so the existing fusion keeps working. Check first what the documents pipeline already does here.
 - **Frontend**: glucose log screen and a labs trend screen under `dashboard/monitoring` using `frontend/lib/queries/` hooks and the typed API modules. Add each Django endpoint to `ALLOWED_OPERATIONS` and run `make api-schema`.
+- **Doctor dashboard**: each `recent_patients` item in the overview gains `glucose_pct_in_range` and `lows_7d`, shown on the dashboard.
+- **Demo seed**: the manual command `python manage.py seed_demo_glucose` (after `generate_synthetic_datasets`) gives the synthetic demo patients a glucose history.
 - **Access and audit**: every endpoint goes through `users/access.py`, so doctor and caregiver reads are audited. Add parity-matrix rows only if a new relationship type appears (none expected).
 
 ### D2: Glycemic index and load
