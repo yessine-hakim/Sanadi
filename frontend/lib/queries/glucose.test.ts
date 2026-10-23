@@ -1,14 +1,31 @@
 import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addGlucose, deleteGlucose, getLabTrends, listGlucose, type GlucoseList } from '@/lib/glucose-api'
+import {
+  addGlucose,
+  deleteGlucose,
+  getLabTrends,
+  importGlucoseCsv,
+  listGlucose,
+  undoGlucoseImport,
+  type GlucoseList,
+} from '@/lib/glucose-api'
 import { glucoseKeys, labTrendKeys } from './keys'
-import { addGlucoseOptions, deleteGlucoseOptions, glucoseListQueryOptions, labTrendsQueryOptions } from './glucose'
+import {
+  addGlucoseOptions,
+  deleteGlucoseOptions,
+  glucoseListQueryOptions,
+  importGlucoseOptions,
+  labTrendsQueryOptions,
+  undoImportOptions,
+} from './glucose'
 
 vi.mock('@/lib/glucose-api', () => ({
   addGlucose: vi.fn(),
   deleteGlucose: vi.fn(),
   getLabTrends: vi.fn(),
+  importGlucoseCsv: vi.fn(),
   listGlucose: vi.fn(),
+  undoGlucoseImport: vi.fn(),
 }))
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
@@ -80,5 +97,37 @@ describe('mutations', () => {
     vi.mocked(addGlucose).mockRejectedValue(new Error('400'))
     await expect(new MutationObserver(client, addGlucoseOptions(client, 'p1')).mutate({ mg_dl: 1 })).rejects.toThrow()
     expect(stale(client, 'p1', 7)).toBe(false)
+  })
+
+  it('importing a CSV invalidates that patient’s lists only', async () => {
+    const client = newClient()
+    seed(client)
+    const file = new File(['x'], 'g.csv')
+    vi.mocked(importGlucoseCsv).mockResolvedValue({} as never)
+    await new MutationObserver(client, importGlucoseOptions(client, 'p1')).mutate({ file, dateOrder: 'dmy' })
+    expect(importGlucoseCsv).toHaveBeenCalledWith(file, 'dmy')
+    expect(stale(client, 'p1', 7)).toBe(true)
+    expect(stale(client, 'p1', 30)).toBe(true)
+    expect(stale(client, 'p2', 7)).toBe(false)
+  })
+
+  it('a failed import does not invalidate', async () => {
+    const client = newClient()
+    seed(client)
+    vi.mocked(importGlucoseCsv).mockRejectedValue(new Error('400'))
+    await expect(
+      new MutationObserver(client, importGlucoseOptions(client, 'p1')).mutate({ file: new File(['x'], 'g.csv') }),
+    ).rejects.toThrow()
+    expect(stale(client, 'p1', 7)).toBe(false)
+  })
+
+  it('undoing an import invalidates that patient’s lists only', async () => {
+    const client = newClient()
+    seed(client)
+    vi.mocked(undoGlucoseImport).mockResolvedValue(undefined)
+    await new MutationObserver(client, undoImportOptions(client, 'p1')).mutate('b-1')
+    expect(undoGlucoseImport).toHaveBeenCalledWith('b-1')
+    expect(stale(client, 'p1', 7)).toBe(true)
+    expect(stale(client, 'p2', 30)).toBe(false)
   })
 })

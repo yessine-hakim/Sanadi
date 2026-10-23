@@ -321,6 +321,29 @@
         "errFuture": "L'heure ne peut pas être dans le futur.",
         "duplicate": "Cette mesure est déjà enregistrée.",
         "saveError": "Impossible d'enregistrer la mesure. Réessayez."
+      },
+      "import": {
+        "title": "Importer depuis un fichier CSV",
+        "hint": "Téléversez un export de glycémie (par exemple depuis LibreView). Les mesures déjà enregistrées sont ignorées.",
+        "fileLabel": "Fichier CSV (10 Mo maximum)",
+        "submit": "Importer",
+        "uploading": "Importation…",
+        "imported": "{count, plural, =0 {Aucune nouvelle mesure importée.} one {# mesure importée.} other {# mesures importées.}}",
+        "skipped": "{count, plural, one {# doublon ignoré (déjà enregistré)} other {# doublons ignorés (déjà enregistrés)}}",
+        "rejected": "{count, plural, one {# ligne inutilisable} other {# lignes inutilisables}}",
+        "errorsTitle": "Pourquoi certaines lignes ont été écartées",
+        "undo": "Annuler cet import",
+        "undoing": "Annulation…",
+        "undone": "Import annulé. Ses mesures ont été supprimées.",
+        "undoError": "Impossible d'annuler l'import. Réessayez.",
+        "orderLabel": "Ordre des dates",
+        "errAmbiguous": "Les dates de ce fichier peuvent commencer par le jour ou par le mois (par exemple 03/04). Indiquez l'ordre utilisé par votre fichier.",
+        "dayFirst": "Jour d'abord (31/12)",
+        "monthFirst": "Mois d'abord (12/31)",
+        "errTooLarge": "Ce fichier est trop volumineux. La limite est de 10 Mo.",
+        "errNotCsv": "Choisissez un fichier .csv.",
+        "errUnreadable": "Ce fichier n'a pas pu être lu comme un CSV de glycémie. Vérifiez qu'il s'agit bien de l'export, puis réessayez.",
+        "errOther": "L'importation a échoué. Réessayez."
       }
     },
     "tabs": {

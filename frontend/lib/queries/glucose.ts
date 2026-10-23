@@ -3,7 +3,10 @@ import {
   addGlucose,
   deleteGlucose,
   getLabTrends,
+  importGlucoseCsv,
   listGlucose,
+  undoGlucoseImport,
+  type DateOrder,
   type GlucoseCreate,
   type GlucoseDays,
 } from '@/lib/glucose-api'
@@ -34,6 +37,16 @@ export const deleteGlucoseOptions = (client: QueryClient, patientId: string) => 
   onSuccess: () => invalidateGlucose(client, patientId),
 })
 
+export const importGlucoseOptions = (client: QueryClient, patientId: string) => ({
+  mutationFn: ({ file, dateOrder }: { file: File; dateOrder?: DateOrder }) => importGlucoseCsv(file, dateOrder),
+  onSuccess: () => invalidateGlucose(client, patientId),
+})
+
+export const undoImportOptions = (client: QueryClient, patientId: string) => ({
+  mutationFn: (batch: string) => undoGlucoseImport(batch),
+  onSuccess: () => invalidateGlucose(client, patientId),
+})
+
 export function useGlucose(patientId: string, days: GlucoseDays) {
   return useQuery({ ...glucoseListQueryOptions(patientId, days), enabled: Boolean(patientId) })
 }
@@ -48,4 +61,12 @@ export function useAddGlucose(patientId: string) {
 
 export function useDeleteGlucose(patientId: string) {
   return useMutation(deleteGlucoseOptions(useQueryClient(), patientId))
+}
+
+export function useImportGlucose(patientId: string) {
+  return useMutation(importGlucoseOptions(useQueryClient(), patientId))
+}
+
+export function useUndoImport(patientId: string) {
+  return useMutation(undoImportOptions(useQueryClient(), patientId))
 }

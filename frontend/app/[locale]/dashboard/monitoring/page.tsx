@@ -94,6 +94,10 @@ const GlucosePanel = dynamic(
   () => import('@/components/monitoring/glucose-panel').then((m) => ({ default: m.GlucosePanel })),
   { ssr: false },
 )
+const GlucoseImport = dynamic(
+  () => import('@/components/monitoring/glucose-import').then((m) => ({ default: m.GlucoseImport })),
+  { ssr: false },
+)
 const LabTrendsCard = dynamic(
   () => import('@/components/monitoring/lab-trends-card').then((m) => ({ default: m.LabTrendsCard })),
   { ssr: false },
@@ -673,7 +677,11 @@ export default function MonitoringPage() {
         </TabsContent>
 
         <TabsContent value="glucose" className="space-y-4">
-          <GlucosePanel patientId={patientId} canWrite={user?.role === 'patient'} />
+          <GlucosePanel
+            patientId={patientId}
+            canWrite={user?.role === 'patient'}
+            importSlot={user?.role === 'patient' ? <GlucoseImport patientId={patientId} /> : undefined}
+          />
         </TabsContent>
 
         <TabsContent value="labTrends" className="space-y-4">

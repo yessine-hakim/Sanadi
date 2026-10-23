@@ -1,3 +1,4 @@
+import { errorDetail } from '@/lib/error-detail'
 import type { GlucoseDay } from '@/lib/glucose-api'
 
 export type GlucoseUnit = 'mgdl' | 'mmol'
@@ -80,4 +81,14 @@ export function resolveMeasuredAt(input: string, now: Date = new Date()): Date |
   if (!input) return now
   const when = new Date(input)
   return Number.isNaN(when.getTime()) ? null : when
+}
+
+export type ImportErrorKind = 'ambiguous_date_order' | 'file_too_large' | 'unreadable_csv' | 'other'
+const IMPORT_ERRORS: ImportErrorKind[] = ['ambiguous_date_order', 'file_too_large', 'unreadable_csv']
+
+/** The backend's `detail` code for a failed CSV import (the client throws the raw body); anything unknown is 'other'. */
+export function importErrorKind(err: unknown): ImportErrorKind {
+  if (!(err instanceof Error)) return 'other'
+  const detail = errorDetail(err).trim()
+  return IMPORT_ERRORS.find((k) => k === detail) ?? 'other'
 }

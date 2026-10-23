@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   fromDisplay,
   glucoseRange,
+  importErrorKind,
   isFutureTime,
   loadUnit,
   parseReading,
@@ -137,5 +138,24 @@ describe('resolveMeasuredAt', () => {
 
   it('returns null for an invalid time', () => {
     expect(resolveMeasuredAt('not a time', now)).toBeNull()
+  })
+})
+
+describe('importErrorKind', () => {
+  it('reads the detail code from a JSON body', () => {
+    expect(importErrorKind(new Error('{"detail":"ambiguous_date_order"}'))).toBe('ambiguous_date_order')
+    expect(importErrorKind(new Error('{"detail":"file_too_large"}'))).toBe('file_too_large')
+    expect(importErrorKind(new Error('{"detail":"unreadable_csv"}'))).toBe('unreadable_csv')
+  })
+
+  it('reads a raw string body', () => {
+    expect(importErrorKind(new Error('file_too_large'))).toBe('file_too_large')
+  })
+
+  it('maps anything else to other', () => {
+    expect(importErrorKind('ambiguous_date_order')).toBe('other')
+    expect(importErrorKind(null)).toBe('other')
+    expect(importErrorKind(new Error('{"detail":"Not found."}'))).toBe('other')
+    expect(importErrorKind(new Error('boom'))).toBe('other')
   })
 })

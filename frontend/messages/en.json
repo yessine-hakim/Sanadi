@@ -321,6 +321,29 @@
         "errFuture": "The time cannot be in the future.",
         "duplicate": "This reading is already recorded.",
         "saveError": "Could not save the reading. Try again."
+      },
+      "import": {
+        "title": "Import from a CSV file",
+        "hint": "Upload a glucose export (for example from LibreView). Readings already saved are skipped.",
+        "fileLabel": "CSV file (up to 10 MB)",
+        "submit": "Import",
+        "uploading": "Importing…",
+        "imported": "{count, plural, =0 {No new readings imported.} one {# reading imported.} other {# readings imported.}}",
+        "skipped": "{count, plural, one {# duplicate skipped (already recorded)} other {# duplicates skipped (already recorded)}}",
+        "rejected": "{count, plural, one {# row could not be used} other {# rows could not be used}}",
+        "errorsTitle": "Why some rows were left out",
+        "undo": "Undo this import",
+        "undoing": "Undoing…",
+        "undone": "Import undone. Its readings were removed.",
+        "undoError": "Could not undo the import. Try again.",
+        "orderLabel": "Date order",
+        "errAmbiguous": "The dates in this file could be day first or month first (for example 03/04). Choose which one your file uses.",
+        "dayFirst": "Day first (31/12)",
+        "monthFirst": "Month first (12/31)",
+        "errTooLarge": "This file is too large. The limit is 10 MB.",
+        "errNotCsv": "Choose a .csv file.",
+        "errUnreadable": "This file could not be read as a glucose CSV. Check that it is the export and try again.",
+        "errOther": "The import failed. Try again."
       }
     },
     "tabs": {
