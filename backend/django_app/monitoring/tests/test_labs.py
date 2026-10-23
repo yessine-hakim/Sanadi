@@ -26,6 +26,7 @@ class CanonicalizeTests(SimpleTestCase):
         self.check(("HbA1c", 48, "mmol/mol"), "hba1c", 6.54)
         self.check(("Hémoglobine glyquée", 7.2, "%"), "hba1c", 7.2)
         self.check(("HbA1c", 7.1, None), "hba1c", 7.1)
+        self.check(("Glycated hemoglobin", 7.1, "%"), "hba1c", 7.1)
 
     def test_glucose(self):
         self.check(("Glycémie à jeun", 1.05, "g/L"), "glucose", 105.0)
@@ -43,6 +44,7 @@ class CanonicalizeTests(SimpleTestCase):
         self.check(("HDL Cholesterol", 50, "mg/dL"), "hdl", 50.0)
         self.check(("Cholestérol total", 5.0, "mmol/L"), "total_cholesterol", 193.35)
         self.check(("Triglycérides", 1.5, "g/L"), "triglycerides", 150.0)
+        self.check(("Total cholesterol", 200, "mg/dL"), "total_cholesterol", 200.0)
         self.check(("Triglycerides", 1.7, "mmol/L"), "triglycerides", 150.57)
 
     def test_kidney(self):
@@ -66,6 +68,15 @@ class CanonicalizeTests(SimpleTestCase):
             ("Rapport LDL/HDL", 2.1, "mg/dL"),
             ("Créatinine urinaire", 10, "mmol/L"),
             ("Clairance de la créatinine", 90, "mL/min"),
+            ("Urinary glucose", 500, "mg/dL"),
+            ("Glucose, urinary", 500, "mg/dL"),
+            ("U-Glucose", 300, "mg/dL"),
+            ("Urinary creatinine", 12, "mg/dL"),
+            ("Créatininurie", 12, "mg/dL"),
+            ("Albumine glyquée", 14, "%"),
+            ("Glycated albumin", 15, "%"),
+            ("VLDL cholestérol", 0.5, "g/L"),
+            ("NonHDL cholesterol", 130, "mg/dL"),
         ):
             self.assertIsNone(canonicalize(*args), args)
 

@@ -88,14 +88,15 @@ def _analyte(test_name: str) -> str | None:
 
     if "uacr" in words or "acr" in words or (starts("albumin", "microalbumin") and starts("creatinin")):
         return "uacr"
-    if words & {"urine", "urines", "urinaire", "urinaires"}:  # urine glucose, urine creatinine: not the blood tests
+    if "u" in words or starts("urin") or any(w.endswith("urie") for w in t):  # urine glucose or creatinine, not blood
         return None
-    if words & {"hba1c", "a1c", "glyquee", "glycosylee", "glycated", "glycosylated"}:
+    if words & {"hba1c", "a1c", "glyquee", "glycosylee", "glycated", "glycosylated"} and not starts("albumin"):
         return "hba1c"
     if words & {"egfr", "dfg", "gfr", "mdrd", "ckd"} or ("filtration" in words and "glomerulaire" in words):
         return "egfr"
-    if {"ldl", "hdl"} <= words or ("hdl" in words and "non" in words) or words & {"ratio", "rapport"}:
-        return None  # ratios and non-HDL are not HDL or LDL
+    nonhdl = any(w.startswith("non") and "hdl" in w for w in t) or ("hdl" in words and "non" in words)
+    if {"ldl", "hdl"} <= words or nonhdl or starts("vldl") or words & {"ratio", "rapport"}:
+        return None  # ratios, non-HDL and VLDL are not HDL, LDL or total cholesterol
     if words & {"ldl", "ldlc"}:
         return "ldl"
     if words & {"hdl", "hdlc"}:
