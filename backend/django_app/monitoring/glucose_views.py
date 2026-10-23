@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -23,6 +24,8 @@ from .labs import build_trends
 from .models import GlucoseReading, PatientLabResult
 from .sync import sync_profile
 
+logger = logging.getLogger(__name__)
+
 LIST_CAP = 500
 WINDOWS = (7, 14, 30)
 FUTURE_SLACK = timedelta(minutes=5)  # a phone clock a little ahead is fine, a wrong date is not
@@ -40,6 +43,14 @@ def single_patient(request):
     if len(ids) > 1:
         return None, Response({"detail": "patient_id is required"}, status=status.HTTP_400_BAD_REQUEST)
     return ids[0], None
+
+
+def _sync_after_fasting_change(patient_id: int) -> None:
+    """The reading is already saved, so a sync error must not turn the request into a 500; log the class only."""
+    try:
+        sync_profile(patient_id)
+    except Exception as exc:
+        logger.warning("glucose profile sync failed: %s", type(exc).__name__)
 
 
 def _payload(row: GlucoseReading) -> dict:
@@ -112,7 +123,7 @@ class GlucoseView(APIView):
         except IntegrityError:  # the unique (patient, measured_at, mg_dl) row exists
             return Response({"detail": "This reading is already recorded."}, status=status.HTTP_409_CONFLICT)
         if row.context == GlucoseReading.Context.FASTING:
-            sync_profile(request.user.id)
+            _sync_after_fasting_change(request.user.id)
         return Response(_payload(row), status=status.HTTP_201_CREATED)
 
 
@@ -123,7 +134,11 @@ class GlucoseDetailView(APIView):
     def delete(self, request, pk):
         if getattr(request.user, "role", None) != UserRole.PATIENT:
             return Response(_PATIENT_ONLY, status=status.HTTP_403_FORBIDDEN)
-        get_object_or_404(GlucoseReading, pk=pk, patient=request.user).delete()
+        row = get_object_or_404(GlucoseReading, pk=pk, patient=request.user)
+        was_fasting = row.context == GlucoseReading.Context.FASTING
+        row.delete()
+        if was_fasting:  # with no fasting reading left the profile keeps its last value (sync never clears)
+            _sync_after_fasting_change(request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
