@@ -55,10 +55,10 @@ def single_patient(request):
     return ids[0], None
 
 
-def _sync_after_fasting_change(patient_id: int) -> None:
+def _sync_after_fasting_change(patient_id: int, deleted_mg_dl: int | None = None) -> None:
     """The reading is already saved, so a sync error must not turn the request into a 500; log the class only."""
     try:
-        sync_profile(patient_id, hba1c=False)  # the patient may have typed their own HbA1c
+        sync_profile(patient_id, hba1c=False, deleted_mg_dl=deleted_mg_dl)  # the patient may have typed their own HbA1c
     except Exception as exc:
         logger.warning("glucose profile sync failed: %s", type(exc).__name__)
 
@@ -149,8 +149,8 @@ class GlucoseDetailView(APIView):
         row = get_object_or_404(GlucoseReading, pk=pk, patient=request.user)
         was_fasting = row.context == GlucoseReading.Context.FASTING
         row.delete()
-        if was_fasting:  # with no fasting reading left the profile keeps its last value (sync never clears)
-            _sync_after_fasting_change(request.user.id)
+        if was_fasting:
+            _sync_after_fasting_change(request.user.id, deleted_mg_dl=row.mg_dl)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

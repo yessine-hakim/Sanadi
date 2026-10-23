@@ -132,3 +132,45 @@ class GlucoseCreateSyncTests(TestCase):
         self.client.post("/api/v1/glucose", {"mg_dl": 105, "context": "fasting"}, format="json")
         profile.refresh_from_db()
         self.assertEqual((profile.hba1c_level, profile.blood_glucose_level), (Decimal("9.00"), 105))
+
+
+class GlucoseDeleteSyncTests(TestCase):
+    def setUp(self):
+        self.patient = make_patient()
+        self.profile = PatientProfile.objects.create(user=self.patient)
+        self.client = APIClient()
+        self.client.force_authenticate(self.patient)
+
+    def reading(self, mg_dl, context="fasting", hours_ago=0):
+        return GlucoseReading.objects.create(
+            patient=self.patient,
+            mg_dl=mg_dl,
+            context=context,
+            measured_at=timezone.now() - timedelta(hours=hours_ago),
+        )
+
+    def glucose_after_delete(self, row):
+        self.assertEqual(self.client.delete(f"/api/v1/glucose/{row.pk}").status_code, 204)
+        self.profile.refresh_from_db()
+        return self.profile.blood_glucose_level
+
+    def test_deleting_the_only_fasting_typo_clears_the_profile(self):
+        row = self.reading(450)
+        PatientProfile.objects.filter(pk=self.profile.pk).update(blood_glucose_level=450)
+        self.assertIsNone(self.glucose_after_delete(row))
+
+    def test_a_different_hand_typed_value_is_kept(self):
+        row = self.reading(450)
+        PatientProfile.objects.filter(pk=self.profile.pk).update(blood_glucose_level=120)
+        self.assertEqual(self.glucose_after_delete(row), 120)
+
+    def test_remaining_fasting_reading_takes_over(self):
+        self.reading(95, hours_ago=30)
+        row = self.reading(450)
+        PatientProfile.objects.filter(pk=self.profile.pk).update(blood_glucose_level=450)
+        self.assertEqual(self.glucose_after_delete(row), 95)
+
+    def test_deleting_a_non_fasting_reading_leaves_the_profile_alone(self):
+        row = self.reading(450, context="after_meal")
+        PatientProfile.objects.filter(pk=self.profile.pk).update(blood_glucose_level=450)
+        self.assertEqual(self.glucose_after_delete(row), 450)
