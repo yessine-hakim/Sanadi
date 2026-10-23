@@ -166,6 +166,7 @@ def parse_glucose_csv(data: bytes, date_order: str | None = None) -> ParsedCsv:
     text = _decode(data)
     reader = csv.reader(io.StringIO(text, newline=None), delimiter=_delimiter(text))
     header = columns = event = None
+    record_type = False
     count = 0
     stamps: list[str] = []  # every data row's time, for the day/month order
     pending: list[tuple[int, str, int]] = []
@@ -177,6 +178,7 @@ def parse_glucose_csv(data: bytes, date_order: str | None = None) -> ParsedCsv:
                 if columns:
                     header = [c.strip().lower() for c in cells]
                     event = next((i for i, h in enumerate(header) if "event type" in h), None)
+                    record_type = "record type" in header
                 continue
             if not any(c.strip() for c in cells) or [c.strip().lower() for c in cells] == header:
                 continue
@@ -185,9 +187,12 @@ def parse_glucose_csv(data: bytes, date_order: str | None = None) -> ParsedCsv:
                 raise CsvTooLarge
             if event is not None and _cell(cells, event).upper() != "EGV":  # Clarity: only EGV rows are readings
                 continue
+            col = next((i for i in columns[1] if _cell(cells, i)), None)  # first non-empty glucose column
+            if col is None and record_type:  # LibreView ketone, insulin, food and note rows are not readings
+                continue
             stamp = _cell(cells, columns[0])
             stamps.append(stamp)
-            col = next((i for i in columns[1] if _cell(cells, i)), columns[1][0])  # first non-empty glucose column
+            col = columns[1][0] if col is None else col
             try:
                 pending.append((reader.line_num, stamp, _mg_dl(_cell(cells, col), "mmol" in header[col])))
             except _Reject as exc:

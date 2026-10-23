@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -175,6 +176,11 @@ class GlucoseImportTests(TestCase):
         self.assertNotEqual(again["batch"], body["batch"])
         assert_conforms(self, GlucoseImportResultSerializer, again)
         self.assertEqual(GlucoseReading.objects.count(), 3)
+
+    def test_libreview_non_glucose_rows_are_not_rejected(self):
+        data = (Path(__file__).parent / "fixtures" / "libreview_patient.csv").read_bytes()
+        body = _upload(self.client_, SimpleUploadedFile("libre.csv", data)).json()
+        self.assertEqual((body["imported"], body["rejected"], body["errors"]), (6, 0, []))
 
     def test_rows_repeated_in_the_file_count_as_duplicates(self):
         body = _upload(self.client_, _csv(self.rows[0], self.rows[0], (timedelta(days=4), 15))).json()

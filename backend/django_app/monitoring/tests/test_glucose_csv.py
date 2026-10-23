@@ -28,6 +28,18 @@ class FixtureTests(SimpleTestCase):
         # month-first is inferred from 10-14-2026; record type 1 rows use the scan column
         self.assertEqual(parsed.rows[0], (datetime(2026, 10, 14, 8, 0), 112))
         self.assertEqual(parsed.rows[3], (datetime(2026, 10, 14, 8, 41), 140))
+        self.assertEqual(parsed.errors, [])  # ketone, insulin, food and note rows (types 3-6) are not readings
+
+    def test_libreview_unparseable_glucose_is_still_rejected(self):
+        parsed = _parse(
+            "Device,Serial Number,Device Timestamp,Record Type,Historic Glucose mg/dL,Scan Glucose mg/dL\n"
+            "Libre,1,10-14-2026 08:00,0,HI,\n"
+            "Libre,1,10-14-2026 08:15,0,700,\n"
+            "Libre,1,10-14-2026 08:30,4,,\n"
+            "Libre,1,10-14-2026 08:45,0,110,\n"
+        )
+        self.assertEqual(parsed.rows, [(datetime(2026, 10, 14, 8, 45), 110)])
+        self.assertEqual(parsed.errors, ["row 2: value not numeric", "row 3: value out of range"])
 
     def test_dexcom_clarity_export(self):
         parsed = parse_glucose_csv((FIXTURES / "dexcom_clarity.csv").read_bytes())
