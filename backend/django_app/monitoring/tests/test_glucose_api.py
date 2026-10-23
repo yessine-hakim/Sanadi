@@ -82,9 +82,8 @@ class GlucoseWriteTests(TestCase):
         old = (timezone.now() - timedelta(hours=30)).isoformat()
         with patch("coordination.tasks.evaluate_task.delay") as delay, self.captureOnCommitCallbacks(execute=True):
             client = _client(self.patient)
-            client.post(URL, {"mg_dl": 110}, format="json")
-            client.post(URL, {"mg_dl": 54}, format="json")
-            client.post(URL, {"mg_dl": 50, "measured_at": old}, format="json")
+            for body in ({"mg_dl": 110}, {"mg_dl": 54}, {"mg_dl": 50, "measured_at": old}):
+                self.assertEqual(client.post(URL, body, format="json").status_code, 201, body)
         delay.assert_not_called()
 
     def test_delete_newest_fasting_restores_older_value_on_profile(self):

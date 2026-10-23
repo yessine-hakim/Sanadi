@@ -40,6 +40,8 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 
 Caregiver facts never hold scores, glucose values, lab values or therapy content beyond broad themes.
 
+A `glucose_low` message to the patient always contains the fixed low-glucose action line from `templates.py` (follow the care plan, contact the care team); the service appends it to LLM-written text when the model drops it. Facts are fixed when a signal is first detected, so a lower reading arriving later in an hour whose `glucose_low` signal was already sent does not produce a second alert.
+
 A crisis message to the patient always ends with the fixed safety line from `templates.py` ("You are not alone..."). The service appends it to LLM-written text, so it never depends on the model.
 
 When the patient has no linked doctor, a crisis or review message to the patient gets a fixed "no doctor linked" line added.

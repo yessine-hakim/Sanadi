@@ -220,6 +220,13 @@ class GlucoseHighTests(Base):
         self.fill(288, (251, 260, 300))  # about 1 percent
         assert self.run_detector() == []
 
+    def test_exactly_five_percent_does_not_fire_but_just_over_does(self):
+        self.fill(60, (251, 260, 300))
+        assert self.run_detector() == []
+        GlucoseReading.objects.all().delete()
+        self.fill(59, (251, 260, 300))
+        assert len(self.run_detector()) == 1
+
     def test_old_readings_are_ignored(self):
         GlucoseReading.objects.bulk_create(
             glucose(self.patient, 8 * 24 * 60 + i, 300, self.now) for i in range(5)
