@@ -1,5 +1,8 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+from .glucose import MAX_MG_DL, MIN_MG_DL
 
 
 class MonitoringLog(models.Model):
@@ -178,3 +181,36 @@ class AIUsage(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["user", "created_at"])]
+
+
+class GlucoseReading(models.Model):
+    class Context(models.TextChoices):
+        FASTING = "fasting", "Fasting"
+        BEFORE_MEAL = "before_meal", "Before meal"
+        AFTER_MEAL = "after_meal", "After meal"
+        BEDTIME = "bedtime", "Bedtime"
+        OTHER = "other", "Other"
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        CSV = "csv", "CSV import"
+        DEMO = "demo", "Demo"
+
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="glucose_readings")
+    mg_dl = models.PositiveSmallIntegerField(validators=[MinValueValidator(MIN_MG_DL), MaxValueValidator(MAX_MG_DL)])
+    measured_at = models.DateTimeField()
+    context = models.CharField(max_length=16, choices=Context.choices, default=Context.OTHER)
+    source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
+    note = models.CharField(max_length=255, blank=True)
+    import_batch = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-measured_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["patient", "measured_at", "mg_dl"], name="uniq_glucose_reading"),
+        ]
+        indexes = [models.Index(fields=["patient", "-measured_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.mg_dl} mg/dL for patient {self.patient_id} at {self.measured_at}"

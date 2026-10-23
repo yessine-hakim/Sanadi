@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import DiseaseProgression, HealthAlert, MonitoringLog, PatientLabResult, PatientMedication, RiskAssessment
+from .models import (
+    DiseaseProgression,
+    GlucoseReading,
+    HealthAlert,
+    MonitoringLog,
+    PatientLabResult,
+    PatientMedication,
+    RiskAssessment,
+)
 
 
 @admin.register(MonitoringLog)
@@ -51,6 +59,14 @@ class PatientLabResultAdmin(admin.ModelAdmin):
         "source_document__original_filename",
     )
     readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(GlucoseReading)
+class GlucoseReadingAdmin(admin.ModelAdmin):
+    list_display = ("id", "patient", "mg_dl", "context", "source", "measured_at")
+    list_filter = ("context", "source")
+    search_fields = ("patient__username",)
+    readonly_fields = ("created_at",)
 
 
 admin.site.register(RiskAssessment)
