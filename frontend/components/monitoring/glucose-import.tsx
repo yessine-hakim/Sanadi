@@ -59,9 +59,7 @@ export function GlucoseImport({ patientId }: { patientId: string }) {
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0] ?? null
-    setResult(null)
-    setUndone(false)
-    setUndoFailed(false)
+    // The last result (and its Undo) stays; upload() replaces it when a new import starts.
     if (picked && !/\.csv$/i.test(picked.name)) {
       setFile(null)
       setProblem('not_csv')
@@ -88,6 +86,8 @@ export function GlucoseImport({ patientId }: { patientId: string }) {
   }
 
   const pending = importCsv.isPending
+  // A late undo result must not land on a newer import, so nothing new starts while one is in flight.
+  const busy = pending || undo.isPending
   const errorId = `${id}-error`
 
   return (
@@ -107,13 +107,13 @@ export function GlucoseImport({ patientId }: { patientId: string }) {
             id={`${id}-file`}
             type="file"
             accept=".csv,text/csv"
-            disabled={pending}
+            disabled={busy}
             onChange={onPick}
             aria-invalid={problem !== null && problem !== 'ambiguous_date_order'}
             aria-describedby={problem ? errorId : undefined}
           />
         </div>
-        <Button type="submit" disabled={!file || pending}>
+        <Button type="submit" disabled={!file || busy}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? t('uploading') : t('submit')}
         </Button>
@@ -124,10 +124,10 @@ export function GlucoseImport({ patientId }: { patientId: string }) {
           <p>{t(PROBLEM_KEY[problem])}</p>
           {problem === 'ambiguous_date_order' && file ? (
             <div role="group" aria-label={t('orderLabel')} className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => upload('dmy')}>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => upload('dmy')}>
                 {t('dayFirst')}
               </Button>
-              <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => upload('mdy')}>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => upload('mdy')}>
                 {t('monthFirst')}
               </Button>
             </div>
