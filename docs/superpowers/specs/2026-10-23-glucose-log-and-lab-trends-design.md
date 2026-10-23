@@ -25,7 +25,7 @@ A patient has one `blood_glucose_level` and one `hba1c_level` on the profile and
 
 ### Data
 
-`monitoring.GlucoseReading` (migration `0011`): `patient` FK, `mg_dl` (positive small int, validated 20-600), `measured_at`, `context` (`fasting`, `before_meal`, `after_meal`, `bedtime`, `other`; default `other`), `source` (`manual`, `csv`), `note` (max 200, blank), `import_batch` (UUID, null for manual rows), `created_at`. Unique on (`patient`, `measured_at`, `mg_dl`) so re-importing a file adds nothing. Ordered by `-measured_at`. Values are stored in mg/dL. The display unit (mg/dL or mmol/L, divide by 18.016) is a per-viewer toggle kept in the browser, not a backend setting. **[call]**
+`monitoring.GlucoseReading` (migration `0011`): `patient` FK, `mg_dl` (positive small int, validated 20-600), `measured_at`, `context` (`fasting`, `before_meal`, `after_meal`, `bedtime`, `other`; default `other`), `source` (`manual`, `csv`, `demo`), `note` (max 200, blank), `import_batch` (UUID, null for manual rows), `created_at`. Unique on (`patient`, `measured_at`, `mg_dl`) so re-importing a file adds nothing. Ordered by `-measured_at`. Values are stored in mg/dL. The display unit (mg/dL or mmol/L, divide by 18.016) is a per-viewer toggle kept in the browser, not a backend setting. **[call]**
 
 ### Summary numbers (`monitoring/glucose.py`, pure functions)
 
@@ -66,6 +66,26 @@ A table of analytes: `hba1c` (%), `glucose` (mg/dL), `creatinine` (mg/dL), `egfr
 ### Profile sync (`monitoring/sync.py`)
 
 `sync_profile(patient_id)` sets `hba1c_level` to the newest plausible HbA1c lab (by observation date, not upload order, so an old report uploaded late cannot overwrite a newer value) and `blood_glucose_level` to the newest `fasting` reading, only when each differs from the current value. Called at the end of `_persist_patient_lab_results` and after a fasting reading is created or imported. Not done here **[call]**: re-triggering the fusion risk refresh; the next scheduled or manual refresh picks up the new values.
+
+### Doctor dashboard
+
+Sanadi is a demo and portfolio project, and the likely buyer is a clinic, so the doctor's first screen should show who needs attention. Each item in `DashboardOverviewView`'s `recent_patients` gains `glucose_pct_in_range` (share of readings in 70-180 over 14 days, `null` without readings) and `lows_7d` (count of readings under 54 in 7 days). The dashboard page shows them as "In range 72%" and a "2 lows this week" badge. The list still only holds patients who have a risk assessment (existing behaviour, not changed here). The overview is already recorded as a scope read in the audit log.
+
+### Demo data
+
+A demo opens on empty screens unless someone has logged a month of glucose. The new command `manage.py seed_demo_glucose` fills the synthetic patients that `generate_synthetic_datasets` creates (`patient.synthetic.*`; it stops with a clear message if they don't exist). It is deterministic (fixed random seed) and idempotent: it deletes the rows it made before (readings with `source = demo`, labs on its own `demo-lab-history` document) and writes them again with times relative to now, so it can be re-run before each demo. **[call]** Three profiles:
+
+| Patient | Glucose (30 days) | Labs (12 months) | Shows |
+|---|---|---|---|
+| 1 | monitor-style, every 15 minutes, about 75 percent in range, one low under 54 last night | HbA1c steady near 6.8 % | GMI, daily chart, an urgent low alert |
+| 2 | meter-style, 3-4 a day, often over 250 | HbA1c rising 7.9 to 9.2 % (one value in mmol/mol), LDL in g/L | a high alert, unit conversion |
+| 3 | meter-style, improving over the month | HbA1c falling 9.1 to 7.4 %, eGFR and creatinine (umol/L), triglycerides in mmol/L | downward trends |
+
+The synthetic command creates no `PatientProfile`, so the seed creates one if missing (type 2, nothing else filled) and ends by calling `sync_profile` for each patient. The recent low is picked up by the existing 5-minute `urgent_sweep`, so the demo alert appears without extra steps. Seeding is manual: one line in `deploy/README.md`, not part of the automatic deploy, because it writes demo accounts' health data **[call]**. The lab rows point at a document with no stored file, so their "view source" link does not open; acceptable for demo data.
+
+### Order of work
+
+CSV import is the heaviest piece and matters in a demo for one moment, so it is built last (backend, then UI) and can be dropped without touching anything else. Manual entry matters more: most people with type 2 diabetes use a finger-prick meter.
 
 ### Frontend
 
