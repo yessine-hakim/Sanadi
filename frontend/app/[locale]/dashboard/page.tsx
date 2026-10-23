@@ -47,6 +47,7 @@ export default function Dashboard() {
     () => (overview?.recent_patients ?? []).map((p) => ({
       id: p.id, name: p.name, profilePicture: toRelativeMediaUrl(p.profile_picture) ?? p.profile_picture,
       riskLevel: p.risk_level, lastScreening: new Date(p.last_assessment).toLocaleString(), status: p.status,
+      glucosePctInRange: p.glucose_pct_in_range, lows7d: p.lows_7d,
     })),
     [overview],
   )

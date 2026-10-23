@@ -18,6 +18,7 @@ from core.ai_errors import AI_PASSTHROUGH_STATUSES, ai_error_detail
 from core.ai_tasks import is_transient
 from documents.models import MedicalDocument
 from monitoring.models import PatientLabResult, PatientMedication
+from monitoring.sync import sync_profile
 
 from .storage import read_medical_file, upload_medical_file
 
@@ -203,6 +204,12 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
                 observed_at=observed_at,
                 raw_payload=lab,
             )
+
+    try:
+        with transaction.atomic():  # a savepoint: a failed sync must not poison the caller's transaction
+            sync_profile(doc.patient_id, glucose=False)  # the patient may have typed their own glucose
+    except Exception as exc:
+        logger.warning("profile sync failed for document %s: %s", doc.pk, type(exc).__name__)
 
 
 def _get_service_token(user_id: int) -> str:

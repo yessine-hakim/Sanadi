@@ -26,6 +26,8 @@ export type DashboardOverview = {
     risk_level: 'Low' | 'Moderate' | 'High' | 'Critical'
     last_assessment: string
     status: string
+    glucose_pct_in_range: number | null
+    lows_7d: number
   }>
 }
 

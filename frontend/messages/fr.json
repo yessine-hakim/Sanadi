@@ -182,7 +182,9 @@
     "loadingChart": "Chargement du graphique…",
     "failedToLoad": "Échec du chargement du tableau de bord",
     "noPatientEntries": "Aucune entrée pour l'instant. Cette liste affiche jusqu'à cinq patients assignés ayant au moins une évaluation des risques, les plus récents en premier.",
-    "lastScreening": "Dernier :"
+    "lastScreening": "Dernier :",
+    "glucoseInRange": "Dans la cible {pct} %",
+    "glucoseLowsWeek": "{count, plural, one {# hypoglycémie cette semaine} other {# hypoglycémies cette semaine}}"
   },
   "monitoring": {
     "title": "Surveillance & Analytiques",
@@ -237,13 +239,158 @@
     "caregiverProgressionInfo": "Vous pouvez continuer à suivre les alertes, rappels et mises à jour du plan de soins ici sans voir la vue clinique complète.",
     "previewError": "Impossible de prévisualiser cette image directement. Vous pouvez l'ouvrir dans un nouvel onglet.",
     "openInNewTab": "Ouvrir dans un nouvel onglet",
+    "glucose": {
+      "title": "Glycémie",
+      "description": "Mesures de glycémie, leur stabilité et les dernières valeurs.",
+      "period": "Période",
+      "days": "{days, plural, one {# jour} other {# jours}}",
+      "unit": "Unité",
+      "loading": "Chargement des mesures de glycémie…",
+      "loadError": "Impossible de charger les mesures de glycémie.",
+      "retry": "Réessayer",
+      "pickPatient": "Choisissez un patient ci-dessus pour voir les mesures de glycémie.",
+      "emptyTitle": "Aucune mesure pour l'instant",
+      "emptyHintPatient": "Ajoutez votre première mesure avec le formulaire ci-dessous.",
+      "emptyHintOther": "Ce patient n'a aucune mesure de glycémie sur cette période.",
+      "sharesNote": "Les pourcentages représentent la part des mesures effectuées, pas du temps.",
+      "noData": "Données insuffisantes",
+      "tiles": {
+        "inRange": "Dans la cible",
+        "inRangeHint": "{low}–{high} {unit}, part des mesures",
+        "mean": "Moyenne",
+        "meanHint": "Moyenne des mesures",
+        "cv": "Variabilité",
+        "cvHint": "Coefficient de variation (CV)",
+        "lows": "Hypoglycémies",
+        "below": "Sous {threshold} {unit} : {pct} des mesures",
+        "highs": "Hyperglycémies",
+        "above": "Au-dessus de {threshold} {unit} : {pct} des mesures",
+        "count": "Mesures",
+        "countHint": "Sur cette période",
+        "gmi": "GMI (estimation)",
+        "gmiHint": "HbA1c estimée à partir de la glycémie moyenne. Ce n'est pas un résultat de laboratoire."
+      },
+      "chart": {
+        "title": "Glycémie quotidienne",
+        "aria": "Glycémie moyenne quotidienne sur les {days} derniers jours, de {low} à {high} {unit}, sur {count} jours avec mesures. Plage cible : {bandLow} à {bandHigh} {unit}.",
+        "mean": "Moyenne quotidienne",
+        "range": "Min–max quotidien",
+        "target": "Cible {low}–{high} {unit}"
+      },
+      "readings": {
+        "title": "Dernières mesures",
+        "delete": "Supprimer la mesure",
+        "deleteTitle": "Supprimer cette mesure ?",
+        "deleteBody": "La mesure de {value} {unit} prise le {time} sera supprimée. Cette action est irréversible.",
+        "deleteConfirm": "Supprimer",
+        "deleting": "Suppression…",
+        "deleteError": "Impossible de supprimer la mesure. Réessayez.",
+        "cancel": "Annuler"
+      },
+      "context": {
+        "fasting": "À jeun",
+        "before_meal": "Avant un repas",
+        "after_meal": "Après un repas",
+        "bedtime": "Au coucher",
+        "other": "Autre"
+      },
+      "source": {
+        "manual": "Saisie manuelle",
+        "csv": "Importée",
+        "demo": "Données de démonstration"
+      },
+      "range": {
+        "veryLow": "Très basse",
+        "low": "Basse",
+        "inRange": "Dans la cible",
+        "high": "Élevée",
+        "veryHigh": "Très élevée"
+      },
+      "form": {
+        "title": "Ajouter une mesure",
+        "value": "Glycémie ({unit})",
+        "context": "Moment",
+        "time": "Heure",
+        "timeNowHint": "Laissez vide pour utiliser l'heure actuelle.",
+        "note": "Note (facultatif)",
+        "submit": "Ajouter la mesure",
+        "saving": "Enregistrement…",
+        "saved": "Mesure ajoutée.",
+        "errValue": "Saisissez une valeur entre {min} et {max} {unit}.",
+        "errTime": "Saisissez une date et une heure valides.",
+        "errFuture": "L'heure ne peut pas être dans le futur.",
+        "duplicate": "Cette mesure est déjà enregistrée.",
+        "saveError": "Impossible d'enregistrer la mesure. Réessayez."
+      },
+      "import": {
+        "title": "Importer depuis un fichier CSV",
+        "hint": "Téléversez un export de glycémie (par exemple depuis LibreView). Les mesures déjà enregistrées sont ignorées.",
+        "fileLabel": "Fichier CSV (10 Mo maximum)",
+        "submit": "Importer",
+        "uploading": "Importation…",
+        "imported": "{count, plural, =0 {Aucune nouvelle mesure importée.} one {# mesure importée.} other {# mesures importées.}}",
+        "skipped": "{count, plural, one {# doublon ignoré (déjà enregistré)} other {# doublons ignorés (déjà enregistrés)}}",
+        "rejected": "{count, plural, one {# ligne inutilisable} other {# lignes inutilisables}}",
+        "errorsTitle": "Pourquoi certaines lignes ont été écartées",
+        "undo": "Annuler cet import",
+        "undoing": "Annulation…",
+        "undone": "Import annulé. Ses mesures ont été supprimées.",
+        "undoError": "Impossible d'annuler l'import. Réessayez.",
+        "orderLabel": "Ordre des dates",
+        "errAmbiguous": "Les dates de ce fichier peuvent commencer par le jour ou par le mois (par exemple 03/04). Indiquez l'ordre utilisé par votre fichier.",
+        "dayFirst": "Jour d'abord (31/12)",
+        "monthFirst": "Mois d'abord (12/31)",
+        "errTooLarge": "Ce fichier est trop volumineux. La limite est de 10 Mo.",
+        "errNotCsv": "Choisissez un fichier .csv.",
+        "errUnreadable": "Ce fichier n'a pas pu être lu comme un CSV de glycémie. Vérifiez qu'il s'agit bien de l'export, puis réessayez.",
+        "errOther": "L'importation a échoué. Réessayez."
+      }
+    },
     "tabs": {
       "overview": "Vue d'ensemble",
       "medications": "Médicaments",
       "labs": "Résultats de labo",
       "screening": "Historique de dépistage",
       "alerts": "Alertes",
-      "progression": "Progression"
+      "progression": "Progression",
+      "glucose": "Glycémie",
+      "labTrends": "Tendances labo"
+    },
+    "labTrends": {
+      "title": "Tendances des analyses",
+      "description": "Résultats lus dans les comptes rendus de laboratoire téléversés, présentés dans une seule unité par analyse.",
+      "loading": "Chargement des tendances…",
+      "loadError": "Impossible de charger les tendances des analyses.",
+      "retry": "Réessayer",
+      "pickPatient": "Choisissez un patient ci-dessus pour voir les tendances des analyses.",
+      "emptyTitle": "Aucun résultat d’analyse pour le moment",
+      "emptyHint": "Téléversez un compte rendu de laboratoire dans Documents et les résultats apparaîtront ici.",
+      "skipped": "{count, plural, one {# résultat n’a pas pu être lu et n’est pas affiché.} other {# résultats n’ont pas pu être lus et ne sont pas affichés.}}",
+      "targetNote": "Les cibles sont des repères généraux, pas un diagnostic. Demandez à votre équipe soignante ce qui vous concerne.",
+      "latest": "Dernier résultat",
+      "asOf": "Au {date}",
+      "chartAria": "{name} : {count, plural, one {# résultat} other {# résultats}}, de {low} à {high} {unit}. Dernier résultat : {latest} {unit}.",
+      "analytes": {
+        "hba1c": "HbA1c",
+        "glucose": "Glycémie",
+        "creatinine": "Créatinine",
+        "egfr": "DFG estimé (eGFR)",
+        "uacr": "Rapport albumine/créatinine urinaire (uACR)",
+        "ldl": "Cholestérol LDL",
+        "hdl": "Cholestérol HDL",
+        "total_cholesterol": "Cholestérol total",
+        "triglycerides": "Triglycérides"
+      },
+      "direction": {
+        "up": "En hausse",
+        "down": "En baisse",
+        "flat": "Stable"
+      },
+      "target": {
+        "within": "Dans la cible générale",
+        "above": "Au-dessus de la cible générale",
+        "below": "En dessous de la cible générale"
+      }
     }
   },
   "screening": {

@@ -6,8 +6,17 @@ from datetime import datetime, timedelta
 
 from django.db.models.functions import Coalesce
 
-from coordination.policy import LOOKBACK_DAYS, SKIP_THRESHOLD
-from monitoring.models import PatientLabResult, RiskAssessment
+from django.utils import timezone
+
+from coordination.policy import (
+    GLUCOSE_HIGH_MIN_PCT,
+    GLUCOSE_HIGH_MIN_READINGS,
+    GLUCOSE_LOW_WINDOW,
+    LOOKBACK_DAYS,
+    SKIP_THRESHOLD,
+)
+from monitoring.glucose import SEVERE_LOW, VERY_HIGH
+from monitoring.models import GlucoseReading, PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession, Meal
 from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologyProfile, PsychologySession
 
@@ -137,6 +146,38 @@ def detect_review_requested(patient, since: datetime, now: datetime) -> list[Det
     })]
 
 
+def glucose_hour_key(at: datetime) -> str:
+    """The signal key of a low: the local date and hour, so one signal per hour however many readings."""
+    return timezone.localtime(at).strftime("%Y-%m-%dT%H")
+
+
+def detect_glucose_low(patient, since: datetime, now: datetime) -> list[Detected]:
+    lowest: dict[str, int] = {}
+    rows = GlucoseReading.objects.filter(
+        patient=patient, mg_dl__lt=SEVERE_LOW, measured_at__gte=now - GLUCOSE_LOW_WINDOW
+    ).values_list("measured_at", "mg_dl")
+    for at, mg_dl in rows:
+        key = glucose_hour_key(at)
+        lowest[key] = min(mg_dl, lowest.get(key, mg_dl))
+    return [
+        Detected("glucose_low", key, {
+            "patient": {"mg_dl": mg_dl}, "doctor": {"mg_dl": mg_dl},
+            "caregiver": {"glucose": "very_low"},  # caregivers never see the number
+        })
+        for key, mg_dl in sorted(lowest.items())
+    ]
+
+
+def detect_glucose_high(patient, since: datetime, now: datetime) -> list[Detected]:
+    values = list(GlucoseReading.objects.filter(patient=patient, measured_at__gte=since).values_list("mg_dl", flat=True))
+    over = sum(1 for v in values if v > VERY_HIGH)
+    if over < GLUCOSE_HIGH_MIN_READINGS or 100 * over <= GLUCOSE_HIGH_MIN_PCT * len(values):
+        return []
+    iso = now.isocalendar()
+    specifics = {"readings_over_250": over, "pct_over_250": round(100 * over / len(values), 1)}
+    return [Detected("glucose_high", f"{iso.year}-W{iso.week:02d}", {"patient": specifics, "doctor": specifics})]
+
+
 DETECTORS = (
     detect_crisis,
     detect_risk,
@@ -145,6 +186,8 @@ DETECTORS = (
     detect_high_distress,
     detect_therapy_summary,
     detect_review_requested,
+    detect_glucose_low,
+    detect_glucose_high,
 )
 
 

@@ -182,7 +182,9 @@
     "loadingChart": "Loading chart…",
     "failedToLoad": "Failed to load dashboard",
     "noPatientEntries": "No entries yet. This list shows up to five assigned patients who have at least one risk assessment, newest first.",
-    "lastScreening": "Last:"
+    "lastScreening": "Last:",
+    "glucoseInRange": "In range {pct}%",
+    "glucoseLowsWeek": "{count, plural, one {# low this week} other {# lows this week}}"
   },
   "monitoring": {
     "title": "Monitoring & Analytics",
@@ -237,13 +239,158 @@
     "caregiverProgressionInfo": "You can continue following alerts, reminders, and care-plan updates here without seeing the full clinical progression view.",
     "previewError": "Unable to preview this image directly. You can open it in a new tab to view the file.",
     "openInNewTab": "Open in new tab",
+    "glucose": {
+      "title": "Glucose",
+      "description": "Blood glucose readings, how steady they are, and the latest values.",
+      "period": "Period",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "unit": "Unit",
+      "loading": "Loading glucose readings…",
+      "loadError": "Could not load glucose readings.",
+      "retry": "Try again",
+      "pickPatient": "Choose a patient above to see glucose readings.",
+      "emptyTitle": "No readings yet",
+      "emptyHintPatient": "Add your first reading with the form below.",
+      "emptyHintOther": "This patient has no glucose readings in this period.",
+      "sharesNote": "Percentages are shares of the readings taken, not of time.",
+      "noData": "Not enough data",
+      "tiles": {
+        "inRange": "In range",
+        "inRangeHint": "{low}–{high} {unit}, of readings",
+        "mean": "Average",
+        "meanHint": "Mean of readings",
+        "cv": "Variability",
+        "cvHint": "Coefficient of variation (CV)",
+        "lows": "Lows",
+        "below": "Below {threshold} {unit}: {pct} of readings",
+        "highs": "Highs",
+        "above": "Above {threshold} {unit}: {pct} of readings",
+        "count": "Readings",
+        "countHint": "In this period",
+        "gmi": "GMI (estimate)",
+        "gmiHint": "Estimated HbA1c from average glucose. Not a lab result."
+      },
+      "chart": {
+        "title": "Daily glucose",
+        "aria": "Daily average glucose over the last {days} days, from {low} to {high} {unit}, across {count} days with readings. Target range {bandLow} to {bandHigh} {unit}.",
+        "mean": "Daily average",
+        "range": "Daily min–max",
+        "target": "Target {low}–{high} {unit}"
+      },
+      "readings": {
+        "title": "Latest readings",
+        "delete": "Delete reading",
+        "deleteTitle": "Delete this reading?",
+        "deleteBody": "The reading of {value} {unit} taken on {time} will be removed. This cannot be undone.",
+        "deleteConfirm": "Delete",
+        "deleting": "Deleting…",
+        "deleteError": "Could not delete the reading. Try again.",
+        "cancel": "Cancel"
+      },
+      "context": {
+        "fasting": "Fasting",
+        "before_meal": "Before a meal",
+        "after_meal": "After a meal",
+        "bedtime": "Bedtime",
+        "other": "Other"
+      },
+      "source": {
+        "manual": "Entered by hand",
+        "csv": "Imported",
+        "demo": "Demo data"
+      },
+      "range": {
+        "veryLow": "Very low",
+        "low": "Low",
+        "inRange": "In range",
+        "high": "High",
+        "veryHigh": "Very high"
+      },
+      "form": {
+        "title": "Add a reading",
+        "value": "Glucose ({unit})",
+        "context": "When",
+        "time": "Time",
+        "timeNowHint": "Leave empty to save with the current time.",
+        "note": "Note (optional)",
+        "submit": "Add reading",
+        "saving": "Saving…",
+        "saved": "Reading added.",
+        "errValue": "Enter a value between {min} and {max} {unit}.",
+        "errTime": "Enter a valid date and time.",
+        "errFuture": "The time cannot be in the future.",
+        "duplicate": "This reading is already recorded.",
+        "saveError": "Could not save the reading. Try again."
+      },
+      "import": {
+        "title": "Import from a CSV file",
+        "hint": "Upload a glucose export (for example from LibreView). Readings already saved are skipped.",
+        "fileLabel": "CSV file (up to 10 MB)",
+        "submit": "Import",
+        "uploading": "Importing…",
+        "imported": "{count, plural, =0 {No new readings imported.} one {# reading imported.} other {# readings imported.}}",
+        "skipped": "{count, plural, one {# duplicate skipped (already recorded)} other {# duplicates skipped (already recorded)}}",
+        "rejected": "{count, plural, one {# row could not be used} other {# rows could not be used}}",
+        "errorsTitle": "Why some rows were left out",
+        "undo": "Undo this import",
+        "undoing": "Undoing…",
+        "undone": "Import undone. Its readings were removed.",
+        "undoError": "Could not undo the import. Try again.",
+        "orderLabel": "Date order",
+        "errAmbiguous": "The dates in this file could be day first or month first (for example 03/04). Choose which one your file uses.",
+        "dayFirst": "Day first (31/12)",
+        "monthFirst": "Month first (12/31)",
+        "errTooLarge": "This file is too large. The limit is 10 MB.",
+        "errNotCsv": "Choose a .csv file.",
+        "errUnreadable": "This file could not be read as a glucose CSV. Check that it is the export and try again.",
+        "errOther": "The import failed. Try again."
+      }
+    },
     "tabs": {
       "overview": "Overview",
       "medications": "Medications",
       "labs": "Lab Results",
       "screening": "Screening History",
       "alerts": "Alerts",
-      "progression": "Progression"
+      "progression": "Progression",
+      "glucose": "Glucose",
+      "labTrends": "Lab trends"
+    },
+    "labTrends": {
+      "title": "Lab trends",
+      "description": "Results read from uploaded lab reports, shown in one unit per test.",
+      "loading": "Loading lab trends…",
+      "loadError": "Could not load lab trends.",
+      "retry": "Try again",
+      "pickPatient": "Choose a patient above to see lab trends.",
+      "emptyTitle": "No lab results yet",
+      "emptyHint": "Upload a lab report in Documents and the results will appear here.",
+      "skipped": "{count, plural, one {# result could not be read and is not shown.} other {# results could not be read and are not shown.}}",
+      "targetNote": "Targets are general guidance, not a diagnosis. Ask your care team what applies to you.",
+      "latest": "Latest",
+      "asOf": "As of {date}",
+      "chartAria": "{name}: {count, plural, one {# result} other {# results}}, from {low} to {high} {unit}. Latest {latest} {unit}.",
+      "analytes": {
+        "hba1c": "HbA1c",
+        "glucose": "Glucose",
+        "creatinine": "Creatinine",
+        "egfr": "eGFR",
+        "uacr": "Urine albumin/creatinine ratio (uACR)",
+        "ldl": "LDL cholesterol",
+        "hdl": "HDL cholesterol",
+        "total_cholesterol": "Total cholesterol",
+        "triglycerides": "Triglycerides"
+      },
+      "direction": {
+        "up": "Going up",
+        "down": "Going down",
+        "flat": "Steady"
+      },
+      "target": {
+        "within": "Within general target",
+        "above": "Above general target",
+        "below": "Below general target"
+      }
     }
   },
   "screening": {

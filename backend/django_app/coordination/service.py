@@ -75,6 +75,10 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
             crisis = any(s.kind == "crisis" for s in signals)
             if crisis and source == "llm" and texts["patient"] and safety not in texts["patient"]:
                 texts["patient"] = f"{texts['patient']} {safety}"  # the model may drop it; the patient must see it
+            low_line = templates.TEXT[("glucose_low", "patient")]
+            low = any(s.kind == "glucose_low" for s in signals)
+            if low and source == "llm" and texts["patient"] and low_line not in texts["patient"]:
+                texts["patient"] = f"{texts['patient']} {low_line}"  # the patient must always be told what to do
             no_doctor = templates.TEXT[("no_doctor", "patient")]
             case = any(s.kind in CASE_KINDS for s in signals)
             if doctor is None and case and texts["patient"] and no_doctor not in texts["patient"]:

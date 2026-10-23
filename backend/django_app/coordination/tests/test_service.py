@@ -12,7 +12,7 @@ from coordination.models import CoordinationRun, CoordinationSignal
 from coordination.service import Superseded, evaluate
 from coordination.tests.factories import link_caregiver, link_doctor, make_caregiver, make_doctor, make_patient
 from documents.models import MedicalDocument
-from monitoring.models import HealthAlert, PatientLabResult, RiskAssessment
+from monitoring.models import GlucoseReading, HealthAlert, PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession
 from psychology.models import PsychologyCrisisEvent, PsychologyProfile
 
@@ -258,3 +258,62 @@ class EvaluateTests(TestCase):
         evaluate(self.p.pk, "event")
         msg = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
         assert templates.TEXT[("no_doctor", "patient")] not in msg
+
+    def test_recent_severe_low_alerts_patient_doctor_and_caregiver(self):
+        self.team()
+        GlucoseReading.objects.create(patient=self.p, mg_dl=50, measured_at=self.now - timedelta(minutes=30))
+        run = evaluate(self.p.pk, "event")
+        assert run.status == "sent" and run.messages_sent == 3
+        alert = HealthAlert.objects.get(patient=self.p, agent_audience="patient")
+        assert (alert.severity, alert.title) == ("critical", "Urgent: very low glucose reading")
+        assert HealthAlert.objects.filter(patient=self.p, agent_audience="doctor", severity="critical").exists()
+        assert FamilyUpdate.objects.filter(patient=self.p, caregiver=self.cg, source="agent").count() == 1
+        assert not CrisisEscalation.objects.filter(patient=self.p).exists()
+
+    def test_template_text_has_no_values(self):
+        self.team()
+        self.compose.side_effect = lambda *a: (templates.render(a[1], a[2]), "template")
+        GlucoseReading.objects.create(patient=self.p, mg_dl=50, measured_at=self.now - timedelta(minutes=30))
+        evaluate(self.p.pk, "event")
+        for text in (
+            HealthAlert.objects.get(patient=self.p, agent_audience="patient").message,
+            FamilyUpdate.objects.get(patient=self.p).summary,
+        ):
+            assert "50" not in text
+
+    def low_reading(self):
+        GlucoseReading.objects.create(patient=self.p, mg_dl=50, measured_at=self.now - timedelta(minutes=30))
+
+    def test_llm_low_message_without_the_action_line_gets_it_once(self):
+        self.team()
+        self.low_reading()
+        line = templates.TEXT[("glucose_low", "patient")]
+        evaluate(self.p.pk, "event")
+        patient = HealthAlert.objects.get(patient=self.p, agent_audience="patient").message
+        assert patient == f"urgent for patient {line}" and patient.count(line) == 1
+        doctor = HealthAlert.objects.get(patient=self.p, agent_audience="doctor").message
+        assert doctor == "urgent for doctor"
+        assert FamilyUpdate.objects.get(patient=self.p).summary == "urgent for caregiver"
+
+    def test_llm_low_message_that_has_the_line_is_unchanged(self):
+        line = templates.TEXT[("glucose_low", "patient")]
+        self.compose.side_effect = lambda pid, urgency, roles: ({"patient": f"Careful. {line}", "doctor": None, "caregiver": None}, "llm")
+        self.low_reading()
+        evaluate(self.p.pk, "event")
+        assert HealthAlert.objects.get(patient=self.p, agent_audience="patient").message == f"Careful. {line}"
+
+    def test_template_low_message_is_not_duplicated(self):
+        self.compose.side_effect = lambda *a: (templates.render(a[1], a[2]), "template")
+        self.low_reading()
+        evaluate(self.p.pk, "event")
+        line = templates.TEXT[("glucose_low", "patient")]
+        assert HealthAlert.objects.get(patient=self.p, agent_audience="patient").message == line
+
+    def test_high_glucose_waits_for_the_digest(self):
+        GlucoseReading.objects.bulk_create(
+            GlucoseReading(patient=self.p, mg_dl=300 if i < 3 else 120, measured_at=self.now - timedelta(hours=i + 1))
+            for i in range(20)
+        )
+        assert evaluate(self.p.pk, "event").status == "nothing_to_send"
+        assert evaluate(self.p.pk, "digest").status == "sent"
+        assert HealthAlert.objects.get(patient=self.p, agent_audience="patient").severity == "info"

@@ -35,8 +35,12 @@ Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All 
 | `adherence_drop` | 3 or more skipped meals or exercise sessions in 7 days | notable | yes | yes | one line |
 | `high_distress` | latest emotion assessment is high or crisis | notable | yes | distress level | yes |
 | `therapy_summary` | each ended therapy session with a summary | notable | no | themes (emotion labels) | handoff |
+| `glucose_low` | a reading under 54 mg/dL in the last 24 hours, one per local hour | urgent | yes | "very low" only, no number | yes, with the lowest value |
+| `glucose_high` | 3 or more readings over 250 and more than 5% of the week's readings over 250, one per ISO week | notable | yes | no | yes, count and percentage |
 
-Caregiver facts never hold scores, lab values or therapy content beyond broad themes.
+Caregiver facts never hold scores, glucose values, lab values or therapy content beyond broad themes.
+
+A `glucose_low` message to the patient always contains the fixed low-glucose action line from `templates.py` (follow the care plan, contact the care team); the service appends it to LLM-written text when the model drops it. Facts are fixed when a signal is first detected, so a lower reading arriving later in an hour whose `glucose_low` signal was already sent does not produce a second alert.
 
 A crisis message to the patient always ends with the fixed safety line from `templates.py` ("You are not alone..."). The service appends it to LLM-written text, so it never depends on the model.
 
@@ -44,7 +48,7 @@ When the patient has no linked doctor, a crisis or review message to the patient
 
 ## Sweep
 
-`coordination.urgent_sweep` runs every 5 minutes and re-enqueues an event run for each patient with unsent crisis or review work (unacknowledged crisis events inside the lookback, and any profile whose review request time has no sent signal, with no lookback). It is how work lost between FastAPI and the worker is recovered.
+`coordination.urgent_sweep` runs every 5 minutes and re-enqueues an event run for each patient with unsent crisis, review or low-glucose work (unacknowledged crisis events inside the lookback, any profile whose review request time has no sent signal with no lookback, and any reading under 54 in the last 24 hours whose hour has no sent `glucose_low` signal). Saving such a reading also enqueues an event run at once. It is how work lost between FastAPI and the worker is recovered.
 
 ## Cases
 

@@ -8,8 +8,11 @@ from django.utils import timezone
 
 from coordination import service
 from coordination.models import CoordinationSignal
-from coordination.policy import LOOKBACK_DAYS
+from coordination.detectors import glucose_hour_key
+from coordination.policy import GLUCOSE_LOW_WINDOW, LOOKBACK_DAYS
 from core.ai_tasks import AI_TASK_OPTIONS
+from monitoring.glucose import SEVERE_LOW
+from monitoring.models import GlucoseReading
 from psychology.models import PsychologyCrisisEvent, PsychologyProfile
 from users.models import UserRole
 
@@ -31,6 +34,10 @@ def _sent_keys(kind: str) -> set[str]:
 def urgent_sweep() -> int:
     # Backstop for a lost or failed event enqueue: re-evaluate patients whose urgent work was never sent.
     sent_crisis, sent_review = _sent_keys("crisis"), _sent_keys("review_requested")
+    # Hour keys repeat across patients, so a sent low is matched per patient.
+    sent_low = set(
+        CoordinationSignal.objects.filter(kind="glucose_low", sent_at__isnull=False).values_list("patient_id", "key")
+    )
     since = timezone.now() - timedelta(days=LOOKBACK_DAYS)
     ids = {
         e.patient_id
@@ -41,6 +48,13 @@ def urgent_sweep() -> int:
         p.user_id
         for p in PsychologyProfile.objects.filter(physician_review_requested_at__isnull=False)
         if p.physician_review_requested_at.isoformat() not in sent_review
+    }
+    ids |= {
+        patient_id
+        for patient_id, at in GlucoseReading.objects.filter(
+            mg_dl__lt=SEVERE_LOW, measured_at__gte=timezone.now() - GLUCOSE_LOW_WINDOW
+        ).values_list("patient_id", "measured_at")
+        if (patient_id, glucose_hour_key(at)) not in sent_low
     }
     for pk in ids:
         evaluate_task.delay(pk, "event")

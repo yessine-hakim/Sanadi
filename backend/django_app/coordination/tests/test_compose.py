@@ -66,3 +66,14 @@ class TemplateTests(SimpleTestCase):
         roles = {"patient": [{"kind": "risk_up", "facts": {}}, {"kind": "adherence_drop", "facts": {}}], "caregiver": None, "doctor": None}
         text = templates.render("digest", roles)["patient"]
         assert text == f"Daily care summary: {templates.TEXT[('risk_up', 'patient')]} {templates.TEXT[('adherence_drop', 'patient')]}"
+
+    def test_repeated_kind_is_said_once_per_role_in_first_seen_order(self):
+        low = {"kind": "glucose_low", "facts": {}}
+        crisis = {"kind": "crisis", "facts": {}}
+        roles = {"patient": [low, dict(low), crisis, dict(low)], "caregiver": [low, dict(low)], "doctor": None}
+        out = templates.render("urgent", roles)
+        low_p, crisis_p = templates.TEXT[("glucose_low", "patient")], templates.TEXT[("crisis", "patient")]
+        assert out["patient"] == f"{low_p} {crisis_p}"
+        assert out["caregiver"] == templates.TEXT[("glucose_low", "caregiver")]
+        digest = templates.render("digest", {"patient": [low, dict(low)], "caregiver": None, "doctor": None})
+        assert digest["patient"] == f"Daily care summary: {low_p}"

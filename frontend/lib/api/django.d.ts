@@ -85,6 +85,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/glucose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["glucose_list"];
+        put?: never;
+        post: operations["glucose_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glucose/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["glucose_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glucose/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["glucose_import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glucose/import/{batch}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["glucose_import_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["lab_trends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nutrition/exercise/{id}/status": {
         parameters: {
             query?: never;
@@ -263,6 +343,28 @@ export interface components {
          * @enum {string}
          */
         ClinicalCaseUpdateStatusEnum: "in_review" | "closed";
+        /**
+         * @description * `fasting` - Fasting
+         *     * `before_meal` - Before meal
+         *     * `after_meal` - After meal
+         *     * `bedtime` - Bedtime
+         *     * `other` - Other
+         * @enum {string}
+         */
+        ContextEnum: "fasting" | "before_meal" | "after_meal" | "bedtime" | "other";
+        /**
+         * @description * `dmy` - dmy
+         *     * `mdy` - mdy
+         * @enum {string}
+         */
+        DateOrderEnum: "dmy" | "mdy";
+        /**
+         * @description * `up` - up
+         *     * `down` - down
+         *     * `flat` - flat
+         * @enum {string}
+         */
+        DirectionEnum: "up" | "down" | "flat";
         DocumentListResponse: {
             items: components["schemas"]["MedicalDocumentList"][];
             total: number;
@@ -280,6 +382,69 @@ export interface components {
             minutes_per_session?: number;
             available_equipment?: string[];
             injuries_or_limits?: string[];
+        };
+        GlucoseCreateRequest: {
+            mg_dl: number;
+            /** Format: date-time */
+            measured_at?: string;
+            context?: components["schemas"]["ContextEnum"];
+            note?: string;
+        };
+        GlucoseDay: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            mean: number;
+            min: number;
+            max: number;
+            count: number;
+        };
+        GlucoseImportRequest: {
+            /** Format: binary */
+            file: string;
+            date_order?: components["schemas"]["DateOrderEnum"];
+        };
+        GlucoseImportResult: {
+            /** Format: uuid */
+            batch: string;
+            imported: number;
+            skipped_duplicate: number;
+            rejected: number;
+            errors: string[];
+        };
+        GlucoseListResponse: {
+            items: components["schemas"]["GlucoseReading"][];
+            total: number;
+            summary: components["schemas"]["GlucoseSummary"];
+            daily: components["schemas"]["GlucoseDay"][];
+        };
+        GlucoseReading: {
+            id: number;
+            mg_dl: number;
+            /** Format: date-time */
+            measured_at: string;
+            context: components["schemas"]["ContextEnum"];
+            source: components["schemas"]["SourceEnum"];
+            note: string;
+        };
+        GlucoseSummary: {
+            count: number;
+            /** Format: double */
+            mean_mg_dl: number | null;
+            /** Format: double */
+            cv_pct: number | null;
+            /** Format: double */
+            pct_in_range: number | null;
+            /** Format: double */
+            pct_below_70: number | null;
+            /** Format: double */
+            pct_below_54: number | null;
+            /** Format: double */
+            pct_above_180: number | null;
+            /** Format: double */
+            pct_above_250: number | null;
+            /** Format: double */
+            gmi: number | null;
         };
         /**
          * @description * `low` - Low
@@ -315,6 +480,28 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "crisis" | "review_requested";
+        LabAnalyte: {
+            analyte: string;
+            label: string;
+            unit: string;
+            series: components["schemas"]["LabPoint"][];
+            /** Format: double */
+            latest: number;
+            direction: (components["schemas"]["DirectionEnum"] | components["schemas"]["NullEnum"]) | null;
+            target_status: (components["schemas"]["TargetStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        LabPoint: {
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: double */
+            value: number;
+            /** Format: uuid */
+            source_document_id: string;
+        };
+        LabTrendsResponse: {
+            analytes: components["schemas"]["LabAnalyte"][];
+            skipped: number;
+        };
         /**
          * @description * `ok` - Ok
          *     * `skipped` - Skipped
@@ -386,6 +573,8 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         /**
          * @description * `allowed` - Allowed
          *     * `denied` - Denied
@@ -402,6 +591,20 @@ export interface components {
         RegenerateDayRequest: {
             day_index: number;
         };
+        /**
+         * @description * `manual` - Manual
+         *     * `csv` - CSV import
+         *     * `demo` - Demo
+         * @enum {string}
+         */
+        SourceEnum: "manual" | "csv" | "demo";
+        /**
+         * @description * `within` - within
+         *     * `above` - above
+         *     * `below` - below
+         * @enum {string}
+         */
+        TargetStatusEnum: "within" | "above" | "below";
         WellnessDay: {
             day_index: number;
             day_name: string;
@@ -622,6 +825,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MedicalDocument"];
+                };
+            };
+        };
+    };
+    glucose_list: {
+        parameters: {
+            query?: {
+                days?: 14 | 30 | 7;
+                patient_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlucoseListResponse"];
+                };
+            };
+        };
+    };
+    glucose_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlucoseCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["GlucoseCreateRequest"];
+                "multipart/form-data": components["schemas"]["GlucoseCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlucoseReading"];
+                };
+            };
+        };
+    };
+    glucose_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    glucose_import_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["GlucoseImportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlucoseImportResult"];
+                };
+            };
+        };
+    };
+    glucose_import_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lab_trends: {
+        parameters: {
+            query?: {
+                patient_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTrendsResponse"];
                 };
             };
         };

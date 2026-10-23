@@ -26,6 +26,8 @@ Actions > Demo > Run workflow.
 
 The demo stack also runs `redis` (the Celery broker, not published and not persistent), `worker` and `beat` (both from the Django image). `remote-deploy.sh` starts them with the rest; there are no extra owner steps and no new env values (`REDIS_URL` is set in the compose file). A redeploy recreates the worker (Docker's default 10 s stop grace), so a job running at that moment is killed; the sweeper fails its row after 15 minutes and the user retries.
 
+**Demo glucose data (manual).** After `generate_synthetic_datasets`, and again before each demo, run `python manage.py seed_demo_glucose` in the `django_app` container. It is not part of the automatic deploy because it writes health data for the demo accounts; a re-run replaces only its own `demo` readings and labs.
+
 ## Rotating the JWT key
 
 1. Run `make jwt-keys` to get a new key id and pair.

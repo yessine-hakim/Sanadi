@@ -1,5 +1,6 @@
 from django.test import SimpleTestCase
 
+from coordination import templates
 from coordination.models import CoordinationSignal
 from coordination.policy import AUDIENCES, LEVELS, roles_payload, select, urgent_title
 
@@ -10,8 +11,20 @@ def sig(kind):
 
 class PolicyTests(SimpleTestCase):
     def test_levels(self):
-        assert {k for k, v in LEVELS.items() if v == "urgent"} == {"crisis", "risk_critical", "review_requested"}
+        assert {k for k, v in LEVELS.items() if v == "urgent"} == {
+            "crisis", "risk_critical", "review_requested", "glucose_low",
+        }
         assert set(LEVELS) == set(AUDIENCES)
+
+    def test_every_audience_has_a_template(self):
+        for kind, roles in AUDIENCES.items():
+            for role in roles:
+                assert (kind, role) in templates.TEXT, (kind, role)
+
+    def test_glucose_templates_carry_no_digits(self):
+        for kind in ("glucose_low", "glucose_high"):
+            for role in AUDIENCES[kind]:
+                assert not any(c.isdigit() for c in templates.TEXT[(kind, role)])
 
     def test_event_selects_urgent_only(self):
         urgent, notable = select([sig("crisis"), sig("risk_up")], "event")
@@ -36,3 +49,7 @@ class PolicyTests(SimpleTestCase):
     def test_urgent_title_prefers_crisis(self):
         assert urgent_title([sig("risk_critical"), sig("crisis")]) == "Urgent: crisis support"
         assert urgent_title([sig("risk_critical")]) == "Urgent: risk is now critical"
+
+    def test_glucose_low_title_comes_after_crisis(self):
+        assert urgent_title([sig("glucose_low")]) == "Urgent: very low glucose reading"
+        assert urgent_title([sig("glucose_low"), sig("crisis")]) == "Urgent: crisis support"

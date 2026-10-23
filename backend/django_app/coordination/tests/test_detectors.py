@@ -7,11 +7,11 @@ from coordination import detectors as d
 from coordination.policy import AUDIENCES
 from coordination.tests.factories import make_patient
 from documents.models import MedicalDocument
-from monitoring.models import PatientLabResult, RiskAssessment
+from monitoring.models import GlucoseReading, PatientLabResult, RiskAssessment
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
 from psychology.models import EmotionAssessment, PsychologyCrisisEvent, PsychologyProfile, PsychologySession
 
-CAREGIVER_KEYS = {"themes", "skips", "distress", "tier_label"}
+CAREGIVER_KEYS = {"themes", "skips", "distress", "tier_label", "glucose"}
 
 
 class Base(TestCase):
@@ -145,6 +145,93 @@ class LabTests(Base):
     def test_facts_only_for_audience(self):
         self.make()
         self.assert_facts_match_audience()
+
+
+def glucose(patient, minutes_ago, mg_dl, now):
+    return GlucoseReading(patient=patient, mg_dl=mg_dl, measured_at=now - timedelta(minutes=minutes_ago))
+
+
+def hour_key(at):
+    return timezone.localtime(at).strftime("%Y-%m-%dT%H")
+
+
+class GlucoseLowTests(Base):
+    detector = "detect_glucose_low"
+
+    def test_fires_keyed_by_local_hour(self):
+        row = glucose(self.patient, 60, 50, self.now)
+        row.save()
+        [found] = self.run_detector()
+        assert (found.kind, found.key) == ("glucose_low", hour_key(row.measured_at))
+        assert found.facts == {
+            "patient": {"mg_dl": 50}, "doctor": {"mg_dl": 50}, "caregiver": {"glucose": "very_low"},
+        }
+        self.assert_facts_match_audience()
+
+    def test_same_hour_gives_one_signal_with_the_lowest(self):
+        base = (self.now - timedelta(hours=2)).replace(minute=10, second=0, microsecond=0)
+        for offset, value in ((0, 50), (30, 45)):
+            GlucoseReading.objects.create(
+                patient=self.patient, mg_dl=value, measured_at=base + timedelta(minutes=offset))
+        [found] = self.run_detector()
+        assert found.facts["patient"] == {"mg_dl": 45} and found.key == hour_key(base)
+
+    def test_different_hours_give_different_signals(self):
+        glucose(self.patient, 60, 50, self.now).save()
+        glucose(self.patient, 180, 48, self.now).save()
+        assert len({x.key for x in self.run_detector()}) == 2
+
+    def test_does_not_fire(self):
+        glucose(self.patient, 60, 54, self.now).save()  # the threshold itself is not severe
+        glucose(self.patient, 30 * 60, 50, self.now).save()  # older than 24 hours
+        assert self.run_detector() == []
+
+
+class GlucoseHighTests(Base):
+    detector = "detect_glucose_high"
+
+    def fill(self, total, highs):
+        # Distinct half-hour slots inside the 7-day window; the first len(highs) carry the high values.
+        values = list(highs) + [120 + i % 40 for i in range(total - len(highs))]
+        GlucoseReading.objects.bulk_create(
+            glucose(self.patient, 30 * i + 10, v, self.now) for i, v in enumerate(values)
+        )
+
+    def test_fires_keyed_by_iso_week(self):
+        self.fill(20, (251, 260, 300))
+        [found] = self.run_detector()
+        iso = self.now.isocalendar()
+        assert (found.kind, found.key) == ("glucose_high", f"{iso.year}-W{iso.week:02d}")
+        assert found.facts == {
+            "patient": {"readings_over_250": 3, "pct_over_250": 15.0},
+            "doctor": {"readings_over_250": 3, "pct_over_250": 15.0},
+        }
+        self.assert_facts_match_audience()
+
+    def test_two_readings_do_not_fire(self):
+        self.fill(20, (251, 260))
+        assert self.run_detector() == []
+
+    def test_exactly_250_does_not_fire(self):
+        self.fill(20, (250, 250, 250))
+        assert self.run_detector() == []
+
+    def test_three_among_many_do_not_fire(self):
+        self.fill(288, (251, 260, 300))  # about 1 percent
+        assert self.run_detector() == []
+
+    def test_exactly_five_percent_does_not_fire_but_just_over_does(self):
+        self.fill(60, (251, 260, 300))
+        assert self.run_detector() == []
+        GlucoseReading.objects.all().delete()
+        self.fill(59, (251, 260, 300))
+        assert len(self.run_detector()) == 1
+
+    def test_old_readings_are_ignored(self):
+        GlucoseReading.objects.bulk_create(
+            glucose(self.patient, 8 * 24 * 60 + i, 300, self.now) for i in range(5)
+        )
+        assert self.run_detector() == []
 
 
 class AdherenceTests(Base):
@@ -301,8 +388,9 @@ class CaregiverFactsTests(Base):
         PsychologyCrisisEvent.objects.create(patient=self.patient, probability=0.9, action_taken="hotline")
         PsychologyProfile.objects.create(
             user=self.patient, physician_review_required=True, physician_review_requested_at=self.now)
+        glucose(self.patient, 60, 50, self.now).save()
         found = d.detect_all(self.patient, self.now)
-        assert {x.kind for x in found} == set(AUDIENCES) - {"risk_up"}
+        assert {x.kind for x in found} == set(AUDIENCES) - {"risk_up", "glucose_high"}
         for x in found:
             cg = x.facts.get("caregiver", {})
             assert set(cg) <= CAREGIVER_KEYS

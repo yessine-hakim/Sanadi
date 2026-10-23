@@ -12,6 +12,7 @@ from coordination.models import CoordinationSignal
 from coordination.service import Superseded
 from coordination.tasks import digest_all, evaluate_task, urgent_sweep
 from coordination.tests.factories import make_doctor, make_patient
+from monitoring.models import GlucoseReading
 from psychology.models import PsychologyCrisisEvent, PsychologyProfile
 
 
@@ -80,6 +81,21 @@ class TaskTests(TestCase):
         PsychologyCrisisEvent.objects.create(patient=q, probability=0.8, action_taken="y")
         assert urgent_sweep() == 1
         delay.assert_called_once_with(q.pk, "event")
+
+    @patch("coordination.tasks.evaluate_task.delay")
+    def test_sweep_enqueues_unsent_recent_low_only(self, delay):
+        a, b, c, d = make_patient(), make_patient(), make_patient(), make_patient()
+        now = timezone.now()
+        GlucoseReading.objects.create(patient=a, mg_dl=50, measured_at=now - timedelta(hours=1))
+        sent = GlucoseReading.objects.create(patient=b, mg_dl=50, measured_at=now - timedelta(hours=1))
+        CoordinationSignal.objects.create(
+            patient=b, kind="glucose_low", level="urgent",
+            key=timezone.localtime(sent.measured_at).strftime("%Y-%m-%dT%H"), sent_at=now,
+        )
+        GlucoseReading.objects.create(patient=c, mg_dl=54, measured_at=now - timedelta(hours=1))
+        GlucoseReading.objects.create(patient=d, mg_dl=50, measured_at=now - timedelta(hours=30))
+        assert urgent_sweep() == 1
+        delay.assert_called_once_with(a.pk, "event")
 
     def test_sweep_is_scheduled_every_five_minutes(self):
         entry = settings.CELERY_BEAT_SCHEDULE["urgent-sweep"]

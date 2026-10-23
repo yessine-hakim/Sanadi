@@ -12,6 +12,15 @@ export const auditKeys = {
   access: (patientId: string) => ['audit', 'access', patientId] as const,
 }
 
+export const glucoseKeys = {
+  all: (patientId: string) => ['glucose', patientId] as const,
+  list: (patientId: string, days: number) => ['glucose', patientId, 'list', days] as const,
+}
+
+export const labTrendKeys = {
+  list: (patientId: string) => ['lab-trends', 'list', patientId] as const,
+}
+
 export const clinicalKeys = {
   cases: (doctorId: string) => ['clinical', 'cases', doctorId] as const,
 }
