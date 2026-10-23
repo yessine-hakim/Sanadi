@@ -21,6 +21,11 @@ TEXT: dict[tuple[str, str], str] = {
     ("high_distress", "patient"): "Your latest check-in showed high emotional distress, so please consider reaching out to your care team or someone you trust.",
     ("high_distress", "caregiver"): "Your family member's latest check-in showed high emotional distress, so please check in with them.",
     ("high_distress", "doctor"): "This patient's latest assessment showed high emotional distress.",
+    ("glucose_low", "patient"): "Your latest glucose reading was very low. Please follow your care team's low blood sugar plan and contact your care team now.",
+    ("glucose_low", "caregiver"): "Your family member logged a very low glucose reading, so please check in with them now and help them contact their care team.",
+    ("glucose_low", "doctor"): "This patient logged a very low glucose reading. Please review and follow up promptly.",
+    ("glucose_high", "patient"): "Your glucose readings have been running very high lately, so they are worth reviewing with your care team.",
+    ("glucose_high", "doctor"): "This patient's glucose readings have been running very high and are worth reviewing.",
     ("therapy_summary", "caregiver"): "Your family member had therapy sessions recently, and a summary is available to review.",
     ("therapy_summary", "doctor"): "This patient had therapy sessions recently, and a summary is available to review.",
 }

@@ -73,6 +73,20 @@ class GlucoseWriteTests(TestCase):
         self.assertEqual(_client(self.patient).delete(f"{URL}/{row.pk}").status_code, 204)
         self.assertEqual(GlucoseReading.objects.count(), 0)
 
+    def test_severe_low_enqueues_a_coordination_event(self):
+        with patch("coordination.tasks.evaluate_task.delay") as delay, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(_client(self.patient).post(URL, {"mg_dl": 50}, format="json").status_code, 201)
+        delay.assert_called_once_with(self.patient.pk, "event")
+
+    def test_normal_or_old_reading_does_not_enqueue(self):
+        old = (timezone.now() - timedelta(hours=30)).isoformat()
+        with patch("coordination.tasks.evaluate_task.delay") as delay, self.captureOnCommitCallbacks(execute=True):
+            client = _client(self.patient)
+            client.post(URL, {"mg_dl": 110}, format="json")
+            client.post(URL, {"mg_dl": 54}, format="json")
+            client.post(URL, {"mg_dl": 50, "measured_at": old}, format="json")
+        delay.assert_not_called()
+
     def test_delete_newest_fasting_restores_older_value_on_profile(self):
         profile = PatientProfile.objects.create(user=self.patient)
         now = timezone.now()

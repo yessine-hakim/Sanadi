@@ -10,6 +10,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from coordination.policy import GLUCOSE_LOW_WINDOW
+from coordination.tasks import evaluate_task
+from core.ai_tasks import enqueue_after_commit
 from users.access import resolve_patient_scope
 from users.models import UserRole
 
@@ -19,7 +22,7 @@ from .api_schemas import (
     GlucoseReadingSerializer,
     LabTrendsResponseSerializer,
 )
-from .glucose import daily, summarize
+from .glucose import SEVERE_LOW, daily, summarize
 from .labs import build_trends
 from .models import GlucoseReading, PatientLabResult
 from .sync import sync_profile
@@ -124,6 +127,8 @@ class GlucoseView(APIView):
             return Response({"detail": "This reading is already recorded."}, status=status.HTTP_409_CONFLICT)
         if row.context == GlucoseReading.Context.FASTING:
             _sync_after_fasting_change(request.user.id)
+        if row.mg_dl < SEVERE_LOW and row.measured_at >= timezone.now() - GLUCOSE_LOW_WINDOW:
+            enqueue_after_commit(evaluate_task, request.user.id, "event")  # the 5-minute sweep is the backstop
         return Response(_payload(row), status=status.HTTP_201_CREATED)
 
 

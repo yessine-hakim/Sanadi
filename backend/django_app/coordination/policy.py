@@ -1,9 +1,14 @@
 """Every coordination rule and constant: who hears about what, and how urgent it is."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from coordination.models import CoordinationSignal
 
 LOOKBACK_DAYS = 7
+GLUCOSE_LOW_WINDOW = timedelta(hours=24)  # a severe low older than this is no longer an emergency
+GLUCOSE_HIGH_MIN_READINGS = 3
+GLUCOSE_HIGH_MIN_PCT = 5  # of all readings in the lookback, strictly more
 SKIP_THRESHOLD = 3
 COMPOSE_TIMEOUT = {"urgent": 30.0, "digest": 60.0}  # seconds to wait for FastAPI wording
 
@@ -11,11 +16,13 @@ LEVELS: dict[str, str] = {
     "crisis": "urgent",
     "risk_critical": "urgent",
     "review_requested": "urgent",
+    "glucose_low": "urgent",
     "risk_up": "notable",
     "lab_out_of_range": "notable",
     "adherence_drop": "notable",
     "high_distress": "notable",
     "therapy_summary": "notable",
+    "glucose_high": "notable",
 }
 
 _ALL = frozenset({"patient", "caregiver", "doctor"})
@@ -28,12 +35,15 @@ AUDIENCES: dict[str, frozenset[str]] = {
     "risk_up": frozenset({"patient", "doctor"}),
     "lab_out_of_range": frozenset({"patient", "doctor"}),
     "therapy_summary": frozenset({"caregiver", "doctor"}),
+    "glucose_low": _ALL,
+    "glucose_high": frozenset({"patient", "doctor"}),
 }
 
 URGENT_TITLES = {
     "crisis": "Urgent: crisis support",
     "review_requested": "Urgent: clinician review requested",
     "risk_critical": "Urgent: risk is now critical",
+    "glucose_low": "Urgent: very low glucose reading",
 }
 DIGEST_TITLE = "Daily care summary"
 

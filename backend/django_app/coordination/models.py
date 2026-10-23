@@ -45,6 +45,8 @@ class CoordinationSignal(models.Model):
         HIGH_DISTRESS = "high_distress", "High distress"
         THERAPY_SUMMARY = "therapy_summary", "Therapy summary"
         REVIEW_REQUESTED = "review_requested", "Review requested"
+        GLUCOSE_LOW = "glucose_low", "Glucose low"
+        GLUCOSE_HIGH = "glucose_high", "Glucose high"
 
     class Level(models.TextChoices):
         URGENT = "urgent", "Urgent"
