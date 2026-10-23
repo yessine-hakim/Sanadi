@@ -34,6 +34,6 @@ TEXT: dict[tuple[str, str], str] = {
 def render(urgency: str, roles: dict[str, list[dict] | None]) -> dict[str, str | None]:
     opening = ["Daily care summary:"] if urgency == "digest" else []
     return {
-        role: " ".join(opening + [TEXT[(i["kind"], role)] for i in items]) if items else None
+        role: " ".join(opening + [TEXT[(k, role)] for k in dict.fromkeys(i["kind"] for i in items)]) if items else None
         for role, items in roles.items()
     }
