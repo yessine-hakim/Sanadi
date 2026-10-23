@@ -10,6 +10,7 @@ import {
   Bot,
   CheckCircle2,
   Clock,
+  Droplet,
   FileText,
   Info,
   Pill,
@@ -86,6 +87,10 @@ const DiseaseProgressionTracker = dynamic(
 )
 const RiskStratificationCard = dynamic(
   () => import('@/components/monitoring/risk-stratification-card').then((m) => ({ default: m.RiskStratificationCard })),
+  { ssr: false },
+)
+const GlucosePanel = dynamic(
+  () => import('@/components/monitoring/glucose-panel').then((m) => ({ default: m.GlucosePanel })),
   { ssr: false },
 )
 const ScreeningHistoryTab = dynamic(
@@ -565,10 +570,14 @@ export default function MonitoringPage() {
       </Card>
 
       <Tabs defaultValue="alerts" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-1 gap-1.5 rounded-lg p-1 sm:h-11 sm:grid-cols-3 sm:gap-0">
+        <TabsList className="grid h-auto w-full grid-cols-1 gap-1.5 rounded-lg p-1 sm:h-11 sm:grid-cols-4 sm:gap-0">
           <TabsTrigger value="alerts" className="gap-2 data-[state=active]:shadow-sm">
             <Bell className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
             {t('tabs.alerts')}
+          </TabsTrigger>
+          <TabsTrigger value="glucose" className="gap-2 data-[state=active]:shadow-sm">
+            <Droplet className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
+            {t('tabs.glucose')}
           </TabsTrigger>
           <TabsTrigger value="screening" className="gap-2 data-[state=active]:shadow-sm">
             <ScanSearch className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
@@ -652,6 +661,10 @@ export default function MonitoringPage() {
               })}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="glucose" className="space-y-4">
+          <GlucosePanel patientId={patientId} canWrite={user?.role === 'patient'} />
         </TabsContent>
 
         <TabsContent value="screening" className="space-y-4">

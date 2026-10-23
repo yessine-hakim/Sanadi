@@ -239,13 +239,97 @@
     "caregiverProgressionInfo": "Vous pouvez continuer à suivre les alertes, rappels et mises à jour du plan de soins ici sans voir la vue clinique complète.",
     "previewError": "Impossible de prévisualiser cette image directement. Vous pouvez l'ouvrir dans un nouvel onglet.",
     "openInNewTab": "Ouvrir dans un nouvel onglet",
+    "glucose": {
+      "title": "Glycémie",
+      "description": "Mesures de glycémie, leur stabilité et les dernières valeurs.",
+      "period": "Période",
+      "days": "{days, plural, one {# jour} other {# jours}}",
+      "unit": "Unité",
+      "loading": "Chargement des mesures de glycémie…",
+      "loadError": "Impossible de charger les mesures de glycémie.",
+      "retry": "Réessayer",
+      "pickPatient": "Choisissez un patient ci-dessus pour voir les mesures de glycémie.",
+      "emptyTitle": "Aucune mesure pour l'instant",
+      "emptyHintPatient": "Ajoutez votre première mesure avec le formulaire ci-dessous.",
+      "emptyHintOther": "Ce patient n'a aucune mesure de glycémie sur cette période.",
+      "sharesNote": "Les pourcentages représentent la part des mesures effectuées, pas du temps.",
+      "noData": "Données insuffisantes",
+      "tiles": {
+        "inRange": "Dans la cible",
+        "inRangeHint": "{low}–{high} {unit}, part des mesures",
+        "mean": "Moyenne",
+        "meanHint": "Moyenne des mesures",
+        "cv": "Variabilité",
+        "cvHint": "Coefficient de variation (CV)",
+        "lows": "Hypoglycémies",
+        "below": "Sous {threshold} {unit} : {pct} des mesures",
+        "highs": "Hyperglycémies",
+        "above": "Au-dessus de {threshold} {unit} : {pct} des mesures",
+        "count": "Mesures",
+        "countHint": "Sur cette période",
+        "gmi": "GMI (estimation)",
+        "gmiHint": "HbA1c estimée à partir de la glycémie moyenne. Ce n'est pas un résultat de laboratoire."
+      },
+      "chart": {
+        "title": "Glycémie quotidienne",
+        "aria": "Glycémie moyenne quotidienne sur les {days} derniers jours, de {low} à {high} {unit}, sur {count} jours avec mesures. Plage cible : {bandLow} à {bandHigh} {unit}.",
+        "mean": "Moyenne quotidienne",
+        "range": "Min–max quotidien",
+        "target": "Cible {low}–{high} {unit}"
+      },
+      "readings": {
+        "title": "Dernières mesures",
+        "delete": "Supprimer la mesure",
+        "deleteTitle": "Supprimer cette mesure ?",
+        "deleteBody": "La mesure de {value} {unit} prise le {time} sera supprimée. Cette action est irréversible.",
+        "deleteConfirm": "Supprimer",
+        "deleting": "Suppression…",
+        "deleteError": "Impossible de supprimer la mesure. Réessayez.",
+        "cancel": "Annuler"
+      },
+      "context": {
+        "fasting": "À jeun",
+        "before_meal": "Avant un repas",
+        "after_meal": "Après un repas",
+        "bedtime": "Au coucher",
+        "other": "Autre"
+      },
+      "source": {
+        "manual": "Saisie manuelle",
+        "csv": "Importée",
+        "demo": "Données de démonstration"
+      },
+      "range": {
+        "veryLow": "Très basse",
+        "low": "Basse",
+        "inRange": "Dans la cible",
+        "high": "Élevée",
+        "veryHigh": "Très élevée"
+      },
+      "form": {
+        "title": "Ajouter une mesure",
+        "value": "Glycémie ({unit})",
+        "context": "Moment",
+        "time": "Heure",
+        "note": "Note (facultatif)",
+        "submit": "Ajouter la mesure",
+        "saving": "Enregistrement…",
+        "saved": "Mesure ajoutée.",
+        "errValue": "Saisissez une valeur entre {min} et {max} {unit}.",
+        "errTime": "Saisissez une date et une heure valides.",
+        "errFuture": "L'heure ne peut pas être dans le futur.",
+        "duplicate": "Cette mesure est déjà enregistrée.",
+        "saveError": "Impossible d'enregistrer la mesure. Réessayez."
+      }
+    },
     "tabs": {
       "overview": "Vue d'ensemble",
       "medications": "Médicaments",
       "labs": "Résultats de labo",
       "screening": "Historique de dépistage",
       "alerts": "Alertes",
-      "progression": "Progression"
+      "progression": "Progression",
+      "glucose": "Glycémie"
     }
   },
   "screening": {

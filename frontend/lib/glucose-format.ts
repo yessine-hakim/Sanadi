@@ -35,3 +35,40 @@ export const toChartPoints = (daily: GlucoseDay[], unit: GlucoseUnit) =>
     min: toDisplay(d.min, unit),
     max: toDisplay(d.max, unit),
   }))
+
+export const GLUCOSE_MIN_MGDL = 20
+export const GLUCOSE_MAX_MGDL = 600
+export const TARGET_LOW_MGDL = 70
+export const TARGET_HIGH_MGDL = 180
+// Same slack the backend allows for clock drift.
+const FUTURE_SLACK_MS = 5 * 60 * 1000
+
+export type GlucoseRange = 'veryLow' | 'low' | 'inRange' | 'high' | 'veryHigh'
+
+// Cut-offs match the summary shares (<54, <70, 70-180, >180, >250).
+export function glucoseRange(mgdl: number): GlucoseRange {
+  if (mgdl < 54) return 'veryLow'
+  if (mgdl < TARGET_LOW_MGDL) return 'low'
+  if (mgdl <= TARGET_HIGH_MGDL) return 'inRange'
+  if (mgdl <= 250) return 'high'
+  return 'veryHigh'
+}
+
+/** Typed value in the display unit to integer mg/dL, or null when empty, not a number or outside 20-600. */
+export function parseReading(raw: string, unit: GlucoseUnit): number | null {
+  const text = raw.trim().replace(',', '.')
+  if (!text) return null
+  const value = Number(text)
+  if (!Number.isFinite(value)) return null
+  const mgdl = fromDisplay(value, unit)
+  return mgdl >= GLUCOSE_MIN_MGDL && mgdl <= GLUCOSE_MAX_MGDL ? mgdl : null
+}
+
+/** Value for <input type="datetime-local"> in the browser's local time. */
+export function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export const isFutureTime = (when: Date, now: Date = new Date()) =>
+  when.getTime() > now.getTime() + FUTURE_SLACK_MS

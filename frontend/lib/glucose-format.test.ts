@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fromDisplay, loadUnit, saveUnit, toChartPoints, toDisplay } from './glucose-format'
+import {
+  fromDisplay,
+  glucoseRange,
+  isFutureTime,
+  loadUnit,
+  parseReading,
+  saveUnit,
+  toChartPoints,
+  toDisplay,
+  toLocalInputValue,
+} from './glucose-format'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -62,5 +72,53 @@ describe('toChartPoints', () => {
 
   it('leaves mg/dL values unchanged', () => {
     expect(toChartPoints(daily, 'mgdl')).toEqual(daily)
+  })
+})
+
+describe('glucoseRange', () => {
+  it('classifies on the summary cut-offs', () => {
+    expect([53, 54, 69, 70, 180, 181, 250, 251].map(glucoseRange)).toEqual([
+      'veryLow',
+      'low',
+      'low',
+      'inRange',
+      'inRange',
+      'high',
+      'high',
+      'veryHigh',
+    ])
+  })
+})
+
+describe('parseReading', () => {
+  it('converts to integer mg/dL', () => {
+    expect(parseReading('110', 'mgdl')).toBe(110)
+    expect(parseReading('5.6', 'mmol')).toBe(101)
+    expect(parseReading(' 5,6 ', 'mmol')).toBe(101)
+  })
+
+  it('rejects empty, non-numeric and out-of-range input', () => {
+    for (const raw of ['', '  ', 'abc', 'NaN', 'Infinity', '19', '601']) {
+      expect(parseReading(raw, 'mgdl')).toBeNull()
+    }
+    expect(parseReading('1', 'mmol')).toBeNull()
+    expect(parseReading('34', 'mmol')).toBeNull()
+  })
+
+  it('accepts the bounds', () => {
+    expect(parseReading('20', 'mgdl')).toBe(20)
+    expect(parseReading('600', 'mgdl')).toBe(600)
+  })
+})
+
+describe('time helpers', () => {
+  it('formats local time for datetime-local', () => {
+    expect(toLocalInputValue(new Date(2026, 9, 5, 7, 3))).toBe('2026-10-05T07:03')
+  })
+
+  it('allows 5 minutes of slack and no more', () => {
+    const now = new Date('2026-10-23T10:00:00Z')
+    expect(isFutureTime(new Date('2026-10-23T10:05:00Z'), now)).toBe(false)
+    expect(isFutureTime(new Date('2026-10-23T10:05:01Z'), now)).toBe(true)
   })
 })

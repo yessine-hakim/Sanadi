@@ -239,13 +239,97 @@
     "caregiverProgressionInfo": "You can continue following alerts, reminders, and care-plan updates here without seeing the full clinical progression view.",
     "previewError": "Unable to preview this image directly. You can open it in a new tab to view the file.",
     "openInNewTab": "Open in new tab",
+    "glucose": {
+      "title": "Glucose",
+      "description": "Blood glucose readings, how steady they are, and the latest values.",
+      "period": "Period",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "unit": "Unit",
+      "loading": "Loading glucose readings…",
+      "loadError": "Could not load glucose readings.",
+      "retry": "Try again",
+      "pickPatient": "Choose a patient above to see glucose readings.",
+      "emptyTitle": "No readings yet",
+      "emptyHintPatient": "Add your first reading with the form below.",
+      "emptyHintOther": "This patient has no glucose readings in this period.",
+      "sharesNote": "Percentages are shares of the readings taken, not of time.",
+      "noData": "Not enough data",
+      "tiles": {
+        "inRange": "In range",
+        "inRangeHint": "{low}–{high} {unit}, of readings",
+        "mean": "Average",
+        "meanHint": "Mean of readings",
+        "cv": "Variability",
+        "cvHint": "Coefficient of variation (CV)",
+        "lows": "Lows",
+        "below": "Below {threshold} {unit}: {pct} of readings",
+        "highs": "Highs",
+        "above": "Above {threshold} {unit}: {pct} of readings",
+        "count": "Readings",
+        "countHint": "In this period",
+        "gmi": "GMI (estimate)",
+        "gmiHint": "Estimated HbA1c from average glucose. Not a lab result."
+      },
+      "chart": {
+        "title": "Daily glucose",
+        "aria": "Daily average glucose over the last {days} days, from {low} to {high} {unit}, across {count} days with readings. Target range {bandLow} to {bandHigh} {unit}.",
+        "mean": "Daily average",
+        "range": "Daily min–max",
+        "target": "Target {low}–{high} {unit}"
+      },
+      "readings": {
+        "title": "Latest readings",
+        "delete": "Delete reading",
+        "deleteTitle": "Delete this reading?",
+        "deleteBody": "The reading of {value} {unit} taken on {time} will be removed. This cannot be undone.",
+        "deleteConfirm": "Delete",
+        "deleting": "Deleting…",
+        "deleteError": "Could not delete the reading. Try again.",
+        "cancel": "Cancel"
+      },
+      "context": {
+        "fasting": "Fasting",
+        "before_meal": "Before a meal",
+        "after_meal": "After a meal",
+        "bedtime": "Bedtime",
+        "other": "Other"
+      },
+      "source": {
+        "manual": "Entered by hand",
+        "csv": "Imported",
+        "demo": "Demo data"
+      },
+      "range": {
+        "veryLow": "Very low",
+        "low": "Low",
+        "inRange": "In range",
+        "high": "High",
+        "veryHigh": "Very high"
+      },
+      "form": {
+        "title": "Add a reading",
+        "value": "Glucose ({unit})",
+        "context": "When",
+        "time": "Time",
+        "note": "Note (optional)",
+        "submit": "Add reading",
+        "saving": "Saving…",
+        "saved": "Reading added.",
+        "errValue": "Enter a value between {min} and {max} {unit}.",
+        "errTime": "Enter a valid date and time.",
+        "errFuture": "The time cannot be in the future.",
+        "duplicate": "This reading is already recorded.",
+        "saveError": "Could not save the reading. Try again."
+      }
+    },
     "tabs": {
       "overview": "Overview",
       "medications": "Medications",
       "labs": "Lab Results",
       "screening": "Screening History",
       "alerts": "Alerts",
-      "progression": "Progression"
+      "progression": "Progression",
+      "glucose": "Glucose"
     }
   },
   "screening": {
