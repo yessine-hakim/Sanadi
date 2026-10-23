@@ -348,6 +348,40 @@
                 }
             }
         },
+        "/api/v1/lab-trends": {
+            "get": {
+                "operationId": "lab_trends",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "patient_id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "lab-trends"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LabTrendsResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/nutrition/exercise/{id}/status": {
             "patch": {
                 "operationId": "nutrition_exercise_status_partial_update",
@@ -828,6 +862,15 @@
                 "type": "string",
                 "description": "* `fasting` - Fasting\n* `before_meal` - Before meal\n* `after_meal` - After meal\n* `bedtime` - Bedtime\n* `other` - Other"
             },
+            "DirectionEnum": {
+                "enum": [
+                    "up",
+                    "down",
+                    "flat"
+                ],
+                "type": "string",
+                "description": "* `up` - up\n* `down` - down\n* `flat` - flat"
+            },
             "DocumentListResponse": {
                 "type": "object",
                 "properties": {
@@ -1134,6 +1177,101 @@
                 "type": "string",
                 "description": "* `crisis` - Crisis\n* `review_requested` - Review requested"
             },
+            "LabAnalyte": {
+                "type": "object",
+                "properties": {
+                    "analyte": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "series": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LabPoint"
+                        }
+                    },
+                    "latest": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "direction": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/DirectionEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "target_status": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/TargetStatusEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "analyte",
+                    "direction",
+                    "label",
+                    "latest",
+                    "series",
+                    "target_status",
+                    "unit"
+                ]
+            },
+            "LabPoint": {
+                "type": "object",
+                "properties": {
+                    "observed_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "value": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "source_document_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "observed_at",
+                    "source_document_id",
+                    "value"
+                ]
+            },
+            "LabTrendsResponse": {
+                "type": "object",
+                "properties": {
+                    "analytes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LabAnalyte"
+                        }
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "analytes",
+                    "skipped"
+                ]
+            },
             "LlmRefinementStatusEnum": {
                 "enum": [
                     "ok",
@@ -1383,6 +1521,11 @@
                     "processing_status"
                 ]
             },
+            "NullEnum": {
+                "enum": [
+                    null
+                ]
+            },
             "OutcomeEnum": {
                 "enum": [
                     "allowed",
@@ -1421,6 +1564,15 @@
                 ],
                 "type": "string",
                 "description": "* `manual` - Manual\n* `csv` - CSV import\n* `demo` - Demo"
+            },
+            "TargetStatusEnum": {
+                "enum": [
+                    "within",
+                    "above",
+                    "below"
+                ],
+                "type": "string",
+                "description": "* `within` - within\n* `above` - above\n* `below` - below"
             },
             "WellnessDay": {
                 "type": "object",

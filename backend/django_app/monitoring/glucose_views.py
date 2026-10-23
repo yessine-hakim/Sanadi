@@ -12,9 +12,15 @@ from rest_framework.views import APIView
 from users.access import resolve_patient_scope
 from users.models import UserRole
 
-from .api_schemas import GlucoseCreateSerializer, GlucoseListResponseSerializer, GlucoseReadingSerializer
+from .api_schemas import (
+    GlucoseCreateSerializer,
+    GlucoseListResponseSerializer,
+    GlucoseReadingSerializer,
+    LabTrendsResponseSerializer,
+)
 from .glucose import daily, summarize
-from .models import GlucoseReading
+from .labs import build_trends
+from .models import GlucoseReading, PatientLabResult
 
 LIST_CAP = 500
 WINDOWS = (7, 14, 30)
@@ -116,3 +122,21 @@ class GlucoseDetailView(APIView):
             return Response(_PATIENT_ONLY, status=status.HTTP_403_FORBIDDEN)
         get_object_or_404(GlucoseReading, pk=pk, patient=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class LabTrendsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="lab_trends",
+        parameters=[OpenApiParameter("patient_id", str, required=False)],
+        responses=LabTrendsResponseSerializer,
+    )
+    def get(self, request):
+        patient_id, error = single_patient(request)
+        if error is not None:
+            return error
+        labs = PatientLabResult.objects.none()
+        if patient_id is not None:
+            labs = PatientLabResult.objects.filter(patient_id=patient_id, numeric_value__isnull=False)
+        return Response(build_trends(labs))

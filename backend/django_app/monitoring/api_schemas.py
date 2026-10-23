@@ -48,3 +48,24 @@ class GlucoseCreateSerializer(serializers.Serializer):
     measured_at = serializers.DateTimeField(required=False)
     context = serializers.ChoiceField(choices=GlucoseReading.Context.choices, required=False)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+class LabPointSerializer(serializers.Serializer):
+    observed_at = serializers.DateTimeField()
+    value = serializers.FloatField()
+    source_document_id = serializers.UUIDField()
+
+
+class LabAnalyteSerializer(serializers.Serializer):
+    analyte = serializers.CharField()
+    label = serializers.CharField()
+    unit = serializers.CharField()
+    series = LabPointSerializer(many=True)
+    latest = serializers.FloatField()
+    direction = serializers.ChoiceField(choices=["up", "down", "flat"], allow_null=True)
+    target_status = serializers.ChoiceField(choices=["within", "above", "below"], allow_null=True)
+
+
+class LabTrendsResponseSerializer(serializers.Serializer):
+    analytes = LabAnalyteSerializer(many=True)
+    skipped = serializers.IntegerField()

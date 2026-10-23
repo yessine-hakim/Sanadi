@@ -117,6 +117,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["lab_trends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nutrition/exercise/{id}/status": {
         parameters: {
             query?: never;
@@ -304,6 +320,13 @@ export interface components {
          * @enum {string}
          */
         ContextEnum: "fasting" | "before_meal" | "after_meal" | "bedtime" | "other";
+        /**
+         * @description * `up` - up
+         *     * `down` - down
+         *     * `flat` - flat
+         * @enum {string}
+         */
+        DirectionEnum: "up" | "down" | "flat";
         DocumentListResponse: {
             items: components["schemas"]["MedicalDocumentList"][];
             total: number;
@@ -406,6 +429,28 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "crisis" | "review_requested";
+        LabAnalyte: {
+            analyte: string;
+            label: string;
+            unit: string;
+            series: components["schemas"]["LabPoint"][];
+            /** Format: double */
+            latest: number;
+            direction: (components["schemas"]["DirectionEnum"] | components["schemas"]["NullEnum"]) | null;
+            target_status: (components["schemas"]["TargetStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        LabPoint: {
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: double */
+            value: number;
+            /** Format: uuid */
+            source_document_id: string;
+        };
+        LabTrendsResponse: {
+            analytes: components["schemas"]["LabAnalyte"][];
+            skipped: number;
+        };
         /**
          * @description * `ok` - Ok
          *     * `skipped` - Skipped
@@ -477,6 +522,8 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         /**
          * @description * `allowed` - Allowed
          *     * `denied` - Denied
@@ -500,6 +547,13 @@ export interface components {
          * @enum {string}
          */
         SourceEnum: "manual" | "csv" | "demo";
+        /**
+         * @description * `within` - within
+         *     * `above` - above
+         *     * `below` - below
+         * @enum {string}
+         */
+        TargetStatusEnum: "within" | "above" | "below";
         WellnessDay: {
             day_index: number;
             day_name: string;
@@ -788,6 +842,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    lab_trends: {
+        parameters: {
+            query?: {
+                patient_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTrendsResponse"];
+                };
             };
         };
     };
