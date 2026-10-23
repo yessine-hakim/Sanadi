@@ -231,6 +231,123 @@
                 }
             }
         },
+        "/api/v1/glucose": {
+            "get": {
+                "operationId": "glucose_list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "days",
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                14,
+                                30,
+                                7
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "patient_id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "glucose_create",
+                "tags": [
+                    "glucose"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GlucoseCreateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GlucoseCreateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GlucoseCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseReading"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/glucose/{id}": {
+            "delete": {
+                "operationId": "glucose_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/nutrition/exercise/{id}/status": {
             "patch": {
                 "operationId": "nutrition_exercise_status_partial_update",
@@ -700,6 +817,17 @@
                 "type": "string",
                 "description": "* `in_review` - in_review\n* `closed` - closed"
             },
+            "ContextEnum": {
+                "enum": [
+                    "fasting",
+                    "before_meal",
+                    "after_meal",
+                    "bedtime",
+                    "other"
+                ],
+                "type": "string",
+                "description": "* `fasting` - Fasting\n* `before_meal` - Before meal\n* `after_meal` - After meal\n* `bedtime` - Bedtime\n* `other` - Other"
+            },
             "DocumentListResponse": {
                 "type": "object",
                 "properties": {
@@ -771,6 +899,179 @@
                         }
                     }
                 }
+            },
+            "GlucoseCreateRequest": {
+                "type": "object",
+                "properties": {
+                    "mg_dl": {
+                        "type": "integer",
+                        "maximum": 600,
+                        "minimum": 20
+                    },
+                    "measured_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "context": {
+                        "$ref": "#/components/schemas/ContextEnum"
+                    },
+                    "note": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "mg_dl"
+                ]
+            },
+            "GlucoseDay": {
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "mean": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "min": {
+                        "type": "integer"
+                    },
+                    "max": {
+                        "type": "integer"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "count",
+                    "date",
+                    "max",
+                    "mean",
+                    "min"
+                ]
+            },
+            "GlucoseListResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseReading"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "summary": {
+                        "$ref": "#/components/schemas/GlucoseSummary"
+                    },
+                    "daily": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseDay"
+                        }
+                    }
+                },
+                "required": [
+                    "daily",
+                    "items",
+                    "summary",
+                    "total"
+                ]
+            },
+            "GlucoseReading": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "mg_dl": {
+                        "type": "integer"
+                    },
+                    "measured_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "context": {
+                        "$ref": "#/components/schemas/ContextEnum"
+                    },
+                    "source": {
+                        "$ref": "#/components/schemas/SourceEnum"
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "context",
+                    "id",
+                    "measured_at",
+                    "mg_dl",
+                    "note",
+                    "source"
+                ]
+            },
+            "GlucoseSummary": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "mean_mg_dl": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "cv_pct": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "pct_in_range": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "pct_below_70": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "pct_below_54": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "pct_above_180": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "pct_above_250": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "gmi": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "count",
+                    "cv_pct",
+                    "gmi",
+                    "mean_mg_dl",
+                    "pct_above_180",
+                    "pct_above_250",
+                    "pct_below_54",
+                    "pct_below_70",
+                    "pct_in_range"
+                ]
             },
             "GlycemicLevelEnum": {
                 "enum": [
@@ -1111,6 +1412,15 @@
                 "required": [
                     "day_index"
                 ]
+            },
+            "SourceEnum": {
+                "enum": [
+                    "manual",
+                    "csv",
+                    "demo"
+                ],
+                "type": "string",
+                "description": "* `manual` - Manual\n* `csv` - CSV import\n* `demo` - Demo"
             },
             "WellnessDay": {
                 "type": "object",
