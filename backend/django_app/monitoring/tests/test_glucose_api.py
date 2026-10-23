@@ -261,7 +261,7 @@ class GlucoseImportTests(TestCase):
             sync.assert_not_called()  # CSV rows are context "other"
             with patch("monitoring.glucose_views.IMPORT_CONTEXT", GlucoseReading.Context.FASTING):
                 _upload(self.client_, _csv((timedelta(hours=5), 101)))
-        sync.assert_called_once_with(self.patient.pk)
+        sync.assert_called_once_with(self.patient.pk, hba1c=False)
 
 
 class GlucoseListTests(TestCase):

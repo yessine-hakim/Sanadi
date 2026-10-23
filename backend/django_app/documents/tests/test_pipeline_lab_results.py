@@ -9,7 +9,7 @@ from django.test import TestCase
 
 from documents.models import MedicalDocument
 from documents.services.pipeline import extract_document
-from monitoring.models import PatientLabResult
+from monitoring.models import GlucoseReading, PatientLabResult
 from users.models import PatientProfile
 
 User = get_user_model()
@@ -227,6 +227,21 @@ class PipelineLabResultPersistenceTests(TestCase):
 
         profile.refresh_from_db()
         self.assertEqual(profile.hba1c_level, Decimal("7.30"))
+
+    @patch("documents.services.pipeline.read_medical_file")
+    @patch("documents.services.pipeline.httpx.Client")
+    def test_lab_report_leaves_hand_entered_glucose_alone(
+        self, mock_client_class: Mock, mock_read_medical_file: Mock
+    ) -> None:
+        profile = PatientProfile.objects.create(user=self.patient, blood_glucose_level=120)
+        GlucoseReading.objects.create(patient=self.patient, mg_dl=95, context="fasting", measured_at=self.doc.created_at)
+        self._hba1c_client(mock_client_class)
+
+        extract_document(self.doc)
+
+        profile.refresh_from_db()
+        self.assertEqual(profile.hba1c_level, Decimal("7.30"))
+        self.assertEqual(profile.blood_glucose_level, 120)
 
     @patch("documents.services.pipeline.sync_profile", side_effect=RuntimeError("boom"))
     @patch("documents.services.pipeline.read_medical_file")

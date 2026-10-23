@@ -23,15 +23,16 @@ def _latest_hba1c(patient_id: int) -> Decimal | None:
     return None if best is None else Decimal(str(round(best[1], 2)))
 
 
-def sync_profile(patient_id: int) -> None:
+def sync_profile(patient_id: int, *, hba1c: bool = True, glucose: bool = True) -> None:
+    """Each flag gates its own field, so a trigger touches only the value it just changed (the patient may have typed the other)."""
     profile = PatientProfile.objects.filter(user_id=patient_id).first()
     if profile is None:
         return  # never create a profile here
     changed = []
 
-    hba1c = _latest_hba1c(patient_id)
-    if hba1c is not None and profile.hba1c_level != hba1c:
-        profile.hba1c_level = hba1c
+    latest_hba1c = _latest_hba1c(patient_id) if hba1c else None
+    if latest_hba1c is not None and profile.hba1c_level != latest_hba1c:
+        profile.hba1c_level = latest_hba1c
         changed.append("hba1c_level")
 
     fasting = (
@@ -39,6 +40,8 @@ def sync_profile(patient_id: int) -> None:
         .order_by("-measured_at")
         .values_list("mg_dl", flat=True)
         .first()
+        if glucose
+        else None
     )
     if fasting is not None and profile.blood_glucose_level != fasting:
         profile.blood_glucose_level = fasting

@@ -207,7 +207,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
 
     try:
         with transaction.atomic():  # a savepoint: a failed sync must not poison the caller's transaction
-            sync_profile(doc.patient_id)
+            sync_profile(doc.patient_id, glucose=False)  # the patient may have typed their own glucose
     except Exception as exc:
         logger.warning("profile sync failed for document %s: %s", doc.pk, type(exc).__name__)
 

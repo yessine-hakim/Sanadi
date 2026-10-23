@@ -58,7 +58,7 @@ def single_patient(request):
 def _sync_after_fasting_change(patient_id: int) -> None:
     """The reading is already saved, so a sync error must not turn the request into a 500; log the class only."""
     try:
-        sync_profile(patient_id)
+        sync_profile(patient_id, hba1c=False)  # the patient may have typed their own HbA1c
     except Exception as exc:
         logger.warning("glucose profile sync failed: %s", type(exc).__name__)
 

@@ -85,6 +85,21 @@ class SyncProfileTests(TestCase):
         sync_profile(other.id)
         self.assertFalse(PatientProfile.objects.filter(user=other).exists())
 
+    def test_flags_gate_each_field_and_defaults_sync_both(self):
+        self.lab(7.0, "%", datetime(2026, 6, 1, tzinfo=dt_timezone.utc))
+        self.reading(105, "fasting")
+        sync_profile(self.patient.id, hba1c=False)
+        profile = self.reload()
+        self.assertEqual((profile.hba1c_level, profile.blood_glucose_level), (None, 105))
+        PatientProfile.objects.filter(pk=self.profile.pk).update(blood_glucose_level=None)
+        sync_profile(self.patient.id, glucose=False)
+        profile = self.reload()
+        self.assertEqual((profile.hba1c_level, profile.blood_glucose_level), (Decimal("7.00"), None))
+        PatientProfile.objects.filter(pk=self.profile.pk).update(hba1c_level=None)
+        sync_profile(self.patient.id)
+        profile = self.reload()
+        self.assertEqual((profile.hba1c_level, profile.blood_glucose_level), (Decimal("7.00"), 105))
+
 
 class GlucoseCreateSyncTests(TestCase):
     def setUp(self):
@@ -98,3 +113,22 @@ class GlucoseCreateSyncTests(TestCase):
         self.assertIsNone(PatientProfile.objects.get(user=self.patient).blood_glucose_level)
         self.client.post("/api/v1/glucose", {"mg_dl": 105, "context": "fasting"}, format="json")
         self.assertEqual(PatientProfile.objects.get(user=self.patient).blood_glucose_level, 105)
+
+    def test_fasting_post_leaves_a_hand_entered_hba1c_alone(self):
+        profile = PatientProfile.objects.get(user=self.patient)
+        PatientProfile.objects.filter(pk=profile.pk).update(hba1c_level=Decimal("9.00"))
+        doc = MedicalDocument.objects.create(
+            patient=self.patient, original_filename="l.pdf", mime_type="application/pdf", storage_path="l"
+        )
+        PatientLabResult.objects.create(
+            patient=self.patient,
+            source_document=doc,
+            test_name="HbA1c",
+            value="7.0",
+            numeric_value=7.0,
+            unit="%",
+            observed_at=timezone.now(),
+        )
+        self.client.post("/api/v1/glucose", {"mg_dl": 105, "context": "fasting"}, format="json")
+        profile.refresh_from_db()
+        self.assertEqual((profile.hba1c_level, profile.blood_glucose_level), (Decimal("9.00"), 105))
