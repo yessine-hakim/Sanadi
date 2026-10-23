@@ -25,7 +25,7 @@ def summarize(values: Sequence[int]) -> dict:
     def pct(pred) -> float:
         return round(100 * sum(1 for v in values if pred(v)) / n, 1)
 
-    avg = mean(values)
+    avg = float(mean(values))
     return {
         "count": n,
         "mean_mg_dl": round(avg, 1),
@@ -44,6 +44,6 @@ def daily(readings: Iterable[tuple[datetime, int]]) -> list[dict]:
     for at, value in readings:
         days[timezone.localtime(at).date().isoformat()].append(value)
     return [
-        {"date": d, "mean": round(mean(v), 1), "min": min(v), "max": max(v), "count": len(v)}
+        {"date": d, "mean": float(round(mean(v), 1)), "min": min(v), "max": max(v), "count": len(v)}
         for d, v in sorted(days.items())
     ]

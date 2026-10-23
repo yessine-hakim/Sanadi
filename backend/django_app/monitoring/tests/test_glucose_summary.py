@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase
@@ -52,11 +52,12 @@ class DailyTests(SimpleTestCase):
     def test_groups_by_local_day(self):
         out = daily(
             [
-                (datetime(2026, 10, 23, 0, 30, tzinfo=TUNIS), 120),
-                (datetime(2026, 10, 22, 23, 30, tzinfo=TUNIS), 110),
+                (datetime(2026, 10, 22, 23, 30, tzinfo=UTC), 120),  # 00:30 on the 23rd in Tunis
+                (datetime(2026, 10, 22, 22, 30, tzinfo=UTC), 110),  # 23:30 on the 22nd in Tunis
             ]
         )
         self.assertEqual([d["date"] for d in out], ["2026-10-22", "2026-10-23"])
+        self.assertIsInstance(out[0]["mean"], float)
 
     def test_day_numbers(self):
         out = daily(
