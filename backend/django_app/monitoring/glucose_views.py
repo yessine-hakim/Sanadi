@@ -21,6 +21,7 @@ from .api_schemas import (
 from .glucose import daily, summarize
 from .labs import build_trends
 from .models import GlucoseReading, PatientLabResult
+from .sync import sync_profile
 
 LIST_CAP = 500
 WINDOWS = (7, 14, 30)
@@ -110,6 +111,8 @@ class GlucoseView(APIView):
                 )
         except IntegrityError:  # the unique (patient, measured_at, mg_dl) row exists
             return Response({"detail": "This reading is already recorded."}, status=status.HTTP_409_CONFLICT)
+        if row.context == GlucoseReading.Context.FASTING:
+            sync_profile(request.user.id)
         return Response(_payload(row), status=status.HTTP_201_CREATED)
 
 

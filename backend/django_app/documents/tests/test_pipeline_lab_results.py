@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -9,6 +10,7 @@ from django.test import TestCase
 from documents.models import MedicalDocument
 from documents.services.pipeline import extract_document
 from monitoring.models import PatientLabResult
+from users.models import PatientProfile
 
 User = get_user_model()
 
@@ -194,3 +196,48 @@ class PipelineLabResultPersistenceTests(TestCase):
         self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)
         lab = PatientLabResult.objects.get(source_document=self.doc)
         self.assertEqual(lab.observed_at, self.doc.created_at)
+
+    def _hba1c_client(self, mock_client_class: Mock) -> None:
+        response = Mock()
+        response.json.return_value = {
+            "raw_ocr_text": "HbA1c 7.3 %",
+            "extracted_json": {
+                "document_type": "lab_report",
+                "date": "2026-03-31",
+                "labs": [{"name": "HbA1c", "value": "7.3", "unit": "%"}],
+            },
+            "extracted_json_rules": {"document_type": "lab_report"},
+            "field_evidence": {},
+            "status": "ok",
+        }
+        response.raise_for_status.return_value = None
+        mock_client = Mock()
+        mock_client.__enter__ = Mock(return_value=mock_client)
+        mock_client.__exit__ = Mock(return_value=None)
+        mock_client.post.return_value = response
+        mock_client_class.return_value = mock_client
+
+    @patch("documents.services.pipeline.read_medical_file")
+    @patch("documents.services.pipeline.httpx.Client")
+    def test_lab_report_updates_profile_hba1c(self, mock_client_class: Mock, mock_read_medical_file: Mock) -> None:
+        profile = PatientProfile.objects.create(user=self.patient)
+        self._hba1c_client(mock_client_class)
+
+        extract_document(self.doc)
+
+        profile.refresh_from_db()
+        self.assertEqual(profile.hba1c_level, Decimal("7.30"))
+
+    @patch("documents.services.pipeline.sync_profile", side_effect=RuntimeError("boom"))
+    @patch("documents.services.pipeline.read_medical_file")
+    @patch("documents.services.pipeline.httpx.Client")
+    def test_profile_sync_failure_does_not_break_the_lab_pipeline(
+        self, mock_client_class: Mock, mock_read_medical_file: Mock, _sync: Mock
+    ) -> None:
+        self._hba1c_client(mock_client_class)
+
+        extract_document(self.doc)
+
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)
+        self.assertEqual(PatientLabResult.objects.filter(source_document=self.doc).count(), 1)

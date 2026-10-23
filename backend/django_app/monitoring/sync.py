@@ -1,0 +1,48 @@
+"""Keep the profile's HbA1c and fasting glucose current: the FastAPI risk fusion reads those two fields."""
+from decimal import Decimal
+
+from users.models import PatientProfile
+
+from .labs import canonicalize
+from .models import GlucoseReading, PatientLabResult
+
+
+def _latest_hba1c(patient_id: int) -> Decimal | None:
+    """Newest plausible HbA1c by observation date (not upload order), so a late-uploaded old report cannot win."""
+    best = None
+    rows = PatientLabResult.objects.filter(patient_id=patient_id, numeric_value__isnull=False).values_list(
+        "test_name", "numeric_value", "unit", "observed_at", "created_at"
+    )
+    for name, value, unit, observed_at, created_at in rows:
+        canon = canonicalize(name, value, unit)
+        if canon is None or canon[0] != "hba1c":
+            continue
+        when = observed_at or created_at
+        if best is None or when > best[0]:
+            best = (when, canon[1])
+    return None if best is None else Decimal(str(round(best[1], 2)))
+
+
+def sync_profile(patient_id: int) -> None:
+    profile = PatientProfile.objects.filter(user_id=patient_id).first()
+    if profile is None:
+        return  # never create a profile here
+    changed = []
+
+    hba1c = _latest_hba1c(patient_id)
+    if hba1c is not None and profile.hba1c_level != hba1c:
+        profile.hba1c_level = hba1c
+        changed.append("hba1c_level")
+
+    fasting = (
+        GlucoseReading.objects.filter(patient_id=patient_id, context=GlucoseReading.Context.FASTING)
+        .order_by("-measured_at")
+        .values_list("mg_dl", flat=True)
+        .first()
+    )
+    if fasting is not None and profile.blood_glucose_level != fasting:
+        profile.blood_glucose_level = fasting
+        changed.append("blood_glucose_level")
+
+    if changed:
+        profile.save(update_fields=changed)
