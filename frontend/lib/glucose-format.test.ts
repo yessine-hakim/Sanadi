@@ -5,6 +5,7 @@ import {
   isFutureTime,
   loadUnit,
   parseReading,
+  resolveMeasuredAt,
   saveUnit,
   toChartPoints,
   toDisplay,
@@ -120,5 +121,21 @@ describe('time helpers', () => {
     const now = new Date('2026-10-23T10:00:00Z')
     expect(isFutureTime(new Date('2026-10-23T10:05:00Z'), now)).toBe(false)
     expect(isFutureTime(new Date('2026-10-23T10:05:01Z'), now)).toBe(true)
+  })
+})
+
+describe('resolveMeasuredAt', () => {
+  const now = new Date('2026-10-23T10:00:00Z')
+
+  it('uses the submit-time clock when the field is empty', () => {
+    expect(resolveMeasuredAt('', now)).toBe(now)
+  })
+
+  it('parses a set local time', () => {
+    expect(resolveMeasuredAt('2026-10-05T07:03', now)).toEqual(new Date(2026, 9, 5, 7, 3))
+  })
+
+  it('returns null for an invalid time', () => {
+    expect(resolveMeasuredAt('not a time', now)).toBeNull()
   })
 })

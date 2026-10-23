@@ -311,6 +311,7 @@
         "value": "Glycémie ({unit})",
         "context": "Moment",
         "time": "Heure",
+        "timeNowHint": "Laissez vide pour utiliser l'heure actuelle.",
         "note": "Note (facultatif)",
         "submit": "Ajouter la mesure",
         "saving": "Enregistrement…",

@@ -570,22 +570,22 @@ export default function MonitoringPage() {
       </Card>
 
       <Tabs defaultValue="alerts" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-1 gap-1.5 rounded-lg p-1 sm:h-11 sm:grid-cols-4 sm:gap-0">
-          <TabsTrigger value="alerts" className="gap-2 data-[state=active]:shadow-sm">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-lg p-1 lg:grid-cols-4">
+          <TabsTrigger value="alerts" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <Bell className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-            {t('tabs.alerts')}
+            <span className="truncate">{t('tabs.alerts')}</span>
           </TabsTrigger>
-          <TabsTrigger value="glucose" className="gap-2 data-[state=active]:shadow-sm">
+          <TabsTrigger value="glucose" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <Droplet className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-            {t('tabs.glucose')}
+            <span className="truncate">{t('tabs.glucose')}</span>
           </TabsTrigger>
-          <TabsTrigger value="screening" className="gap-2 data-[state=active]:shadow-sm">
+          <TabsTrigger value="screening" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <ScanSearch className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-            {t('tabs.screening')}
+            <span className="truncate">{t('tabs.screening')}</span>
           </TabsTrigger>
-          <TabsTrigger value="progression" className="gap-2 data-[state=active]:shadow-sm">
+          <TabsTrigger value="progression" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <TrendingUp className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-            {t('tabs.progression')}
+            <span className="truncate">{t('tabs.progression')}</span>
           </TabsTrigger>
         </TabsList>
 

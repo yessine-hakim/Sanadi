@@ -72,3 +72,12 @@ export function toLocalInputValue(date: Date): string {
 
 export const isFutureTime = (when: Date, now: Date = new Date()) =>
   when.getTime() > now.getTime() + FUTURE_SLACK_MS
+
+export const GLUCOSE_UNIT_LABEL: Record<GlucoseUnit, string> = { mgdl: 'mg/dL', mmol: 'mmol/L' }
+
+/** Time to save a reading with: an empty field means "now" (read at submit, not at mount); null when the text is not a date. */
+export function resolveMeasuredAt(input: string, now: Date = new Date()): Date | null {
+  if (!input) return now
+  const when = new Date(input)
+  return Number.isNaN(when.getTime()) ? null : when
+}

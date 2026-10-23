@@ -311,6 +311,7 @@
         "value": "Glucose ({unit})",
         "context": "When",
         "time": "Time",
+        "timeNowHint": "Leave empty to save with the current time.",
         "note": "Note (optional)",
         "submit": "Add reading",
         "saving": "Saving…",
