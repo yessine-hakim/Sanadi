@@ -1,11 +1,14 @@
 import logging
 from datetime import timedelta
+from uuid import uuid4
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,11 +21,14 @@ from users.models import UserRole
 
 from .api_schemas import (
     GlucoseCreateSerializer,
+    GlucoseImportRequestSerializer,
+    GlucoseImportResultSerializer,
     GlucoseListResponseSerializer,
     GlucoseReadingSerializer,
     LabTrendsResponseSerializer,
 )
 from .glucose import SEVERE_LOW, daily, summarize
+from .glucose_csv import CsvImportError, CsvTooLarge, parse_glucose_csv
 from .labs import build_trends
 from .models import GlucoseReading, PatientLabResult
 from .sync import sync_profile
@@ -34,6 +40,7 @@ WINDOWS = (7, 14, 30)
 FUTURE_SLACK = timedelta(minutes=5)  # a phone clock a little ahead is fine, a wrong date is not
 
 _PATIENT_ONLY = {"detail": "Only patients can change their glucose log."}
+IMPORT_CONTEXT = GlucoseReading.Context.OTHER  # exports carry no meal context
 
 
 def single_patient(request):
@@ -144,6 +151,80 @@ class GlucoseDetailView(APIView):
         row.delete()
         if was_fasting:  # with no fasting reading left the profile keeps its last value (sync never clears)
             _sync_after_fasting_change(request.user.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class GlucoseImportView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        request={"multipart/form-data": GlucoseImportRequestSerializer},
+        responses={200: GlucoseImportResultSerializer},
+    )
+    def post(self, request):
+        if getattr(request.user, "role", None) != UserRole.PATIENT:
+            return Response(_PATIENT_ONLY, status=status.HTTP_403_FORBIDDEN)
+        body = GlucoseImportRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        file = body.validated_data["file"]
+        if file.size > settings.UPLOAD_MAX_MB * 1024 * 1024:  # before reading the body
+            return Response({"detail": CsvTooLarge.code}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            parsed = parse_glucose_csv(file.read(), body.validated_data.get("date_order"))
+        except CsvImportError as exc:
+            return Response({"detail": exc.code}, status=status.HTTP_400_BAD_REQUEST)
+
+        batch = uuid4()
+        tz = timezone.get_current_timezone()
+        # zoneinfo never raises on a DST gap or fold: make_aware takes fold=0, deterministically.
+        unique = dict.fromkeys((timezone.make_aware(at, tz), mg) for at, mg in parsed.rows)  # the file can repeat a row
+        with transaction.atomic():
+            GlucoseReading.objects.bulk_create(
+                [
+                    GlucoseReading(
+                        patient=request.user,
+                        mg_dl=mg,
+                        measured_at=at,
+                        context=IMPORT_CONTEXT,
+                        source=GlucoseReading.Source.CSV,
+                        import_batch=batch,
+                    )
+                    for at, mg in unique
+                ],
+                ignore_conflicts=True,
+                batch_size=1000,
+            )
+            inserted = GlucoseReading.objects.filter(patient=request.user, import_batch=batch)
+            imported = inserted.count()  # exactly the rows this import added, even with a concurrent writer
+            has_fasting = inserted.filter(context=GlucoseReading.Context.FASTING).exists()
+            recent_low = inserted.filter(
+                mg_dl__lt=SEVERE_LOW, measured_at__gte=timezone.now() - GLUCOSE_LOW_WINDOW
+            ).exists()
+        if has_fasting:
+            _sync_after_fasting_change(request.user.id)
+        if recent_low:  # once per import, however many lows it holds
+            enqueue_after_commit(evaluate_task, request.user.id, "event")
+        return Response(
+            {
+                "batch": str(batch),
+                "imported": imported,
+                "skipped_duplicate": len(parsed.rows) - imported,
+                "rejected": parsed.rejected,
+                "errors": parsed.errors,
+            }
+        )
+
+
+class GlucoseImportUndoView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, batch):
+        if getattr(request.user, "role", None) != UserRole.PATIENT:
+            return Response(_PATIENT_ONLY, status=status.HTTP_403_FORBIDDEN)
+        # Another patient's batch matches nothing: still 204, so batch ids reveal nothing.
+        GlucoseReading.objects.filter(patient=request.user, import_batch=batch).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

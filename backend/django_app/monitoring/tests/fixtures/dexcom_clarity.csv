@@ -1,0 +1,11 @@
+Index,Timestamp (YYYY-MM-DDThh:mm:ss),Event Type,Event Subtype,Source Device ID,Glucose Value (mg/dL)
+1,,FirstName,,,
+2,,LastName,,,
+3,,Device,,Android G6,
+4,2026-10-14T08:00:00,EGV,,Android G6,120
+5,2026-10-14T08:05:00,EGV,,Android G6,124
+6,2026-10-14T08:07:12,Calibration,,Android G6,130
+7,2026-10-14T08:10:00,EGV,,Android G6,129
+8,2026-10-14T08:12:00,Alert,Fall,Android G6,
+9,2026-10-14T08:15:00,EGV,,Android G6,Low
+10,2026-10-14T08:20:00,EGV,,Android G6,58

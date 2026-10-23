@@ -1,8 +1,10 @@
 """Documenting serializers for the OpenAPI schema; the views build their payloads by hand, and
 test_glucose_api proves the real output matches these."""
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from .glucose import MAX_MG_DL, MIN_MG_DL
+from .glucose_csv import DATE_ORDERS
 from .models import GlucoseReading
 
 
@@ -48,6 +50,20 @@ class GlucoseCreateSerializer(serializers.Serializer):
     measured_at = serializers.DateTimeField(required=False)
     context = serializers.ChoiceField(choices=GlucoseReading.Context.choices, required=False)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+@extend_schema_serializer(component_name="GlucoseImport")  # spectacular appends "Request" itself
+class GlucoseImportRequestSerializer(serializers.Serializer):
+    file = serializers.FileField()
+    date_order = serializers.ChoiceField(choices=DATE_ORDERS, required=False)
+
+
+class GlucoseImportResultSerializer(serializers.Serializer):
+    batch = serializers.UUIDField()
+    imported = serializers.IntegerField()
+    skipped_duplicate = serializers.IntegerField()
+    rejected = serializers.IntegerField()
+    errors = serializers.ListField(child=serializers.CharField())
 
 
 class LabPointSerializer(serializers.Serializer):

@@ -1,6 +1,12 @@
 from django.urls import path
 
-from .glucose_views import GlucoseDetailView, GlucoseView, LabTrendsView
+from .glucose_views import (
+    GlucoseDetailView,
+    GlucoseImportUndoView,
+    GlucoseImportView,
+    GlucoseView,
+    LabTrendsView,
+)
 from .views import (
     DashboardMyPatientsView,
     DashboardOverviewView,
@@ -25,6 +31,8 @@ urlpatterns = [
     path("monitoring/disease-progression", MonitoringDiseaseProgressionView.as_view(), name="monitoring-disease-progression"),
     path("glucose", GlucoseView.as_view(), name="glucose"),
     path("glucose/<int:pk>", GlucoseDetailView.as_view(), name="glucose-detail"),
+    path("glucose/import", GlucoseImportView.as_view(), name="glucose-import"),
+    path("glucose/import/<uuid:batch>", GlucoseImportUndoView.as_view(), name="glucose-import-undo"),
     path("lab-trends", LabTrendsView.as_view(), name="lab-trends"),
     path("lab-results", PatientLabResultsView.as_view(), name="monitoring-lab-results"),
     path("medications", PatientMedicationsView.as_view(), name="monitoring-medications"),
