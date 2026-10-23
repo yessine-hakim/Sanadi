@@ -166,6 +166,69 @@ class BuildTrendsTests(TestCase):
         self.assertEqual(series[-1]["value"], 7)  # the fallback row (created now) is the newest
 
 
+class DualUnitDedupTests(TestCase):
+    """A report printing "7,6 % (60 mmol/mol)" is stored as two rows; the series keeps one point per report and day."""
+
+    def setUp(self):
+        self.patient = make_patient()
+        self.doc = _doc(self.patient)
+        self.day1 = timezone.now() - timedelta(days=200)
+        self.day2 = timezone.now() - timedelta(days=10)
+
+    def add(self, name, value, unit, at, doc=None):
+        return PatientLabResult.objects.create(
+            patient=self.patient,
+            source_document=doc or self.doc,
+            test_name=name,
+            value=str(value),
+            numeric_value=value,
+            unit=unit,
+            observed_at=at,
+        )
+
+    def by_analyte(self):
+        out = build_trends(PatientLabResult.objects.filter(patient=self.patient))
+        return {a["analyte"]: a for a in out["analytes"]}, out["skipped"]
+
+    def test_two_reports_each_with_both_units_rise_is_up(self):
+        doc2 = _doc(self.patient)
+        self.add("HbA1c", 48, "mmol/mol", self.day1)  # inserted first: the % row must still win
+        self.add("HbA1c", 6.5, "%", self.day1)
+        self.add("HbA1c", 7.6, "%", self.day2, doc2)
+        self.add("HbA1c", 60, "mmol/mol", self.day2, doc2)
+        a = self.by_analyte()[0]["hba1c"]
+        self.assertEqual([p["value"] for p in a["series"]], [6.5, 7.6])
+        self.assertEqual((a["latest"], a["direction"]), (7.6, "up"))
+
+    def test_one_report_with_both_rows_is_one_point(self):
+        self.add("HbA1c", 7.6, "%", self.day1)
+        self.add("HbA1c", 60, "mmol/mol", self.day1)
+        a = self.by_analyte()[0]["hba1c"]
+        self.assertEqual([p["value"] for p in a["series"]], [7.6])
+        self.assertIsNone(a["direction"])
+
+    def test_without_a_canonical_row_the_lowest_id_wins(self):
+        self.add("Glycémie", 5.55, "mmol/L", self.day1)
+        self.add("Glycémie", 1.00, "g/L", self.day1)
+        a = self.by_analyte()[0]["glucose"]
+        self.assertEqual([round(p["value"]) for p in a["series"]], [100])
+
+    def test_two_dates_in_one_document_stay_two_points(self):
+        self.add("HbA1c", 6.5, "%", self.day1)
+        self.add("HbA1c", 7.6, "%", self.day2)
+        self.assertEqual(len(self.by_analyte()[0]["hba1c"]["series"]), 2)
+
+    def test_other_analytes_are_unaffected_and_skipped_ignores_deduplicated_rows(self):
+        self.add("HbA1c", 7.6, "%", self.day1)
+        self.add("HbA1c", 60, "mmol/mol", self.day1)
+        self.add("Glucose", 99, "mg/dL", self.day1)
+        self.add("Creatinine", 1.0, None, self.day1)  # unusable
+        by, skipped = self.by_analyte()
+        self.assertEqual(len(by["hba1c"]["series"]), 1)
+        self.assertEqual(len(by["glucose"]["series"]), 1)
+        self.assertEqual(skipped, 1)
+
+
 class LabTrendsViewTests(TestCase):
     def setUp(self):
         self.patient = make_patient()

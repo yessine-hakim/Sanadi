@@ -158,7 +158,8 @@ def _target_status(analyte: str, latest: float) -> str | None:
 
 
 def build_trends(labs: Iterable[PatientLabResult]) -> dict:
-    points: dict[str, list[tuple]] = {}
+    # One point per (analyte, report, day): a report printing "7,6 % (60 mmol/mol)" is two rows, one reading.
+    picked: dict[tuple, tuple] = {}
     skipped = 0
     for lab in labs:
         if lab.numeric_value is None:
@@ -171,7 +172,14 @@ def build_trends(labs: Iterable[PatientLabResult]) -> dict:
             skipped += 1
             continue
         when = lab.observed_at or lab.created_at
-        points.setdefault(analyte, []).append((when, round(value, 2), str(lab.source_document_id)))
+        canonical = (lab.unit or "").lower().replace(" ", "") == UNITS[analyte].lower()
+        key = (analyte, lab.source_document_id, when.date())
+        rank = (not canonical, lab.pk)  # the row already in the canonical unit, then the lowest id
+        if key not in picked or rank < picked[key][0]:
+            picked[key] = (rank, when, round(value, 2), str(lab.source_document_id))
+    points: dict[str, list[tuple]] = {}
+    for (analyte, *_), (_, when, value, doc) in picked.items():
+        points.setdefault(analyte, []).append((when, value, doc))
 
     analytes = []
     for analyte in LABELS:
