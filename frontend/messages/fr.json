@@ -330,7 +330,44 @@
       "screening": "Historique de dépistage",
       "alerts": "Alertes",
       "progression": "Progression",
-      "glucose": "Glycémie"
+      "glucose": "Glycémie",
+      "labTrends": "Tendances labo"
+    },
+    "labTrends": {
+      "title": "Tendances des analyses",
+      "description": "Résultats lus dans les comptes rendus de laboratoire téléversés, présentés dans une seule unité par analyse.",
+      "loading": "Chargement des tendances…",
+      "loadError": "Impossible de charger les tendances des analyses.",
+      "retry": "Réessayer",
+      "pickPatient": "Choisissez un patient ci-dessus pour voir les tendances des analyses.",
+      "emptyTitle": "Aucun résultat d’analyse pour le moment",
+      "emptyHint": "Téléversez un compte rendu de laboratoire dans Documents et les résultats apparaîtront ici.",
+      "skipped": "{count, plural, one {# résultat n’a pas pu être lu et n’est pas affiché.} other {# résultats n’ont pas pu être lus et ne sont pas affichés.}}",
+      "targetNote": "Les cibles sont des repères généraux, pas un diagnostic. Demandez à votre équipe soignante ce qui vous concerne.",
+      "latest": "Dernier résultat",
+      "asOf": "Au {date}",
+      "chartAria": "{name} : {count, plural, one {# résultat} other {# résultats}}, de {low} à {high} {unit}. Dernier résultat : {latest} {unit}.",
+      "analytes": {
+        "hba1c": "HbA1c",
+        "glucose": "Glycémie",
+        "creatinine": "Créatinine",
+        "egfr": "DFG estimé (eGFR)",
+        "uacr": "Rapport albumine/créatinine urinaire (uACR)",
+        "ldl": "Cholestérol LDL",
+        "hdl": "Cholestérol HDL",
+        "total_cholesterol": "Cholestérol total",
+        "triglycerides": "Triglycérides"
+      },
+      "direction": {
+        "up": "En hausse",
+        "down": "En baisse",
+        "flat": "Stable"
+      },
+      "target": {
+        "within": "Dans la cible générale",
+        "above": "Au-dessus de la cible générale",
+        "below": "En dessous de la cible générale"
+      }
     }
   },
   "screening": {

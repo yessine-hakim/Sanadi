@@ -12,6 +12,7 @@ import {
   Clock,
   Droplet,
   FileText,
+  FlaskConical,
   Info,
   Pill,
   ScanSearch,
@@ -91,6 +92,10 @@ const RiskStratificationCard = dynamic(
 )
 const GlucosePanel = dynamic(
   () => import('@/components/monitoring/glucose-panel').then((m) => ({ default: m.GlucosePanel })),
+  { ssr: false },
+)
+const LabTrendsCard = dynamic(
+  () => import('@/components/monitoring/lab-trends-card').then((m) => ({ default: m.LabTrendsCard })),
   { ssr: false },
 )
 const ScreeningHistoryTab = dynamic(
@@ -570,7 +575,7 @@ export default function MonitoringPage() {
       </Card>
 
       <Tabs defaultValue="alerts" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-lg p-1 lg:grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-lg p-1 lg:grid-cols-5">
           <TabsTrigger value="alerts" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <Bell className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
             <span className="truncate">{t('tabs.alerts')}</span>
@@ -578,6 +583,10 @@ export default function MonitoringPage() {
           <TabsTrigger value="glucose" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <Droplet className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
             <span className="truncate">{t('tabs.glucose')}</span>
+          </TabsTrigger>
+          <TabsTrigger value="labTrends" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
+            <FlaskConical className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
+            <span className="truncate">{t('tabs.labTrends')}</span>
           </TabsTrigger>
           <TabsTrigger value="screening" className="min-w-0 gap-2 data-[state=active]:shadow-sm">
             <ScanSearch className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
@@ -665,6 +674,10 @@ export default function MonitoringPage() {
 
         <TabsContent value="glucose" className="space-y-4">
           <GlucosePanel patientId={patientId} canWrite={user?.role === 'patient'} />
+        </TabsContent>
+
+        <TabsContent value="labTrends" className="space-y-4">
+          <LabTrendsCard patientId={patientId} />
         </TabsContent>
 
         <TabsContent value="screening" className="space-y-4">

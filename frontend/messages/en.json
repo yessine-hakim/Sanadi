@@ -330,7 +330,44 @@
       "screening": "Screening History",
       "alerts": "Alerts",
       "progression": "Progression",
-      "glucose": "Glucose"
+      "glucose": "Glucose",
+      "labTrends": "Lab trends"
+    },
+    "labTrends": {
+      "title": "Lab trends",
+      "description": "Results read from uploaded lab reports, shown in one unit per test.",
+      "loading": "Loading lab trends…",
+      "loadError": "Could not load lab trends.",
+      "retry": "Try again",
+      "pickPatient": "Choose a patient above to see lab trends.",
+      "emptyTitle": "No lab results yet",
+      "emptyHint": "Upload a lab report in Documents and the results will appear here.",
+      "skipped": "{count, plural, one {# result could not be read and is not shown.} other {# results could not be read and are not shown.}}",
+      "targetNote": "Targets are general guidance, not a diagnosis. Ask your care team what applies to you.",
+      "latest": "Latest",
+      "asOf": "As of {date}",
+      "chartAria": "{name}: {count, plural, one {# result} other {# results}}, from {low} to {high} {unit}. Latest {latest} {unit}.",
+      "analytes": {
+        "hba1c": "HbA1c",
+        "glucose": "Glucose",
+        "creatinine": "Creatinine",
+        "egfr": "eGFR",
+        "uacr": "Urine albumin/creatinine ratio (uACR)",
+        "ldl": "LDL cholesterol",
+        "hdl": "HDL cholesterol",
+        "total_cholesterol": "Total cholesterol",
+        "triglycerides": "Triglycerides"
+      },
+      "direction": {
+        "up": "Going up",
+        "down": "Going down",
+        "flat": "Steady"
+      },
+      "target": {
+        "within": "Within general target",
+        "above": "Above general target",
+        "below": "Below general target"
+      }
     }
   },
   "screening": {
