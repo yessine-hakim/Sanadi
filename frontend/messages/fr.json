@@ -182,7 +182,9 @@
     "loadingChart": "Chargement du graphique…",
     "failedToLoad": "Échec du chargement du tableau de bord",
     "noPatientEntries": "Aucune entrée pour l'instant. Cette liste affiche jusqu'à cinq patients assignés ayant au moins une évaluation des risques, les plus récents en premier.",
-    "lastScreening": "Dernier :"
+    "lastScreening": "Dernier :",
+    "glucoseInRange": "Dans la cible {pct} %",
+    "glucoseLowsWeek": "{count, plural, one {# hypoglycémie cette semaine} other {# hypoglycémies cette semaine}}"
   },
   "monitoring": {
     "title": "Surveillance & Analytiques",

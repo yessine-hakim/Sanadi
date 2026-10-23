@@ -182,7 +182,9 @@
     "loadingChart": "Loading chart…",
     "failedToLoad": "Failed to load dashboard",
     "noPatientEntries": "No entries yet. This list shows up to five assigned patients who have at least one risk assessment, newest first.",
-    "lastScreening": "Last:"
+    "lastScreening": "Last:",
+    "glucoseInRange": "In range {pct}%",
+    "glucoseLowsWeek": "{count, plural, one {# low this week} other {# lows this week}}"
   },
   "monitoring": {
     "title": "Monitoring & Analytics",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime
+from collections import defaultdict
+from datetime import datetime, timedelta
 
 import httpx
 from django.conf import settings
@@ -16,7 +17,8 @@ from audit.recording import record_scope_access
 from users.access import parse_int, resolve_patient_scope as _resolve_patient_scope
 from users.models import PatientCaregiverLink, User, UserRole
 from users.doctor_scope import patient_ids_for_doctor
-from monitoring.models import DiseaseProgression, HealthAlert, MonitoringLog, PatientLabResult, RiskAssessment, PatientMedication
+from monitoring.glucose import SEVERE_LOW, summarize
+from monitoring.models import DiseaseProgression, GlucoseReading, HealthAlert, MonitoringLog, PatientLabResult, RiskAssessment, PatientMedication
 from screening.models import ScreeningResult
 from documents.services.storage import create_download_payload
 
@@ -273,9 +275,19 @@ class DashboardOverviewView(APIView):
                 return "Moderate"
             return "Low"
 
+        listed = latest_assessments[:5]
+        now = timezone.now()
+        week_ago = now - timedelta(days=7)
+        readings: dict[int, list[tuple[datetime, int]]] = defaultdict(list)
+        for pid, at, mg_dl in GlucoseReading.objects.filter(
+            patient_id__in=[a.patient_id for a in listed], measured_at__gte=now - timedelta(days=14)
+        ).values_list("patient_id", "measured_at", "mg_dl"):
+            readings[pid].append((at, mg_dl))
+
         recent_patients = []
-        for item in latest_assessments[:5]:
+        for item in listed:
             p = item.patient
+            rows = readings[item.patient_id]
             display_name = ((p.get_full_name() or "").strip() or p.username)
             profile_picture_url = None
             if getattr(p, "profile_picture", None):
@@ -287,6 +299,8 @@ class DashboardOverviewView(APIView):
                 "risk_level": _tier_label(item.score),
                 "last_assessment": item.assessed_at.isoformat(),
                 "status": "Requires Follow-up" if item.score >= 0.55 else "Monitoring",
+                "glucose_pct_in_range": summarize([v for _, v in rows])["pct_in_range"],
+                "lows_7d": sum(1 for at, v in rows if at >= week_ago and v < SEVERE_LOW),
             })
 
         return Response(
