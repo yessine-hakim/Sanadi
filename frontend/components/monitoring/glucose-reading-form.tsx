@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,6 +36,7 @@ export function GlucoseReadingForm({
   const t = useTranslations('monitoring.glucose')
   const locale = useLocale()
   const formId = useId()
+  const timeRef = useRef<HTMLInputElement>(null)
   const add = useAddGlucose(patientId)
   const unitLabel = GLUCOSE_UNIT_LABEL[unit]
   const fmt = useMemo(() => {
@@ -73,7 +74,7 @@ export function GlucoseReadingForm({
       )
       return
     }
-    const when = resolveMeasuredAt(time)
+    const when = resolveMeasuredAt(time, timeRef.current?.validity.badInput ?? false)
     if (!when) {
       setFormError(t('form.errTime'))
       return
@@ -141,6 +142,7 @@ export function GlucoseReadingForm({
             <Label htmlFor={`${formId}-time`}>{t('form.time')}</Label>
             <Input
               id={`${formId}-time`}
+              ref={timeRef}
               type="datetime-local"
               value={time}
               onChange={(e) => setTime(e.target.value)}

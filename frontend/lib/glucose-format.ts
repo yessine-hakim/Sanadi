@@ -76,8 +76,12 @@ export const isFutureTime = (when: Date, now: Date = new Date()) =>
 
 export const GLUCOSE_UNIT_LABEL: Record<GlucoseUnit, string> = { mgdl: 'mg/dL', mmol: 'mmol/L' }
 
-/** Time to save a reading with: an empty field means "now" (read at submit, not at mount); null when the text is not a date. */
-export function resolveMeasuredAt(input: string, now: Date = new Date()): Date | null {
+/**
+ * Time to save a reading with: an empty field means "now" (read at submit, not at mount); null when the text is not a date.
+ * `badInput` is the input's validity.badInput: a half-filled datetime-local reports '' too, and must not mean "now".
+ */
+export function resolveMeasuredAt(input: string, badInput: boolean, now: Date = new Date()): Date | null {
+  if (badInput) return null
   if (!input) return now
   const when = new Date(input)
   return Number.isNaN(when.getTime()) ? null : when
