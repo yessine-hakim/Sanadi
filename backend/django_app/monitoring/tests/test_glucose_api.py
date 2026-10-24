@@ -22,7 +22,7 @@ from monitoring.api_schemas import (
     GlucoseReadingSerializer,
 )
 from monitoring.models import GlucoseReading
-from users.models import DoctorProfile, PatientProfile
+from users.models import DoctorProfile
 
 URL = "/api/v1/glucose"
 
@@ -91,41 +91,6 @@ class GlucoseWriteTests(TestCase):
             for body in ({"mg_dl": 110}, {"mg_dl": 54}, {"mg_dl": 50, "measured_at": old}):
                 self.assertEqual(client.post(URL, body, format="json").status_code, 201, body)
         delay.assert_not_called()
-
-    def test_delete_newest_fasting_restores_older_value_on_profile(self):
-        profile = PatientProfile.objects.create(user=self.patient)
-        now = timezone.now()
-        GlucoseReading.objects.create(
-            patient=self.patient, mg_dl=95, measured_at=now - timedelta(days=2), context="fasting"
-        )
-        newest = GlucoseReading.objects.create(
-            patient=self.patient, mg_dl=130, measured_at=now - timedelta(days=1), context="fasting"
-        )
-        client = _client(self.patient)
-        self.assertEqual(client.post(URL, {"mg_dl": 140, "context": "fasting"}, format="json").status_code, 201)
-        profile.refresh_from_db()
-        self.assertEqual(profile.blood_glucose_level, 140)
-        latest = GlucoseReading.objects.get(mg_dl=140)
-        self.assertEqual(client.delete(f"{URL}/{latest.pk}").status_code, 204)
-        profile.refresh_from_db()
-        self.assertEqual(profile.blood_glucose_level, 130)
-        self.assertEqual(client.delete(f"{URL}/{newest.pk}").status_code, 204)
-        profile.refresh_from_db()
-        self.assertEqual(profile.blood_glucose_level, 95)
-
-    def test_sync_error_does_not_fail_a_saved_reading(self):
-        with patch("monitoring.glucose_views.sync_profile", side_effect=RuntimeError("boom")):
-            res = _client(self.patient).post(URL, {"mg_dl": 110, "context": "fasting"}, format="json")
-        self.assertEqual(res.status_code, 201)
-        self.assertEqual(GlucoseReading.objects.count(), 1)
-
-    def test_sync_error_does_not_fail_a_delete(self):
-        row = GlucoseReading.objects.create(
-            patient=self.patient, mg_dl=100, measured_at=timezone.now(), context="fasting"
-        )
-        with patch("monitoring.glucose_views.sync_profile", side_effect=RuntimeError("boom")):
-            res = _client(self.patient).delete(f"{URL}/{row.pk}")
-        self.assertEqual(res.status_code, 204)
 
     def test_delete_other_patients_row_is_404(self):
         other = make_patient()
@@ -254,14 +219,6 @@ class GlucoseImportTests(TestCase):
         with patch("coordination.tasks.evaluate_task.delay") as delay, self.captureOnCommitCallbacks(execute=True):
             _upload(self.client_, _csv((timedelta(days=3), 50), (timedelta(hours=1), 90)))
         delay.assert_not_called()
-
-    def test_import_with_a_fasting_row_syncs_the_profile(self):
-        with patch("monitoring.glucose_views.sync_profile") as sync:
-            _upload(self.client_, _csv(*self.rows))
-            sync.assert_not_called()  # CSV rows are context "other"
-            with patch("monitoring.glucose_views.IMPORT_CONTEXT", GlucoseReading.Context.FASTING):
-                _upload(self.client_, _csv((timedelta(hours=5), 101)))
-        sync.assert_called_once_with(self.patient.pk, hba1c=False, deleted_mg_dl=None)
 
 
 class GlucoseListTests(TestCase):

@@ -1658,6 +1658,16 @@
                         },
                         "nullable": true
                     },
+                    "blood_glucose_context": {
+                        "type": "string"
+                    },
+                    "diabetes_diagnosed": {
+                        "type": "boolean"
+                    },
+                    "glycemic_values_updated_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "last_glucose": {
                         "type": "string",
                         "nullable": true

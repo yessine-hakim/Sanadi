@@ -1,10 +1,7 @@
 'use client'
 
 import {
-  Activity,
-  ArrowDown,
   ArrowRight,
-  ArrowUp,
   Bell,
   CircleDashed,
   Heart,
@@ -18,7 +15,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -26,6 +22,7 @@ import {
 } from 'recharts'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { tierStep } from '@/lib/ada-category'
 import type { DiseaseProgression } from '@/lib/monitoring-api'
 
 const TIER_COLOR: Record<string, string> = {
@@ -39,6 +36,8 @@ const TIER_LABEL: Record<string, string> = {
   high: 'HIGH',
   critical: 'CRITICAL',
 }
+
+const TIER_BY_STEP = ['LOW', 'HIGH', 'CRITICAL']
 
 const TREND_THEME: Record<
   string,
@@ -72,12 +71,6 @@ const TREND_THEME: Record<
     chartColor: 'hsl(var(--primary))',
     description: 'First assessment recorded — at least 2 are needed to establish a trend.',
   },
-}
-
-function formatDelta(value: number | null | undefined, asPct: boolean = true): string {
-  if (value === null || value === undefined) return '—'
-  const sign = value > 0 ? '+' : ''
-  return asPct ? `${sign}${(value * 100).toFixed(1)}%` : `${sign}${value.toFixed(2)}`
 }
 
 export function DiseaseProgressionTracker({
@@ -116,11 +109,12 @@ export function DiseaseProgressionTracker({
   const TrendIcon = trendTheme.Icon
   const last = data.assessments[data.assessments.length - 1]
 
-  // Build chart data — convert score to percent so the Y axis reads in %.
+  // The Y axis is the tier (Low, High, Critical) as steps; no scores are shown.
   const chartData = data.assessments.map((a, idx) => ({
     label: idx === data.assessments.length - 1 ? 'Latest' : a.relative_time,
-    pct: Math.round(a.score * 100),
+    step: tierStep(a.tier),
     tier: a.tier,
+    date: new Date(a.assessed_at).toLocaleDateString(),
   }))
 
   return (
@@ -152,21 +146,7 @@ export function DiseaseProgressionTracker({
 
           <div className="rounded-lg border bg-background/60 p-4">
             <p className="text-sm font-medium">{trendTheme.description}</p>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Risk score change (vs previous)</p>
-                <p
-                  className={`mt-0.5 text-base font-bold ${
-                    (data.recent_score_delta ?? data.delta_score ?? 0) > 0.05
-                      ? 'text-destructive'
-                      : (data.recent_score_delta ?? data.delta_score ?? 0) < -0.05
-                        ? 'text-health-success'
-                        : 'text-foreground'
-                  }`}
-                >
-                  {formatDelta(data.recent_score_delta ?? data.delta_score ?? null, true)}
-                </p>
-              </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">Tier escalations</p>
                 <p className="mt-0.5 text-base font-bold">{data.tier_escalations ?? 0}</p>
@@ -179,40 +159,31 @@ export function DiseaseProgressionTracker({
           </div>
         </div>
 
-        {/* Risk score timeline chart */}
+        {/* Tier timeline chart */}
         {chartData.length >= 2 ? (
           <div className="rounded-lg border bg-background p-4">
-            <p className="mb-2 text-sm font-medium">Risk score timeline</p>
+            <p className="mb-2 text-sm font-medium">Risk tier timeline</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 12, right: 16, left: -8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis dataKey="label" tick={{ fontSize: 10 }} className="text-muted-foreground" />
                   <YAxis
-                    domain={[0, 100]}
+                    type="number"
+                    domain={[0, 2]}
+                    ticks={[0, 1, 2]}
                     tick={{ fontSize: 11 }}
-                    tickFormatter={(v) => `${v}%`}
+                    tickFormatter={(v) => TIER_BY_STEP[v] ?? ''}
                     className="text-muted-foreground"
                   />
                   <Tooltip
                     contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                    formatter={(v) => [`${v}%`, 'Risk score']}
-                  />
-                  <ReferenceLine
-                    y={45}
-                    stroke="#ea580c"
-                    strokeDasharray="4 4"
-                    label={{ value: 'HIGH (45%)', position: 'right', fontSize: 10, fill: '#ea580c' }}
-                  />
-                  <ReferenceLine
-                    y={90}
-                    stroke="#dc2626"
-                    strokeDasharray="4 4"
-                    label={{ value: 'CRITICAL (90%)', position: 'right', fontSize: 10, fill: '#dc2626' }}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.date ?? ''}
+                    formatter={(_, __, item) => [TIER_LABEL[item.payload.tier] ?? item.payload.tier, 'Tier']}
                   />
                   <Line
-                    type="monotone"
-                    dataKey="pct"
+                    type="stepAfter"
+                    dataKey="step"
                     stroke={trendTheme.chartColor}
                     strokeWidth={3}
                     dot={{ r: 5, strokeWidth: 2, fill: 'white' }}
@@ -253,32 +224,6 @@ export function DiseaseProgressionTracker({
               </div>
             ) : null}
 
-            {data.confidence_evolution ? (
-              <div className="flex items-start gap-3">
-                <Activity className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted-foreground">AI confidence</p>
-                  <p className="mt-1 text-sm">
-                    {(data.confidence_evolution.first * 100).toFixed(0)}% →{' '}
-                    <span className="font-semibold">
-                      {(data.confidence_evolution.last * 100).toFixed(0)}%
-                    </span>{' '}
-                    <span
-                      className={`text-xs ${
-                        data.confidence_evolution.delta > 0
-                          ? 'text-health-success'
-                          : data.confidence_evolution.delta < 0
-                            ? 'text-destructive'
-                            : 'text-muted-foreground'
-                      }`}
-                    >
-                      ({formatDelta(data.confidence_evolution.delta, true)})
-                    </span>
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
             {data.modalities_evolution ? (
               <div className="flex items-start gap-3">
                 <Heart className="mt-0.5 h-4 w-4 text-muted-foreground" />
@@ -315,8 +260,8 @@ export function DiseaseProgressionTracker({
             >
               {TIER_LABEL[last.tier] ?? last.tier.toUpperCase()}
             </Badge>
-            Score {(last.score * 100).toFixed(1)}% · Confidence {(last.confidence * 100).toFixed(0)}% ·{' '}
-            {last.n_models_used} {last.n_models_used === 1 ? 'signal' : 'signals'} · {last.relative_time}
+            {last.n_models_used > 0 ? `${last.n_models_used} ${last.n_models_used === 1 ? 'signal' : 'signals'} · ` : ''}
+            {last.relative_time}
           </p>
         </div>
       </CardContent>

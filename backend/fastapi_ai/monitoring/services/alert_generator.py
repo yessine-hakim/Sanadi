@@ -20,43 +20,28 @@ _TIER_LABELS = {"low": "LOW", "high": "HIGH", "critical": "CRITICAL"}
 _GRADE_NAMES = ("No DR", "Mild NPDR", "Moderate NPDR", "Severe NPDR", "Proliferative DR")
 
 
-def _build_signals_summary(features: dict, dr_grade: int) -> str:
-    parts: list[str] = []
-    p_tab = features.get("p_tabular")
-    if p_tab is not None:
-        parts.append(
-            f"- Clinical profile (HbA1c, blood glucose, age, BMI): {float(p_tab) * 100:.0f}% diabetes risk"
-        )
-    p_dr = features.get("p_dr_v51")
-    if p_dr is not None:
-        if dr_grade > 0 and dr_grade < len(_GRADE_NAMES):
-            parts.append(
-                f"- Fundus scan: detected {_GRADE_NAMES[dr_grade]} (DR probability {float(p_dr) * 100:.0f}%)"
-            )
+def _build_signals_summary(fusion_result: dict) -> str:
+    """Category, its evidence, and any severe scan findings. No scores or percentages."""
+    category = str(fusion_result.get("category") or "insufficient").replace("_", " ")
+    parts = [f"- ADA glycemic category: {category}"]
+    evidence = fusion_result.get("evidence") or {}
+    if evidence:
+        parts.append(f"- Evidence behind the category: {json.dumps(evidence, default=str)}")
+    features = fusion_result.get("features", {}) or {}
+    dr_grade = int(fusion_result.get("dr_grade", 0))
+    if features.get("p_dr_v51") is not None:
+        if 0 < dr_grade < len(_GRADE_NAMES):
+            parts.append(f"- Fundus scan: detected {_GRADE_NAMES[dr_grade]}")
         else:
-            parts.append(f"- Fundus scan: no diabetic retinopathy detected ({float(p_dr) * 100:.0f}%)")
-    p_th = features.get("p_thermal")
-    if p_th is not None:
-        parts.append(f"- Thermal foot scan: {float(p_th) * 100:.0f}% diabetes signal")
-    p_to = features.get("p_tongue")
-    if p_to is not None:
-        parts.append(f"- Tongue scan: {float(p_to) * 100:.0f}% diabetes signal")
-    p_ul = features.get("p_ulcer")
-    if p_ul is not None:
-        parts.append(f"- Foot ulcer detection: {float(p_ul) * 100:.0f}%")
-    p_ca = features.get("p_cataract")
-    if p_ca is not None:
-        parts.append(f"- Cataract scan: {float(p_ca) * 100:.0f}%")
-    return "\n".join(parts) if parts else "- (only clinical profile available)"
+            parts.append("- Fundus scan: no diabetic retinopathy detected")
+    if features.get("p_ulcer") is not None and float(features["p_ulcer"]) >= 0.5:
+        parts.append("- Foot scan: possible ulcer detected")
+    if int(fusion_result.get("cataract_grade", 0)) > 0:
+        parts.append(f"- Cataract scan: grade {int(fusion_result['cataract_grade'])}")
+    return "\n".join(parts)
 
 
 def _build_prompt(new_tier: str, previous_tier: str | None, fusion_result: dict) -> str:
-    p_finale = float(fusion_result.get("p_finale", 0.0)) * 100
-    confidence = float(fusion_result.get("confidence_factor", 0.0)) * 100
-    n_models = int(fusion_result.get("n_models_used", 0))
-    features = fusion_result.get("features", {}) or {}
-    dr_grade = int(fusion_result.get("dr_grade", 0))
-    override_active = bool(fusion_result.get("override_active", False))
     override_reason = fusion_result.get("override_reason")
 
     if previous_tier is None:
@@ -68,22 +53,19 @@ def _build_prompt(new_tier: str, previous_tier: str | None, fusion_result: dict)
         else:
             transition = f"Tier just changed from {prev_up} to {new_tier}."
 
-    signals = _build_signals_summary(features, dr_grade)
+    signals = _build_signals_summary(fusion_result)
 
     extra = ""
-    if override_active and override_reason:
+    if override_reason:
         extra = f"\n- Clinical override triggered: {override_reason}"
 
-    return f"""You are a clinical AI assistant generating a patient-facing health alert about diabetes risk.
+    return f"""You are a clinical AI assistant generating a patient-facing health alert about diabetes risk. The tier comes from the patient's ADA glycemic category (rule-based). Do not quote any chance, odds or percentage of having diabetes.
 
 Generate ONE alert in English, plain-language, empathetic but factual. Address the patient directly using "you".
 
 CONTEXT:
 - New risk tier: {new_tier}
 - {transition}
-- AI fusion estimated diabetes probability: {p_finale:.1f}%
-- AI confidence: {confidence:.0f}%
-- Number of contributing models: {n_models}
 - Contributing signals:
 {signals}{extra}
 

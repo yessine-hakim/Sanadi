@@ -1,17 +1,17 @@
 """Sign-up, login, token refresh and logout. Tokens travel only in httpOnly cookies (access and
 refresh), never in the response body; register and login are throttled under the "auth" scope.
 
-Register creates the user and the role's profile in one transaction. For a patient it then pings FastAPI's
-internal refresh-tier route (X-Internal-Key) on a best-effort basis: signup succeeds even if FastAPI is
-down. Logout blacklists the refresh token and clears both cookies, and works without a valid session.
+Register creates the user and the role's profile in one transaction. For a patient it then stores the
+glycemic status and pings FastAPI's internal refresh-tier route (X-Internal-Key) on a best-effort basis:
+signup succeeds even if FastAPI is down. Logout blacklists the refresh token and clears both cookies, and works without a valid session.
 """
 import logging
 
-import httpx
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -19,50 +19,22 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from monitoring.glycemic_service import refresh_glycemic_status
 from users.models import CaregiverProfile, DoctorProfile, PatientProfile
 
 logger = logging.getLogger(__name__)
+
 User = get_user_model()
 
 _PATIENT_PROFILE_FIELDS = [
     "date_of_birth", "gender", "height_cm", "weight_kg",
     "hypertension", "heart_disease", "smoking_status",
     "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
+    "blood_glucose_context", "diabetes_diagnosed",
 ]
+_GLYCEMIC_VALUE_FIELDS = {"hba1c_level", "blood_glucose_level", "blood_glucose_context"}
 _DOCTOR_PROFILE_FIELDS    = ["specialization", "license_number", "hospital_affiliation"]
 _CAREGIVER_PROFILE_FIELDS = ["relationship", "is_professional"]
-
-
-def _trigger_fusion_refresh(patient_id: int) -> None:
-    """Best-effort call to FastAPI to refresh the patient's tier.
-
-    Failure is non-blocking: signup must succeed even if FastAPI is down or the
-    patient skipped required health fields (HbA1c/glucose) — the route returns
-    PATIENT_INCOMPLETE which we just log. Non-2xx responses and connection errors
-    are logged so they show up in the Django terminal (silent failures hid an
-    earlier schema-split bug where the new RiskAssessment was never created).
-    """
-    url = f"{settings.AI_SERVICE_URL}/monitoring/internal/refresh-tier/{patient_id}"
-    try:
-        response = httpx.post(url, headers={"X-Internal-Key": settings.INTERNAL_API_KEY}, timeout=20.0)
-    except Exception as exc:
-        logger.warning("Fusion refresh ping failed for patient %s: %s", patient_id, exc)
-        return
-
-    if response.status_code >= 400:
-        # Surface FastAPI errors (PATIENT_INCOMPLETE, model load failures, etc.)
-        # so silent regressions are visible in logs without blocking signup.
-        try:
-            body = response.json()
-        except Exception:
-            body = response.text
-        logger.warning(
-            "Fusion refresh returned %s for patient %s: %s",
-            response.status_code, patient_id, body,
-        )
-        return
-
-    logger.info("Fusion refresh succeeded for patient %s (HTTP %s)", patient_id, response.status_code)
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -128,12 +100,19 @@ class RegisterView(APIView):
         profile = profile_cls(data=profile_data)
         profile.is_valid(raise_exception=True)
 
+        extra = {}
+        if role == "patient" and _GLYCEMIC_VALUE_FIELDS & profile_data.keys():
+            extra["glycemic_values_updated_at"] = timezone.now()
+
         with transaction.atomic():
             user = serializer.save()
-            profile.save(user=user)
+            profile.save(user=user, **extra)
 
         if role == "patient":
-            _trigger_fusion_refresh(int(user.id))
+            try:  # the user and profile are committed: a status error must not make the client retry a signup
+                refresh_glycemic_status(int(user.id))
+            except Exception:
+                logger.exception("glycemic status refresh failed for patient %s", user.id)
 
         return Response(
             {"id": user.id, "username": user.username, "email": user.email, "role": user.role},

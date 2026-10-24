@@ -1,8 +1,8 @@
-"""Monitoring router — internal endpoint that triggers v11 fusion + persistence.
+"""Monitoring router — internal endpoint that derives the risk tier + persists it.
 
 NOT user-facing. Called by:
-- Django register view after a patient signup (tabular-only fusion)
-- FastAPI inference routes after persisting a new screening score (full fusion)
+- Django after a glycemic-status or profile change, and after patient signup
+- FastAPI inference routes after persisting a new screening score
 
 Protected by a shared X-Internal-Key header (see core.internal_auth) since these
 calls carry no user JWT. Do not expose this prefix through the public reverse
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/monitoring", tags=["monitoring"], dependencies=[Depe
 
 @router.post(
     "/internal/refresh-tier/{patient_id}",
-    summary="Run fusion v11 + persist RiskAssessment + HealthAlert (internal)",
+    summary="Derive the tier from the ADA category + persist RiskAssessment + HealthAlert (internal)",
 )
 def refresh_tier_for_patient(patient_id: int) -> dict:
     if patient_id <= 0:
@@ -37,11 +37,6 @@ def refresh_tier_for_patient(patient_id: int) -> dict:
     service = get_fusion_service()
     try:
         result = service.refresh_tier_for_patient(patient_id)
-    except FileNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
     except Exception as exc:
         logger.exception("Fusion refresh failed for patient %s", patient_id)
         raise HTTPException(
@@ -54,7 +49,7 @@ def refresh_tier_for_patient(patient_id: int) -> dict:
 
 @router.get(
     "/internal/preview-tier/{patient_id}",
-    summary="Run fusion v11 WITHOUT persisting (for debugging)",
+    summary="Derive the tier WITHOUT persisting (for debugging)",
 )
 def preview_tier_for_patient(patient_id: int) -> dict:
     if patient_id <= 0:
@@ -65,11 +60,6 @@ def preview_tier_for_patient(patient_id: int) -> dict:
     service = get_fusion_service()
     try:
         result = service.predict_for_patient(patient_id)
-    except FileNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
     except Exception as exc:
         logger.exception("Fusion preview failed for patient %s", patient_id)
         raise HTTPException(

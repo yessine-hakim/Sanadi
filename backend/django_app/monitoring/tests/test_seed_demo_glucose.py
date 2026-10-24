@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
@@ -9,7 +8,7 @@ from coordination.detectors import detect_glucose_high
 from coordination.tests.factories import make_patient
 from monitoring.glucose import summarize
 from monitoring.labs import build_trends
-from monitoring.models import GlucoseReading, PatientLabResult
+from monitoring.models import GlucoseReading, GlycemicStatus, PatientLabResult
 
 
 def trend(patient, analyte):
@@ -66,12 +65,14 @@ class SeedDemoGlucoseTests(TestCase):
         call_command("seed_demo_glucose")
         self.assertEqual(GlucoseReading.objects.filter(patient=self.p1, source="manual").count(), 1)
 
-    def test_profile_is_created_and_synced(self):
+    def test_profile_is_created(self):
         call_command("seed_demo_glucose")
-        profile = self.p3.patient_profile
-        newest = max(PatientLabResult.objects.filter(patient=self.p3, test_name__icontains="hba1c"), key=lambda r: r.observed_at)
-        self.assertEqual(profile.hba1c_level, Decimal(str(newest.numeric_value)))
-        self.assertEqual(profile.diabetes_type, "Type 2")
+        self.assertEqual(self.p3.patient_profile.diabetes_type, "Type 2")
+
+    def test_each_patient_gets_a_glycemic_status_row(self):
+        call_command("seed_demo_glucose")
+        for patient in (self.p1, self.p2, self.p3):
+            self.assertTrue(GlycemicStatus.objects.filter(patient=patient).exists(), patient.username)
 
     def test_missing_users_raise(self):
         self.p2.delete()

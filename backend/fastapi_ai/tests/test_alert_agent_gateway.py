@@ -9,7 +9,7 @@ import pytest
 from core import llm
 from monitoring.services.alert_generator import generate_alert_with_llm
 
-_FUSION = {"p_finale": 0.8, "confidence_factor": 0.9, "n_models_used": 2, "features": {}, "dr_grade": 0}
+_FUSION = {"category": "diabetes_confirmed", "evidence": {}, "features": {}, "dr_grade": 0}
 _ALERT = {"title": "Risk is HIGH", "explanation": "Because.", "next_steps": ["See a doctor", "Log glucose"]}
 
 
@@ -63,3 +63,14 @@ def test_alert_forwards_user_id(monkeypatch):
     generate_alert_with_llm("HIGH", None, _FUSION, user_id=42)
 
     assert calls[0]["user_id"] == 42
+
+
+def test_alert_prompt_describes_category_not_probability(monkeypatch):
+    calls = []
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append(a) or _result(json.dumps(_ALERT)))
+
+    generate_alert_with_llm("HIGH", "LOW", _FUSION)
+
+    prompt = calls[0][1][0]["content"]
+    assert "diabetes confirmed" in prompt and "Tier just changed from LOW to HIGH" in prompt
+    assert "P(diabetes)" not in prompt and "%" not in prompt

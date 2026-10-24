@@ -14,10 +14,10 @@ class MonitoringLog(models.Model):
 
 class RiskAssessment(models.Model):
     class Tier(models.TextChoices):
-        # Sanadi fusion v11 outputs only 3 tiers: LOW / HIGH / CRITICAL.
-        # MODERATE was removed because the late_fusion_robust predictor never
-        # emits it (cf. TIER_RANK in sanadi_predictor.py) and clinical guidelines
-        # (ADA 2024) align on a 3-level decision: monitor / refer / urgent.
+        # The tier is derived from the ADA glycemic category plus image overrides
+        # (FastAPI monitoring/services/tier.py): LOW / HIGH / CRITICAL only.
+        # MODERATE was removed because nothing emits it and the decision is 3-level:
+        # monitor / refer / urgent.
         LOW = "low", "Low"
         HIGH = "high", "High"
         CRITICAL = "critical", "Critical"
@@ -214,3 +214,13 @@ class GlucoseReading(models.Model):
 
     def __str__(self) -> str:
         return f"{self.mg_dl} mg/dL for patient {self.patient_id} at {self.measured_at}"
+
+
+class GlycemicStatus(models.Model):
+    """The patient's ADA glycemic category, stored on refresh events for FastAPI's risk fusion to read."""
+
+    patient = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="glycemic_status")
+    category = models.CharField(max_length=32)  # "diabetes_unconfirmed" is 20 characters
+    tier = models.CharField(max_length=8)
+    evidence = models.JSONField(default=dict)
+    computed_at = models.DateTimeField()

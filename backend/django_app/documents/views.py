@@ -9,6 +9,7 @@ from consent.permissions import HasAIConsent
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.http import FileResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from uuid import uuid4
@@ -18,6 +19,7 @@ from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
 from core.ai_tasks import enqueue_after_commit
+from monitoring.glycemic_service import refresh_glycemic_status
 from .services.pipeline import UploadRejected, store_upload
 from .tasks import process_upload
 from .services.storage import create_download_payload
@@ -56,6 +58,11 @@ class MeView(APIView):
                     "blood_glucose_level": p.blood_glucose_level,
                     "diabetes_type":       p.diabetes_type,
                     "allergies":           p.allergies,
+                    "blood_glucose_context": p.blood_glucose_context,
+                    "diabetes_diagnosed":  p.diabetes_diagnosed,
+                    "glycemic_values_updated_at": (
+                        p.glycemic_values_updated_at.isoformat() if p.glycemic_values_updated_at else None
+                    ),
                     "last_glucose":        f"{p.blood_glucose_level} mg/dL" if p.blood_glucose_level else None,
                     "carb_limit_per_meal_g": 60,
                 })
@@ -80,7 +87,7 @@ class MeView(APIView):
     def patch(self, request):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from django.db import IntegrityError
-        from users.models import PatientProfile
+        from users.models import GlucoseContext, PatientProfile
 
         u = request.user
         data = request.data
@@ -123,13 +130,21 @@ class MeView(APIView):
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",
                 "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
+                "blood_glucose_context", "diabetes_diagnosed",
             ]
+            if data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
+                return Response(
+                    {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             profile_nullable = {
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",
                 "hba1c_level", "blood_glucose_level",
             }
             profile, _ = PatientProfile.objects.get_or_create(user=u)
+            glycemic_values = ("hba1c_level", "blood_glucose_level", "blood_glucose_context")
+            before = {f: getattr(profile, f) for f in (*glycemic_values, "diabetes_diagnosed")}
             profile_changes: list[str] = []
             for field in profile_updatable:
                 if field not in data:
@@ -142,11 +157,27 @@ class MeView(APIView):
                         continue
                     setattr(profile, field, val)
                 profile_changes.append(field)
+            try:
+                # the profile page resends the whole form ("6.10" for 6.1): compare as model values, so a resave
+                # neither re-dates the values nor refreshes the status
+                changed = {
+                    f for f, old in before.items() if PatientProfile._meta.get_field(f).to_python(getattr(profile, f)) != old
+                }
+            except DjangoValidationError as exc:
+                return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            if changed & set(glycemic_values):
+                profile.glycemic_values_updated_at = timezone.now()
+                profile_changes.append("glycemic_values_updated_at")
             if profile_changes:
                 try:
                     profile.save(update_fields=profile_changes)
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+                if changed:
+                    try:  # the profile is already saved: a status error must not turn the request into a 500
+                        refresh_glycemic_status(int(u.pk))
+                    except Exception:
+                        logger.exception("glycemic status refresh failed for patient %s", u.pk)
 
         return self.get(request)
 

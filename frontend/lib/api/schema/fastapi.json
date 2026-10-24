@@ -3296,7 +3296,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Run fusion v11 WITHOUT persisting (for debugging)",
+        "summary": "Derive the tier WITHOUT persisting (for debugging)",
         "tags": [
           "monitoring"
         ]
@@ -3356,7 +3356,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Run fusion v11 + persist RiskAssessment + HealthAlert (internal)",
+        "summary": "Derive the tier from the ADA category + persist RiskAssessment + HealthAlert (internal)",
         "tags": [
           "monitoring"
         ]

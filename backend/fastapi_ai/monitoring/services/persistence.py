@@ -1,13 +1,12 @@
 """DB I/O for the monitoring axis (Supabase via shared psycopg pool).
 
-Reads patient health data + latest screening scores; writes RiskAssessment +
+Reads the glycemic status + latest screening scores; writes RiskAssessment +
 HealthAlert. All functions return None / empty on DB failures (graceful).
 """
 from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from core.db import get_connection_pool
@@ -36,23 +35,9 @@ def _trim_screening_metadata_blobs(metadata: dict) -> dict:
     return out
 
 
-# ─── Encoding tables matching the LightGBM training (Kaggle vocab) ───────────
-# sklearn LabelEncoder sorts alphabetically on the unique input strings.
-SMOKING_ENCODING = {
-    "No Info": 0,
-    "current": 1,
-    "ever": 2,
-    "former": 3,
-    "never": 4,
-    "not current": 5,
-}
-
-GENDER_ENCODING = {"Male": 0, "Female": 1}
-
-
 # ─── Modality ↔ fusion-feature key mapping ───────────────────────────────────
 # Maps screening_screeningresult.modality (Django enum) to the dict key
-# expected by sanadi_predictor.late_fusion_robust().
+# used by the tier derivation and the alert text.
 MODALITY_TO_FEATURE = {
     "retinopathy": "p_dr_v51",
     "infrared":    "p_thermal",
@@ -60,99 +45,6 @@ MODALITY_TO_FEATURE = {
     "foot_ulcer":  "p_ulcer",
     "cataract":    "p_cataract",
 }
-
-
-@dataclass
-class PatientHealthData:
-    """LightGBM-ready feature dict (encoded values)."""
-    age: int
-    bmi: float
-    HbA1c_level: float
-    blood_glucose_level: int
-    hypertension: int
-    heart_disease: int
-    gender_enc: int
-    smoking_enc: int
-
-    def to_lgb_dict(self) -> dict:
-        return {
-            "age": self.age,
-            "bmi": self.bmi,
-            "HbA1c_level": self.HbA1c_level,
-            "blood_glucose_level": self.blood_glucose_level,
-            "hypertension": self.hypertension,
-            "heart_disease": self.heart_disease,
-            "gender_enc": self.gender_enc,
-            "smoking_enc": self.smoking_enc,
-        }
-
-
-def _compute_age(date_of_birth) -> int | None:
-    if date_of_birth is None:
-        return None
-    today = datetime.now().date()
-    return (
-        today.year - date_of_birth.year
-        - ((today.month, today.day) < (date_of_birth.month, date_of_birth.day))
-    )
-
-
-def _compute_bmi(height_cm, weight_kg) -> float | None:
-    if height_cm is None or weight_kg is None or float(height_cm) <= 0:
-        return None
-    h_m = float(height_cm) / 100.0
-    return round(float(weight_kg) / (h_m * h_m), 2)
-
-
-def fetch_patient_health_data(user_id: int) -> PatientHealthData | None:
-    """Read 9 health fields from users_patientprofile (linked to users_user via
-    user_id), convert to LightGBM-ready data.
-
-    Returns None if patient is missing the 3 fields the fusion treats as required:
-    age (date_of_birth), HbA1c_level, blood_glucose_level.
-    """
-    pool = get_connection_pool()
-    if pool is None:
-        logger.warning("Cannot fetch patient health data: DB pool unavailable")
-        return None
-
-    with pool.connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT date_of_birth, gender, height_cm, weight_kg,
-                   hypertension, heart_disease, smoking_status,
-                   hba1c_level, blood_glucose_level
-              FROM users_patientprofile
-             WHERE user_id = %s
-            """,
-            (user_id,),
-        )
-        row = cur.fetchone()
-
-    if not row:
-        return None
-
-    (dob, gender, height_cm, weight_kg, hypertension, heart_disease,
-     smoking_status, hba1c, glucose) = row
-
-    age = _compute_age(dob)
-    bmi = _compute_bmi(height_cm, weight_kg)
-
-    if age is None or hba1c is None or glucose is None:
-        logger.info("Patient %s missing required health fields (age/hba1c/glucose)", user_id)
-        return None
-
-    return PatientHealthData(
-        age=int(age),
-        # Sane physiological default if patient skipped height/weight at signup.
-        bmi=float(bmi) if bmi is not None else 25.0,
-        HbA1c_level=float(hba1c),
-        blood_glucose_level=int(glucose),
-        hypertension=1 if hypertension else 0,
-        heart_disease=1 if heart_disease else 0,
-        gender_enc=GENDER_ENCODING.get(gender or "", 0),
-        smoking_enc=SMOKING_ENCODING.get(smoking_status or "", 0),
-    )
 
 
 def fetch_latest_screening_scores(user_id: int) -> dict[str, dict]:
@@ -270,6 +162,44 @@ def merge_latest_screening_metadata(
     return updated
 
 
+def fetch_glycemic_status(user_id: int) -> dict | None:
+    """Django-owned ADA status row (category, tier, evidence); None when the patient has none yet."""
+    pool = get_connection_pool()
+    if pool is None:
+        return None
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT category, tier, evidence FROM monitoring_glycemicstatus WHERE patient_id = %s",
+            (user_id,),
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    return {"category": row[0], "tier": row[1], "evidence": row[2] if isinstance(row[2], dict) else {}}
+
+
+_TIER_SCORE = {"low": 0.1, "high": 0.6, "critical": 0.95}
+
+
+def _risk_assessment_values(fusion_result: dict) -> tuple[str, float, float, dict]:
+    """Row values for monitoring_riskassessment: (tier, score, confidence, drivers)."""
+    # Django RiskAssessment.Tier choices use lowercase values.
+    tier = (fusion_result.get("tier") or "low").lower()
+    category = fusion_result.get("category") or "insufficient"
+    score = _TIER_SCORE.get(tier, 0.1)
+    confidence = 0.0 if category == "insufficient" else 1.0
+
+    drivers = {
+        "category": category,
+        "reasons": fusion_result.get("reasons", []),
+        "recommendation": fusion_result.get("recommendation"),
+        "override_reason": fusion_result.get("override_reason"),
+        "evidence": fusion_result.get("evidence", {}),
+        "n_models_used": 0,  # no model is involved any more; kept for older readers
+    }
+    return tier, score, confidence, drivers
+
+
 def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
     """Insert a RiskAssessment row. Returns the new id or None on failure/error."""
     if fusion_result.get("error"):
@@ -281,23 +211,7 @@ def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
         logger.warning("Cannot persist RiskAssessment for patient %s: pool unavailable", user_id)
         return None
 
-    # Django RiskAssessment.Tier choices use lowercase values.
-    tier = (fusion_result.get("tier") or "low").lower()
-    score = float(fusion_result.get("p_finale", 0.0))
-    confidence = float(fusion_result.get("confidence_factor", 0.5))
-
-    drivers = {
-        "reasons": fusion_result.get("reasons", []),
-        "recommendation": fusion_result.get("recommendation"),
-        "contributions": fusion_result.get("contributions", {}),
-        "n_models_used": fusion_result.get("n_models_used", 0),
-        "override_active": fusion_result.get("override_active", False),
-        "override_reason": fusion_result.get("override_reason"),
-        "asymmetry_filtered": fusion_result.get("asymmetry_filtered", []),
-        "features": fusion_result.get("features", {}),
-        "dr_grade": fusion_result.get("dr_grade", 0),
-        "dr_confidence": fusion_result.get("dr_confidence", 0.0),
-    }
+    tier, score, confidence, drivers = _risk_assessment_values(fusion_result)
 
     now = datetime.now(timezone.utc)
     with pool.connection() as conn, conn.cursor() as cur:
@@ -351,6 +265,10 @@ def fetch_previous_tier(user_id: int, exclude_assessment_id: int | None = None) 
     return str(row[0]).lower() if row else None
 
 
+def _category_label(category: str | None) -> str:
+    return (category or "insufficient").replace("_", " ")
+
+
 def _build_alert_content(
     new_tier: str, previous_tier: str | None, fusion_result: dict
 ) -> tuple[str, str]:
@@ -378,44 +296,26 @@ def _build_alert_content(
         title = f"Risk reassessed: still {new_tier}"
 
     # ── Body : explanation + next steps ────────────────────────────────────
-    p_finale_pct = float(fusion_result.get("p_finale", 0.0)) * 100
-    confidence_pct = float(fusion_result.get("confidence_factor", 0.0)) * 100
     features = fusion_result.get("features", {}) or {}
     dr_grade = int(fusion_result.get("dr_grade", 0))
 
     lines = [
-        f"AI fusion estimated diabetes probability at {p_finale_pct:.1f}% "
-        f"(confidence {confidence_pct:.0f}%).",
+        f"Your ADA glycemic category is {_category_label(fusion_result.get('category'))}.",
         "",
         "Why:",
     ]
+    lines += [f"- {r}." for r in fusion_result.get("reasons", [])]
 
-    p_tab = features.get("p_tabular")
-    if p_tab is not None:
-        lines.append(
-            f"- Clinical profile (HbA1c, blood glucose, age, BMI): {float(p_tab) * 100:.0f}% diabetes risk."
-        )
-    p_dr = features.get("p_dr_v51")
-    if p_dr is not None and dr_grade > 0:
-        grade_label = _GRADE_NAMES[dr_grade] if dr_grade < len(_GRADE_NAMES) else f"grade {dr_grade}"
-        lines.append(f"- Fundus scan detected {grade_label}.")
-    elif p_dr is not None:
-        lines.append("- Fundus scan analysed; no diabetic retinopathy detected.")
-    p_th = features.get("p_thermal")
-    if p_th is not None:
-        lines.append(f"- Thermal foot scan diabetes signal: {float(p_th) * 100:.0f}%.")
-    p_to = features.get("p_tongue")
-    if p_to is not None:
-        lines.append(f"- Tongue scan diabetes signal: {float(p_to) * 100:.0f}%.")
-    p_ul = features.get("p_ulcer")
-    if p_ul is not None:
-        lines.append(f"- Foot ulcer detection signal: {float(p_ul) * 100:.0f}%.")
-    p_ca = features.get("p_cataract")
-    if p_ca is not None:
-        lines.append(f"- Cataract detection signal: {float(p_ca) * 100:.0f}%.")
-
-    if fusion_result.get("override_active"):
-        lines.append(f"- Clinical override: {fusion_result.get('override_reason', 'severe finding')}.")
+    if features.get("p_dr_v51") is not None:
+        if dr_grade > 0:
+            grade_label = _GRADE_NAMES[dr_grade] if dr_grade < len(_GRADE_NAMES) else f"grade {dr_grade}"
+            lines.append(f"- Fundus scan detected {grade_label}.")
+        else:
+            lines.append("- Fundus scan analysed; no diabetic retinopathy detected.")
+    if features.get("p_ulcer") is not None and float(features["p_ulcer"]) >= 0.5:
+        lines.append("- Foot scan detected a possible ulcer.")
+    if int(fusion_result.get("cataract_grade", 0)) > 0:
+        lines.append(f"- Cataract scan detected grade {int(fusion_result['cataract_grade'])}.")
 
     lines.append("")
     lines.append("Next steps:")

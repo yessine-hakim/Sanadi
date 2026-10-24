@@ -71,7 +71,7 @@ class DoctorVerificationTests(TestCase):
             "username": "sneaky", "email": "s@example.com", "password": "correct-horse-battery-9",
             "role": "doctor", "license_number": "X1", "is_verified": True,
         }
-        with patch("core.auth_views.httpx.post"):
+        with patch("monitoring.risk_refresh.httpx.post"):
             response = self.client.post("/api/auth/register/", payload, content_type="application/json")
         self.assertEqual(response.status_code, 201)
         self.assertFalse(DoctorProfile.objects.get(user__username="sneaky").is_verified)

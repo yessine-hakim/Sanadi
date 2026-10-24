@@ -11,8 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from documents.models import MedicalDocument
+from monitoring.glycemic_service import update_glycemic_status
 from monitoring.models import GlucoseReading, PatientLabResult
-from monitoring.sync import sync_profile
 from users.models import PatientProfile, User
 
 DAYS = 30
@@ -115,5 +115,5 @@ class Command(BaseCommand):
                     batch_size=1000,
                 )
                 PatientProfile.objects.get_or_create(user=user)  # diabetes_type defaults to type 2
-                sync_profile(user.pk)
+                update_glycemic_status(user.pk)  # the row FastAPI reads; no ping
         self.stdout.write(f"Seeded demo glucose and labs: {sum(len(r) for r in readings.values())} readings, 3 patients.")

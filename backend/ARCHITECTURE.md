@@ -25,7 +25,7 @@ flowchart LR
 ```
 
 - **`django_app`** — identity, RBAC, relational data, document/OCR orchestration, admin. The system of record for user-owned data (profiles, links, documents, plans).
-- **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring risk fusion, psychology chat, nutrition/wellness generation, and the wording of care-coordination messages.
+- **`fastapi_ai`** — AI and ML inference: OCR extraction, screening models, monitoring tier derivation, psychology chat, nutrition/wellness generation, and the wording of care-coordination messages.
 - **PostgreSQL** — one physical database (the `db` service in `docker-compose.yml` for local development). Django owns migrations for every table; FastAPI connects with its own lazy `psycopg_pool` (`fastapi_ai/core/db.py`) and both reads and writes some of those same tables directly (see [§6](#6-monitoring-risk-fusion--alerts) and [§7](#7-shared-database-contract-tests)) — there is no ORM or schema boundary between the two services beyond convention.
 - Django reaches FastAPI over HTTP via `AI_SERVICE_URL` (defaults to `http://127.0.0.1:8001` locally, `http://fastapi_ai:8001` in Docker Compose). FastAPI never calls back into Django.
 
@@ -73,7 +73,7 @@ Auth is entirely Django's: `rest_framework_simplejwt`, with a custom cookie-base
 |---|---|
 | `extraction` | OCR + structured extraction pipeline — see [OCR Architecture.md](OCR%20Architecture.md) |
 | `screening` | Tongue and cataract inference models |
-| `monitoring` | Multi-model risk fusion (`fusion_v11`) → `RiskAssessment`/`HealthAlert` writes |
+| `monitoring` | Risk tier from the ADA category plus image overrides → `RiskAssessment`/`HealthAlert` writes |
 | `psychology` | Chat, emotion assessment, knowledge base and patient memory in pgvector — see [Psychology Architecture.md](Psychology%20Architecture.md) |
 | `nutrition` / `wellness` | Vision-based food analysis, weekly plan generation — see [Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) |
 | `clinic` | Retinopathy and other clinic-facing inference |
@@ -117,13 +117,13 @@ Full pipeline detail, prompts, and evaluation harness: [OCR Architecture.md](OCR
 
 ## 5. Screening models
 
-`fastapi_ai/screening/` runs two independent, non-invasive screening models, each behind its own service module: `tongue_pt_service.py` and `cataract_pt_service.py` (PyTorch vision models). Django's `screening` app only persists requests/results — inference always happens in FastAPI. Results feed into the monitoring fusion layer (§6) as one of several signal sources.
+`fastapi_ai/screening/` runs two independent, non-invasive screening models, each behind its own service module: `tongue_pt_service.py` and `cataract_pt_service.py` (PyTorch vision models). Django's `screening` app only persists requests/results — inference always happens in FastAPI. Results feed into the monitoring tier derivation (§6), where severe findings can raise the tier.
 
 ---
 
 ## 6. Monitoring: risk fusion & alerts
 
-`fastapi_ai/monitoring/services/fusion_service.py` loads `monitoring/fusion_v11/sanadi_predictor.py` (a multi-model late-fusion predictor: 7 underlying models, configured via `sanadi_config.json`, contract in `sanadi_api_schema.json` — see [fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md)) to combine screening + clinical signals into a risk tier.
+Django decides the ADA glycemic category (`django_app/monitoring/glycemic.py`, ADA 2026 bands, 365-day window, lab-sourced confirmation) from the profile and lab tests, and stores it in `monitoring_glycemicstatus`. `fastapi_ai/monitoring/services/fusion_service.py` reads that row plus the latest screening scores, and `monitoring/services/tier.py` maps the category to an urgency tier (low / high / critical) with rules: a severe DR, cataract or foot-ulcer finding can raise it, and nothing lowers it. No model is involved: the LightGBM tabular diabetes model and the late-fusion predictor are retired, and the UI never shows a percentage of diabetes.
 
 `monitoring/services/persistence.py` then writes `RiskAssessment` and `HealthAlert` rows **directly into Postgres from FastAPI**, via the shared `psycopg` pool — not through Django's ORM or REST API. This is the one deliberate exception to "Django owns writes": it's fast and simple today, but a Django migration touching these tables could break FastAPI's raw SQL, so `backend/contract_tests/` plans every literal SQL statement in FastAPI against the migrated schema in CI (`make contract` locally).
 
@@ -207,5 +207,5 @@ The frontend's API types are generated, not hand-written. `make api-schema` writ
 - [Psychology Architecture.md](Psychology%20Architecture.md) — chat, emotion models, pgvector knowledge base and memory
 - [fastapi_ai/wellness/Weekly Wellness Plan Architecture.md](fastapi_ai/wellness/Weekly%20Wellness%20Plan%20Architecture.md) — nutrition/wellness generation
 - [fastapi_ai/agent/agent_architecture.md](fastapi_ai/agent/agent_architecture.md) — care-coordination compose endpoint
-- [fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md](fastapi_ai/monitoring/fusion_v11/README_DEPLOYMENT.md) — risk fusion model package
+- [docs/superpowers/specs/2026-10-24-ada-glycemic-category-design.md](../docs/superpowers/specs/2026-10-24-ada-glycemic-category-design.md) — ADA glycemic category and tier derivation
 - [README.md](README.md) — Docker/local run instructions

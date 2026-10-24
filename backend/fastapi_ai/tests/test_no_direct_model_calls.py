@@ -93,6 +93,7 @@ HYGIENE_EXEMPT = {
     "backend/fastapi_ai/tests/test_no_direct_model_calls.py",  # this file spells the terms
     "backend/django_app/users/migrations/0008_drop_kids_artifacts.py",  # drops the kids_kids* tables
     "backend/django_app/users/tests/test_drop_kids_artifacts.py",
+    "backend/django_app/users/migrations/0009_glycemic_profile_fields.py",  # depends on the migration that dropped the kids tables
 }
 GROQ_EXEMPT = {  # the legacy NUTRITION_YOLO_BACKEND=groq_only alias and its test
     "backend/fastapi_ai/nutrition/pipeline_nutrition.py",

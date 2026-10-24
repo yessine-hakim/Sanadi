@@ -18,10 +18,16 @@ class RegisterTests(TestCase):
     def _register(self, **overrides):
         payload = {"username": "newpat", "email": "p@example.com", "password": _PASSWORD, "role": "patient"}
         payload.update(overrides)
-        with patch("core.auth_views.httpx.post") as post:
+        with patch("monitoring.risk_refresh.httpx.post") as post, self.captureOnCommitCallbacks(execute=True):
             post.return_value.status_code = 200
             response = self.client.post("/api/auth/register/", payload, content_type="application/json")
         return response, post
+
+    def test_status_error_does_not_fail_a_saved_signup(self) -> None:
+        with patch("core.auth_views.refresh_glycemic_status", side_effect=RuntimeError("boom")):
+            response, _ = self._register(hba1c_level="6.5")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(PatientProfile.objects.filter(user__username="newpat").exists())
 
     def test_valid_patient_creates_user_and_profile(self) -> None:
         response, _ = self._register(hba1c_level="6.5", blood_glucose_level=110)

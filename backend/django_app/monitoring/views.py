@@ -19,6 +19,7 @@ from users.access import parse_int, resolve_patient_scope as _resolve_patient_sc
 from users.models import PatientCaregiverLink, User, UserRole
 from users.doctor_scope import patient_ids_for_doctor
 from monitoring.glucose import SEVERE_LOW, summarize
+from monitoring.glycemic_service import current_status, update_glycemic_status
 from monitoring.models import DiseaseProgression, GlucoseReading, HealthAlert, MonitoringLog, PatientLabResult, RiskAssessment, PatientMedication
 from screening.models import ScreeningResult
 from documents.services.storage import create_download_payload
@@ -477,6 +478,24 @@ _MODALITY_LABELS = {
     "fusion": "Fusion",
 }
 
+_AI_SIGNAL_LABELS = {
+    "tongue": "Tongue screening",
+    "retinopathy": "Retinopathy (eye photo)",
+    "infrared": "Thermal foot screening",
+    "foot_ulcer": "Foot ulcer screening",
+    "cataract": "Cataract screening",
+    "voice": "Voice screening",
+    "fusion": "Voice and tongue screening",
+}
+_ADA_NEXT_STEP = {
+    "insufficient": "add_tests",
+    "normal": "retest_3_years",
+    "prediabetes": "retest_yearly",
+    "diabetes_unconfirmed": "repeat_and_see_clinician",
+    "diabetes_confirmed": "see_clinician",
+    "known_diabetes": "known_diabetes",
+}
+
 
 def _trend_label(current_score: float, previous_score: float | None, threshold: float = 0.10) -> str:
     """Symmetric numeric trend (used for Risk Stratification + most modalities)."""
@@ -499,8 +518,9 @@ class MonitoringRiskStratificationView(APIView):
         patient_ids, error = _resolve_patient_scope(request.user, request.query_params.get("patient_id"))
         if error is not None:
             return error
+        empty = {"ada": None, "ai": {"signals": []}, "current": None, "previous": None, "trend": "first"}
         if not patient_ids:
-            return Response({"current": None, "previous": None})
+            return Response(empty)
 
         # Patient role: their own latest. Doctor/caregiver with no patient_id: latest assessed across scope.
         qs = (
@@ -510,46 +530,59 @@ class MonitoringRiskStratificationView(APIView):
             .order_by("-assessed_at", "-created_at")
         )
         rows = list(qs[:2])
-        if not rows:
-            return Response({"current": None, "previous": None})
-
-        current = rows[0]
+        current = rows[0] if rows else None
         previous = rows[1] if len(rows) > 1 else None
 
+        # The block's subject: the latest assessment's patient, else the only patient in scope.
+        subject = current.patient_id if current else (patient_ids[0] if len(patient_ids) == 1 else None)
+        if subject is None:
+            return Response(empty)
+
+        ada = current_status(int(subject))
+        near = ada["category"] == "prediabetes" and ada["near_cutoff"]
+        ada["next_step_key"] = "retest_3_to_6_months" if near else _ADA_NEXT_STEP[ada["category"]]
+
+        latest: dict[str, ScreeningResult] = {}
+        for r in ScreeningResult.objects.filter(patient_id=subject).order_by("-captured_at", "-created_at"):
+            latest.setdefault(r.modality, r)
+        signals = sorted(
+            (
+                {
+                    "modality": m,
+                    "label": _AI_SIGNAL_LABELS.get(m, m.replace("_", " ").title()),
+                    "score": float(r.score),
+                    "risk_label": r.risk_label,
+                    "captured_at": r.captured_at.isoformat(),
+                }
+                for m, r in latest.items()
+            ),
+            key=lambda s: s["label"],
+        )
+
+        response = {"ada": ada, "ai": {"signals": signals}, "current": None, "previous": None, "trend": "first"}
+        if current is None:
+            return Response(response)
+
         drivers = current.drivers if isinstance(current.drivers, dict) else {}
-        recommendation = drivers.get("recommendation") or "No recommendation available."
-        n_models_used = drivers.get("n_models_used", 0)
         reasons = drivers.get("reasons") or []
         if not isinstance(reasons, list):
             reasons = []
-        override_reason = drivers.get("override_reason")
-
-        trend = _trend_label(float(current.score), float(previous.score) if previous else None)
-        delta_score = float(current.score) - float(previous.score) if previous else None
-
-        return Response({
-            "current": {
-                "id": current.id,
-                "patient_id": int(current.patient_id),
-                "patient_username": current.patient.username,
-                "tier": current.tier,
-                "score": float(current.score),
-                "confidence": float(current.confidence),
-                "recommendation": recommendation,
-                "reasons": [str(r) for r in reasons],
-                "override_reason": override_reason,
-                "n_models_used": int(n_models_used) if isinstance(n_models_used, int) else 0,
-                "assessed_at": current.assessed_at.isoformat(),
-                "relative_time": _format_relative_time(current.assessed_at),
-            },
-            "previous": {
-                "tier": previous.tier,
-                "score": float(previous.score),
-                "assessed_at": previous.assessed_at.isoformat(),
-            } if previous else None,
-            "trend": trend,
-            "delta_score": delta_score,
-        })
+        response["current"] = {
+            "id": current.id,
+            "patient_id": int(current.patient_id),
+            "patient_username": current.patient.username,
+            "tier": current.tier,
+            "recommendation": drivers.get("recommendation") or "No recommendation available.",
+            "assessed_at": current.assessed_at.isoformat(),
+            "relative_time": _format_relative_time(current.assessed_at),
+            "reasons": [str(r) for r in reasons],
+            "override_reason": drivers.get("override_reason"),
+        }
+        if previous:
+            response["previous"] = {"tier": previous.tier, "assessed_at": previous.assessed_at.isoformat()}
+            delta = _TIER_RANK[current.tier] - _TIER_RANK[previous.tier]
+            response["trend"] = "worsening" if delta > 0 else "improving" if delta < 0 else "stable"
+        return Response(response)
 
 
 class MonitoringScreeningHistoryView(APIView):
@@ -757,6 +790,7 @@ class RefreshRiskView(APIView):
             )
 
         patient_id = int(user.pk)
+        update_glycemic_status(patient_id)  # FastAPI reads the stored status, so it must be fresh before the ping
         ai_url = getattr(settings, "AI_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/")
         url = f"{ai_url}/monitoring/internal/refresh-tier/{patient_id}"
 

@@ -86,8 +86,12 @@ const DiseaseProgressionTracker = dynamic(
   () => import('@/components/monitoring/disease-progression-tracker').then((m) => ({ default: m.DiseaseProgressionTracker })),
   { ssr: false },
 )
-const RiskStratificationCard = dynamic(
-  () => import('@/components/monitoring/risk-stratification-card').then((m) => ({ default: m.RiskStratificationCard })),
+const AdaCategoryCard = dynamic(
+  () => import('@/components/monitoring/ada-category-card').then((m) => ({ default: m.AdaCategoryCard })),
+  { ssr: false },
+)
+const AiScreeningCard = dynamic(
+  () => import('@/components/monitoring/ai-screening-card').then((m) => ({ default: m.AiScreeningCard })),
   { ssr: false },
 )
 const GlucosePanel = dynamic(
@@ -341,11 +345,10 @@ export default function MonitoringPage() {
           </CardContent>
         </Card>
       ) : (
-        <RiskStratificationCard
-          data={riskStrat}
-          loading={riskStratLoading}
-          error={riskStratError}
-        />
+        <>
+          <AdaCategoryCard data={riskStrat} loading={riskStratLoading} error={riskStratError} />
+          <AiScreeningCard data={riskStrat} loading={riskStratLoading} error={riskStratError} />
+        </>
       )}
 
       <Card>

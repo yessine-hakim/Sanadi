@@ -1,3 +1,5 @@
+import type { AdaCategory, Band } from '@/lib/ada-category'
+
 const base = () => {
   const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '')
   if (configured) return configured
@@ -95,28 +97,61 @@ export async function listLabResults(patientId: string) {
   return getJson<{ items: PatientLabResultRow[]; total: number }>(`/lab-results?${q.toString()}`)
 }
 
+export type AdaEvidence = {
+  kind: 'hba1c' | 'fpg' | 'ogtt2h'
+  value: number
+  on: string
+  source: 'profile' | 'lab'
+  band: Band
+}
+
+export type AdaNextStepKey =
+  | 'add_tests'
+  | 'retest_3_years'
+  | 'retest_yearly'
+  | 'retest_3_to_6_months'
+  | 'repeat_and_see_clinician'
+  | 'see_clinician'
+  | 'known_diabetes'
+
+export type AiScreeningSignal = {
+  modality: string
+  label: string
+  score: number
+  risk_label: string
+  captured_at: string
+}
+
 export type RiskStratification = {
+  ada: {
+    category: AdaCategory
+    tier: 'low' | 'high' | 'critical'
+    discordant: boolean
+    counted: AdaEvidence[]
+    ignored_profile: AdaEvidence[]
+    meter_nudge: boolean
+    screening: { suggested: boolean; reasons: ('age_35_plus' | 'bmi_25_plus_with_risk_factor')[] }
+    diagnosed: boolean
+    near_cutoff: boolean
+    next_step_key: AdaNextStepKey
+  } | null
+  ai: { signals: AiScreeningSignal[] }
   current: {
     id: number
     patient_id: number
     patient_username: string
     tier: 'low' | 'high' | 'critical'
-    score: number
-    confidence: number
     recommendation: string
     reasons: string[]
     override_reason: string | null
-    n_models_used: number
     assessed_at: string
     relative_time: string
   } | null
   previous: {
     tier: string
-    score: number
     assessed_at: string
   } | null
   trend: 'first' | 'worsening' | 'improving' | 'stable'
-  delta_score: number | null
 }
 
 export async function getRiskStratification(patientId?: string) {

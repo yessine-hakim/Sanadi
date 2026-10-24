@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -9,8 +8,7 @@ from django.test import TestCase
 
 from documents.models import MedicalDocument
 from documents.services.pipeline import extract_document
-from monitoring.models import GlucoseReading, PatientLabResult
-from users.models import PatientProfile
+from monitoring.models import GlycemicStatus, PatientLabResult
 
 User = get_user_model()
 
@@ -217,37 +215,26 @@ class PipelineLabResultPersistenceTests(TestCase):
         mock_client.post.return_value = response
         mock_client_class.return_value = mock_client
 
+    @patch("monitoring.glycemic_service.trigger_fusion_refresh")
     @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
-    def test_lab_report_updates_profile_hba1c(self, mock_client_class: Mock, mock_read_medical_file: Mock) -> None:
-        profile = PatientProfile.objects.create(user=self.patient)
-        self._hba1c_client(mock_client_class)
-
-        extract_document(self.doc)
-
-        profile.refresh_from_db()
-        self.assertEqual(profile.hba1c_level, Decimal("7.30"))
-
-    @patch("documents.services.pipeline.read_medical_file")
-    @patch("documents.services.pipeline.httpx.Client")
-    def test_lab_report_leaves_hand_entered_glucose_alone(
-        self, mock_client_class: Mock, mock_read_medical_file: Mock
+    def test_lab_pipeline_triggers_refresh_only_after_commit(
+        self, mock_client_class: Mock, mock_read_medical_file: Mock, trigger: Mock
     ) -> None:
-        profile = PatientProfile.objects.create(user=self.patient, blood_glucose_level=120)
-        GlucoseReading.objects.create(patient=self.patient, mg_dl=95, context="fasting", measured_at=self.doc.created_at)
         self._hba1c_client(mock_client_class)
 
-        extract_document(self.doc)
+        with self.captureOnCommitCallbacks(execute=True):
+            extract_document(self.doc)
+            trigger.assert_not_called()  # the transaction is still open
+            self.assertTrue(GlycemicStatus.objects.filter(patient=self.patient).exists())  # upserted, uncommitted
 
-        profile.refresh_from_db()
-        self.assertEqual(profile.hba1c_level, Decimal("7.30"))
-        self.assertEqual(profile.blood_glucose_level, 120)
+        trigger.assert_called_once_with(self.patient.pk)
 
-    @patch("documents.services.pipeline.sync_profile", side_effect=RuntimeError("boom"))
+    @patch("documents.services.pipeline.refresh_glycemic_status", side_effect=RuntimeError("boom"))
     @patch("documents.services.pipeline.read_medical_file")
     @patch("documents.services.pipeline.httpx.Client")
-    def test_profile_sync_failure_does_not_break_the_lab_pipeline(
-        self, mock_client_class: Mock, mock_read_medical_file: Mock, _sync: Mock
+    def test_status_refresh_failure_does_not_break_the_lab_pipeline(
+        self, mock_client_class: Mock, mock_read_medical_file: Mock, _refresh: Mock
     ) -> None:
         self._hba1c_client(mock_client_class)
 

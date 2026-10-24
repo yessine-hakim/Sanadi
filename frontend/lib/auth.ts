@@ -23,6 +23,8 @@ export type AuthUser = {
   smoking_status?: string | null
   hba1c_level?: number | null
   blood_glucose_level?: number | null
+  blood_glucose_context?: string
+  diabetes_diagnosed?: boolean
   profile_picture?: string | null
   email?: string
   consent?: { required_ok: boolean; camera: boolean; voice: boolean; version: string } | null
@@ -123,6 +125,8 @@ export async function fetchCurrentSessionUser(): Promise<AuthUser | null> {
       smoking_status: data.smoking_status,
       hba1c_level: data.hba1c_level,
       blood_glucose_level: data.blood_glucose_level,
+      blood_glucose_context: data.blood_glucose_context,
+      diabetes_diagnosed: data.diabetes_diagnosed,
       profile_picture: toRelativeMediaUrl(data.profile_picture),
       email: data.email,
       consent: data.consent ?? null,
@@ -140,6 +144,8 @@ export async function updateUserProfile(data: Partial<AuthUser & {
   smoking_status?: string,
   hba1c_level?: number,
   blood_glucose_level?: number,
+  blood_glucose_context?: string,
+  diabetes_diagnosed?: boolean,
   diabetes_type?: string,
   allergies?: string[],
 }>) {

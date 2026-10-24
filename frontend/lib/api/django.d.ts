@@ -579,6 +579,9 @@ export interface components {
             blood_glucose_level?: number | null;
             diabetes_type?: string | null;
             allergies?: string[] | null;
+            blood_glucose_context?: string;
+            diabetes_diagnosed?: boolean;
+            glycemic_values_updated_at?: string | null;
             last_glucose?: string | null;
             carb_limit_per_meal_g?: number;
             is_verified?: boolean;
