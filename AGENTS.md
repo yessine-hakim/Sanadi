@@ -92,6 +92,7 @@ Run these from the repository root unless noted. The dev machine is Windows; `ma
 | Frontend | `cd frontend && pnpm lint && pnpm test && pnpm exec tsc --noEmit && pnpm build` |
 | Python lint (correctness rules, `backend/ruff.toml`) | `cd backend && .venv/Scripts/python.exe -m ruff check .` |
 | Demo glucose data (manual; run `generate_synthetic_datasets` first) | `cd backend/django_app && python manage.py seed_demo_glucose` |
+| Backfill ADA status rows (run once after migrate) | `cd backend/django_app && python manage.py backfill_glycemic_status` (`--ping` also refreshes each tier in FastAPI) |
 | Migrations check | `cd backend/django_app && python manage.py makemigrations --check --dry-run` |
 | Demo up/down | Actions → Demo (dispatch from `main`); rollback = `up` with an older ref. Runs `docker-compose.demo.yml` on the VM via `deploy/remote-deploy.sh`; one-time setup in `deploy/README.md` |
 
