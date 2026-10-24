@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "carecircle",
     "audit",
     "coordination",
+    "consent",
 ]
 
 MIDDLEWARE = [
