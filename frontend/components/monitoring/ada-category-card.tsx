@@ -100,7 +100,7 @@ export function AdaCategoryCard({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="outline" className={`px-3 py-1 text-base font-semibold ${TONE_BADGE[tone]}`}>
-            {t(labelKey)}
+            {tm(labelKey)}
           </Badge>
           <Badge variant="outline" className="flex items-center gap-1 bg-muted text-muted-foreground">
             <TrendIcon className="h-3.5 w-3.5" aria-hidden />
