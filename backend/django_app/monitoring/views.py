@@ -235,7 +235,11 @@ class DashboardOverviewView(APIView):
         patient_ids = patient_ids_for_doctor(request.user)
         record_scope_access(request.user, patient_ids)
         if not patient_ids:
-            return Response({"stats": {}, "trend": [], "recent_patients": []})
+            return Response({
+                "stats": {"active_patients": 0, "pending_screenings": 0, "alerts": 0, "tier_counts": {t: 0 for t in TIERS}},
+                "trend": [],
+                "recent_patients": [],
+            })
 
         latest_ids = (
             RiskAssessment.objects.filter(patient_id__in=patient_ids)
@@ -253,7 +257,8 @@ class DashboardOverviewView(APIView):
         pending_screenings = max(0, len(patient_ids) - ScreeningResult.objects.filter(patient_id__in=patient_ids).values("patient_id").distinct().count())
         tier_counts = {t: 0 for t in TIERS}
         for item in latest_assessments:
-            tier_counts[item.tier] += 1
+            if item.tier in tier_counts:  # the column has no DB constraint: an unknown tier must not 500 the dashboard
+                tier_counts[item.tier] += 1
 
         # Trend window: the 7 most recent days that have an assessment in scope. Each point counts every
         # patient by their latest tier as of that day. shortcut: reads all assessments in scope into memory,
@@ -535,9 +540,9 @@ class MonitoringRiskStratificationView(APIView):
             .select_related("patient")
             .order_by("-assessed_at", "-created_at")
         )
-        rows = list(qs[:2])
-        current = rows[0] if rows else None
-        previous = rows[1] if len(rows) > 1 else None
+        current = qs.first()
+        # trend compares one patient's own history, never another patient in the scope
+        previous = qs.filter(patient_id=current.patient_id)[1:2].first() if current else None
 
         # The block's subject: the latest assessment's patient, else the only patient in scope.
         subject = current.patient_id if current else (patient_ids[0] if len(patient_ids) == 1 else None)
@@ -546,11 +551,14 @@ class MonitoringRiskStratificationView(APIView):
 
         ada = current_status(int(subject))
         near = ada["category"] == "prediabetes" and ada["near_cutoff"]
-        ada["next_step_key"] = "retest_3_to_6_months" if near else _ADA_NEXT_STEP[ada["category"]]
+        ada["next_step_key"] = "retest_3_to_6_months" if near else _ADA_NEXT_STEP.get(ada["category"], "add_tests")
 
-        latest: dict[str, ScreeningResult] = {}
-        for r in ScreeningResult.objects.filter(patient_id=subject).order_by("-captured_at", "-created_at"):
-            latest.setdefault(r.modality, r)
+        latest = {
+            r.modality: r
+            for r in ScreeningResult.objects.filter(patient_id=subject)
+            .order_by("modality", "-captured_at", "-created_at")
+            .distinct("modality")
+        }
         signals = sorted(
             (
                 {

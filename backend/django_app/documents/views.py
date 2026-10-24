@@ -92,6 +92,13 @@ class MeView(APIView):
         u = request.user
         data = request.data
 
+        # validate before anything is saved: a 400 must leave the user row untouched too
+        if getattr(u, "role", None) == "patient" and data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
+            return Response(
+                {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Handle profile picture upload
         if "profile_picture" in request.FILES:
             try:
@@ -132,11 +139,6 @@ class MeView(APIView):
                 "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
                 "blood_glucose_context", "diabetes_diagnosed",
             ]
-            if data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
-                return Response(
-                    {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             profile_nullable = {
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",

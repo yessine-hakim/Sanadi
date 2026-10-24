@@ -190,7 +190,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
                 lab_obj.reference_range = lab["reference_range"]
             lab_obj.is_out_of_range = lab.get("is_out_of_range")
             # an inferred date stays flagged; an update never turns a really parsed date into an inferred one
-            lab_obj.raw_payload = {**lab, "date_inferred": True} if lab_obj.raw_payload.get("date_inferred") else lab
+            lab_obj.raw_payload = {**lab, "date_inferred": True} if (lab_obj.raw_payload or {}).get("date_inferred") else lab
             lab_obj.save()
         else:
             PatientLabResult.objects.create(
