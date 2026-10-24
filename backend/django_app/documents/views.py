@@ -165,7 +165,14 @@ class MeView(APIView):
                 }
             except DjangoValidationError as exc:
                 return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
-            if changed & set(glycemic_values):
+            # The one exception to "stamp only on change": a legacy profile (values but no date) re-saved with the
+            # same values gets dated, otherwise its "save them again" prompt could never clear.
+            dates_legacy = (
+                profile.glycemic_values_updated_at is None
+                and any(f in data for f in glycemic_values)
+                and (profile.hba1c_level is not None or profile.blood_glucose_level is not None)
+            )
+            if changed & set(glycemic_values) or dates_legacy:
                 profile.glycemic_values_updated_at = timezone.now()
                 profile_changes.append("glycemic_values_updated_at")
             if profile_changes:
@@ -173,7 +180,7 @@ class MeView(APIView):
                     profile.save(update_fields=profile_changes)
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-                if changed:
+                if changed or dates_legacy:
                     try:  # the profile is already saved: a status error must not turn the request into a 500
                         refresh_glycemic_status(int(u.pk))
                     except Exception:

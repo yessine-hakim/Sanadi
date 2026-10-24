@@ -118,8 +118,12 @@ describe('showsUndatedNote', () => {
 })
 
 describe('needsProfileResave', () => {
-  it('follows the server flag', () => {
-    expect(needsProfileResave({ undated_profile_values: true })).toBe(true)
-    expect(needsProfileResave({ undated_profile_values: false })).toBe(false)
+  it('follows the server flag for someone who can edit the profile', () => {
+    expect(needsProfileResave({ undated_profile_values: true }, true)).toBe(true)
+    expect(needsProfileResave({ undated_profile_values: false }, true)).toBe(false)
+  })
+  it('is false for a viewer who cannot edit the profile', () => {
+    expect(needsProfileResave({ undated_profile_values: true }, false)).toBe(false)
+    expect(needsProfileResave({ undated_profile_values: false }, false)).toBe(false)
   })
 })

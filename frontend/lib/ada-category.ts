@@ -42,8 +42,8 @@ export function showsUndatedNote(ada: { category: AdaCategory; undated: boolean 
 }
 
 /** Profile HbA1c/glucose saved before values were dated are ignored until the patient saves them again. */
-export function needsProfileResave(ada: { undated_profile_values: boolean }): boolean {
-  return ada.undated_profile_values
+export function needsProfileResave(ada: { undated_profile_values: boolean }, canEdit: boolean): boolean {
+  return canEdit && ada.undated_profile_values
 }
 
 const SCREENING_CATEGORIES: AdaCategory[] = ['insufficient', 'normal', 'prediabetes']

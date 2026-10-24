@@ -72,10 +72,12 @@ export function AdaCategoryCard({
   data,
   loading,
   error,
+  canEdit,
 }: {
   data: RiskStratification | null
   loading: boolean
   error: string | null
+  canEdit: boolean
 }) {
   const t = useTranslations('monitoring.ada')
   const tm = useTranslations('monitoring')
@@ -119,7 +121,7 @@ export function AdaCategoryCard({
           </div>
         ) : null}
 
-        {needsProfileResave(ada) ? (
+        {needsProfileResave(ada, canEdit) ? (
           <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">
             {t('resavePrompt')}{' '}
             <Link prefetch={false} href="/dashboard/profile" className="font-medium underline">

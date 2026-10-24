@@ -5,6 +5,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from monitoring.glycemic_service import current_status
 from users.models import PatientProfile
 
 User = get_user_model()
@@ -120,3 +121,35 @@ class GlycemicProfileTests(TestCase):
         self.assertEqual(self._patch(weight_kg=80, diabetes_diagnosed=True).status_code, 200)
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.glycemic_values_updated_at, stamp)
+
+    def _make_legacy(self) -> None:
+        # saved before values were dated: hba1c set, timestamp None
+        PatientProfile.objects.filter(pk=self.profile.pk).update(hba1c_level=5.5)
+
+    def test_identical_resave_dates_a_legacy_profile_once_and_clears_the_flag(self) -> None:
+        self._make_legacy()
+        self.assertTrue(current_status(self.patient.pk)["undated_profile_values"])
+        with patch("documents.views.refresh_glycemic_status") as refresh:
+            self.assertEqual(self._patch(hba1c_level="5.50").status_code, 200)
+        refresh.assert_called_once_with(self.patient.pk)
+        self.profile.refresh_from_db()
+        self.assertIsNotNone(self.profile.glycemic_values_updated_at)
+        self.assertFalse(current_status(self.patient.pk)["undated_profile_values"])
+
+    def test_dated_profile_resaved_unchanged_is_untouched(self) -> None:
+        self._patch(hba1c_level=6.1)
+        self.profile.refresh_from_db()
+        stamp = self.profile.glycemic_values_updated_at
+        with patch("documents.views.refresh_glycemic_status") as refresh:
+            self._patch(hba1c_level="6.10")
+        refresh.assert_not_called()
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.glycemic_values_updated_at, stamp)
+
+    def test_legacy_profile_saved_with_only_unrelated_fields_stays_undated(self) -> None:
+        self._make_legacy()
+        with patch("documents.views.refresh_glycemic_status") as refresh:
+            self.assertEqual(self._patch(weight_kg=80).status_code, 200)
+        refresh.assert_not_called()
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.glycemic_values_updated_at)
