@@ -1,6 +1,7 @@
 """The patient's ADA glycemic status: computed from dated tests, stored for FastAPI, refreshed on events."""
 from datetime import date
 
+from django.db import transaction
 from django.utils import timezone
 
 from .glycemic import classify
@@ -51,5 +52,7 @@ def refresh_glycemic_status(patient_id: int) -> GlycemicStatus:
     # not reflected in the row until the next event; the live API computes fresh, so upgrade only if a reader
     # of the row needs expiry without an event (a daily Celery beat refresh).
     row = update_glycemic_status(patient_id)
-    trigger_fusion_refresh(patient_id)
+    # on commit: inside the lab pipeline's transaction FastAPI must see the committed rows, and the HTTP call must
+    # not hold that transaction open; in autocommit it runs immediately
+    transaction.on_commit(lambda: trigger_fusion_refresh(patient_id))
     return row

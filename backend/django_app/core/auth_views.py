@@ -5,6 +5,8 @@ Register creates the user and the role's profile in one transaction. For a patie
 glycemic status and pings FastAPI's internal refresh-tier route (X-Internal-Key) on a best-effort basis:
 signup succeeds even if FastAPI is down. Logout blacklists the refresh token and clears both cookies, and works without a valid session.
 """
+import logging
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -19,6 +21,8 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from monitoring.glycemic_service import refresh_glycemic_status
 from users.models import CaregiverProfile, DoctorProfile, PatientProfile
+
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -105,7 +109,10 @@ class RegisterView(APIView):
             profile.save(user=user, **extra)
 
         if role == "patient":
-            refresh_glycemic_status(int(user.id))
+            try:  # the user and profile are committed: a status error must not make the client retry a signup
+                refresh_glycemic_status(int(user.id))
+            except Exception:
+                logger.exception("glycemic status refresh failed for patient %s", user.id)
 
         return Response(
             {"id": user.id, "username": user.username, "email": user.email, "role": user.role},

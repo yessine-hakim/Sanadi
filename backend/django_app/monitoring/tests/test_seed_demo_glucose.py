@@ -8,7 +8,7 @@ from coordination.detectors import detect_glucose_high
 from coordination.tests.factories import make_patient
 from monitoring.glucose import summarize
 from monitoring.labs import build_trends
-from monitoring.models import GlucoseReading, PatientLabResult
+from monitoring.models import GlucoseReading, GlycemicStatus, PatientLabResult
 
 
 def trend(patient, analyte):
@@ -68,6 +68,11 @@ class SeedDemoGlucoseTests(TestCase):
     def test_profile_is_created(self):
         call_command("seed_demo_glucose")
         self.assertEqual(self.p3.patient_profile.diabetes_type, "Type 2")
+
+    def test_each_patient_gets_a_glycemic_status_row(self):
+        call_command("seed_demo_glucose")
+        for patient in (self.p1, self.p2, self.p3):
+            self.assertTrue(GlycemicStatus.objects.filter(patient=patient).exists(), patient.username)
 
     def test_missing_users_raise(self):
         self.p2.delete()

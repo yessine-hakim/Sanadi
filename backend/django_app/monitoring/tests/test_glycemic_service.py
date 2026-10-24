@@ -37,7 +37,7 @@ class ServiceBase(TestCase):
 
 class RefreshTests(ServiceBase):
     def test_refresh_creates_then_updates_row(self):
-        with patch(TRIGGER) as trigger:
+        with patch(TRIGGER) as trigger, self.captureOnCommitCallbacks(execute=True):
             row = refresh_glycemic_status(self.patient.pk)
             self.assertEqual((row.category, row.tier), ("insufficient", "low"))
             self.lab("HbA1c", 6.6, "%")
@@ -50,7 +50,8 @@ class RefreshTests(ServiceBase):
 
     def test_refresh_failure_never_raises(self):
         with patch("monitoring.risk_refresh.httpx.post", side_effect=ConnectionError("down")):
-            row = refresh_glycemic_status(self.patient.pk)
+            with self.captureOnCommitCallbacks(execute=True):
+                row = refresh_glycemic_status(self.patient.pk)
         self.assertEqual(row.category, "insufficient")
 
     def test_current_status_shape(self):
@@ -67,9 +68,9 @@ class RefreshTests(ServiceBase):
         self.assertFalse(status["meter_nudge"])
 
     def test_glucose_log_write_does_not_change_status(self):
-        with patch(TRIGGER) as trigger:
+        with patch(TRIGGER) as trigger, self.captureOnCommitCallbacks(execute=True):
             refresh_glycemic_status(self.patient.pk)
-            trigger.reset_mock()
+        with patch(TRIGGER) as trigger, self.captureOnCommitCallbacks(execute=True):
             before = GlycemicStatus.objects.get(patient=self.patient)
             res = _client(self.patient).post(
                 "/api/v1/glucose", {"mg_dl": 180, "context": "fasting"}, format="json"
@@ -90,3 +91,13 @@ class ProfilePatchHookTests(ServiceBase):
             refresh.assert_not_called()
             self.assertEqual(client.patch("/api/v1/users/me", {"hba1c_level": 6.8}, format="json").status_code, 200)
             refresh.assert_called_once_with(self.patient.pk)
+            refresh.reset_mock()
+            self.assertEqual(client.patch("/api/v1/users/me", {"diabetes_diagnosed": True}, format="json").status_code, 200)
+            refresh.assert_called_once_with(self.patient.pk)
+
+    def test_status_error_does_not_fail_a_saved_profile_patch(self):
+        PatientProfile.objects.create(user=self.patient)
+        with patch("documents.views.refresh_glycemic_status", side_effect=RuntimeError("boom")):
+            res = _client(self.patient).patch("/api/v1/users/me", {"hba1c_level": 6.8}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(float(PatientProfile.objects.get(user=self.patient).hba1c_level), 6.8)

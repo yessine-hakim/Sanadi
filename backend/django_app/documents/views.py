@@ -164,7 +164,10 @@ class MeView(APIView):
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
                 if {"hba1c_level", "blood_glucose_level", "blood_glucose_context", "diabetes_diagnosed"} & set(profile_changes):
-                    refresh_glycemic_status(int(u.pk))
+                    try:  # the profile is already saved: a status error must not turn the request into a 500
+                        refresh_glycemic_status(int(u.pk))
+                    except Exception:
+                        logger.exception("glycemic status refresh failed for patient %s", u.pk)
 
         return self.get(request)
 
