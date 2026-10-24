@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 import logging
+import time
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/psychology", tags=["psychology"])
 service = create_psychology_service()
 knowledge_base = get_knowledge_base()
 logger = logging.getLogger(__name__)
+CONSENT_RECHECK_S = 5.0  # the emotion websocket re-reads consent this often
 
 
 @router.post("/session/start", response_model=SessionStartResponse)
@@ -114,10 +116,19 @@ async def emotion_stream(websocket: WebSocket, patient_id: int) -> None:
         await websocket.close(code=4403, reason="Consent required")
         return
     await websocket.accept()
+    consent_checked_at = time.monotonic()
     try:
         while True:
             try:
                 data = await websocket.receive_json()
+                # A withdrawal must stop analysis within seconds, not at the next reconnect.
+                if time.monotonic() - consent_checked_at >= CONSENT_RECHECK_S:
+                    try:
+                        await asyncio.to_thread(assert_consent, claims, patient_id, ("camera",))
+                    except HTTPException:
+                        await websocket.close(code=4403, reason="Consent required")
+                        return
+                    consent_checked_at = time.monotonic()
                 frame = data.get("frame_base64", "")
                 # Run frame inference off the event loop and bound latency so
                 # model cold-start/download does not freeze websocket updates.

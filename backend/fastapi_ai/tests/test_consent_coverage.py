@@ -96,6 +96,22 @@ def test_emotion_websocket_without_camera_closes_4403(monkeypatch):
 
 
 @pytest.mark.real_consent
+def test_emotion_websocket_closes_4403_when_consent_is_withdrawn(monkeypatch):
+    rows = iter([(True, consent.CURRENT_VERSION)] * 2 + [None] * 2)  # accept checks ai+camera, the re-check finds none
+    monkeypatch.setattr(consent, "_latest", lambda uid, kind: next(rows))
+    monkeypatch.setattr(psychology_router, "CONSENT_RECHECK_S", 0)
+    monkeypatch.setattr(psychology_router, "assert_patient_access", lambda claims, patient_id: None)
+    monkeypatch.setattr(psychology_router, "decode_access_token", lambda token: {"role": "patient", "user_id": 4})
+    a = FastAPI()
+    a.include_router(psychology_router.router)
+    with pytest.raises(WebSocketDisconnect) as exc:
+        with TestClient(a).websocket_connect("/psychology/ws/emotion/4?token=t") as ws:
+            ws.send_json({"frame_base64": ""})
+            ws.receive_json()
+    assert exc.value.code == 4403
+
+
+@pytest.mark.real_consent
 def test_refresh_tier_without_consent_is_403(monkeypatch):
     monkeypatch.setattr(consent, "_latest", lambda uid, kind: None)
     a = FastAPI()
