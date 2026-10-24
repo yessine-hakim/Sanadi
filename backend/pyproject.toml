@@ -8,6 +8,11 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# inference-sdk requires opencv-python, which shares the cv2/ package with opencv-python-headless and corrupts it
+# when both are installed. A never-true marker drops it from the lock; the headless wheel provides cv2.
+[tool.uv]
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
+
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
