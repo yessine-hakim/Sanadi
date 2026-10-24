@@ -1,0 +1,91 @@
+from datetime import date, timedelta
+
+from django.test import SimpleTestCase
+
+from monitoring import glycemic as g
+from monitoring.glycemic import Category, Kind, Source
+
+TODAY = date(2026, 10, 24)
+
+
+def t(kind, value, days_ago=0, source=Source.LAB):
+    return g.Test(kind, value, TODAY - timedelta(days=days_ago), source)
+
+
+class BandTests(SimpleTestCase):
+    def test_boundaries(self):
+        cases = [
+            (Kind.HBA1C, 5.6, "normal"), (Kind.HBA1C, 5.7, "prediabetes"),
+            (Kind.HBA1C, 6.4, "prediabetes"), (Kind.HBA1C, 6.5, "diabetes"),
+            (Kind.FPG, 99, "normal"), (Kind.FPG, 100, "prediabetes"),
+            (Kind.FPG, 125, "prediabetes"), (Kind.FPG, 126, "diabetes"),
+            (Kind.OGTT2H, 139, "normal"), (Kind.OGTT2H, 140, "prediabetes"),
+            (Kind.OGTT2H, 199, "prediabetes"), (Kind.OGTT2H, 200, "diabetes"),
+        ]
+        for kind, value, expected in cases:
+            with self.subTest(kind=kind, value=value):
+                self.assertEqual(g.band(t(kind, value)), expected)
+
+
+class ClassifyTests(SimpleTestCase):
+    def run_it(self, tests, diagnosed=False):
+        return g.classify(tests, diagnosed=diagnosed, today=TODAY)
+
+    def test_categories(self):
+        cases = [
+            ([], Category.INSUFFICIENT, False),
+            ([t(Kind.HBA1C, 5.4)], Category.NORMAL, False),
+            ([t(Kind.HBA1C, 6.0)], Category.PREDIABETES, False),
+            ([t(Kind.HBA1C, 6.6)], Category.DIABETES_UNCONFIRMED, False),
+            ([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130)], Category.DIABETES_CONFIRMED, False),
+            ([t(Kind.HBA1C, 6.6), t(Kind.HBA1C, 6.6, 30)], Category.DIABETES_CONFIRMED, False),
+            ([t(Kind.HBA1C, 6.6), t(Kind.FPG, 95)], Category.DIABETES_UNCONFIRMED, True),
+            ([t(Kind.FPG, 138), t(Kind.HBA1C, 5.5, source=Source.PROFILE)], Category.DIABETES_UNCONFIRMED, True),
+        ]
+        for tests, category, discordant in cases:
+            with self.subTest(tests=tests):
+                r = self.run_it(tests)
+                self.assertEqual(r.category, category)
+                self.assertEqual(r.discordant, discordant)
+
+    def test_profile_never_confirms(self):
+        r = self.run_it([t(Kind.HBA1C, 6.6, source=Source.PROFILE), t(Kind.FPG, 130, source=Source.PROFILE)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+
+    def test_profile_value_ignored_when_lab_of_same_kind_exists(self):
+        profile = t(Kind.HBA1C, 6.6, source=Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 6.6)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertEqual(r.ignored_profile, (profile,))
+        self.assertNotIn(profile, r.counted)
+
+    def test_window_edges(self):
+        self.assertEqual(self.run_it([t(Kind.HBA1C, 5.4, g.WINDOW_DAYS)]).category, Category.NORMAL)
+        self.assertEqual(self.run_it([t(Kind.HBA1C, 5.4, g.WINDOW_DAYS + 1)]).category, Category.INSUFFICIENT)
+        r = self.run_it([t(Kind.HBA1C, 6.6, 10), t(Kind.FPG, 130, g.WINDOW_DAYS + 1)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+
+    def test_diagnosed_overrides(self):
+        r = self.run_it([t(Kind.HBA1C, 5.4)], diagnosed=True)
+        self.assertEqual(r.category, Category.KNOWN_DIABETES)
+        self.assertEqual(r.tier, "high")
+
+    def test_same_kind_same_date_counts_once(self):
+        r = self.run_it([t(Kind.HBA1C, 6.6), t(Kind.HBA1C, 6.8)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertEqual(len(r.counted), 1)
+
+    def test_tier_mapping(self):
+        low = [Category.INSUFFICIENT, Category.NORMAL, Category.PREDIABETES]
+        high = [Category.DIABETES_UNCONFIRMED, Category.DIABETES_CONFIRMED, Category.KNOWN_DIABETES]
+        samples = {
+            Category.INSUFFICIENT: [],
+            Category.NORMAL: [t(Kind.HBA1C, 5.4)],
+            Category.PREDIABETES: [t(Kind.HBA1C, 6.0)],
+            Category.DIABETES_UNCONFIRMED: [t(Kind.HBA1C, 6.6)],
+            Category.DIABETES_CONFIRMED: [t(Kind.HBA1C, 6.6), t(Kind.FPG, 130)],
+        }
+        for c in low + high:
+            r = self.run_it(samples.get(c, []), diagnosed=c == Category.KNOWN_DIABETES)
+            self.assertEqual(r.category, c)
+            self.assertEqual(r.tier, "low" if c in low else "high")
