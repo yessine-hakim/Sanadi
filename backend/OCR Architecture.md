@@ -1,7 +1,6 @@
 # Sanadi AI Platform - OCR & Extraction Module
 **Current Architecture and Implementation Guide (Code-Aligned)**
 
-
 ---
 
 ## Executive Summary

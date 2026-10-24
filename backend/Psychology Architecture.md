@@ -1,7 +1,6 @@
 # Sanadi AI Platform — Psychology Module
 **Architecture and Implementation Guide (code-aligned)**
 
-
 ---
 
 ## Executive Summary
