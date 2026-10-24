@@ -52,9 +52,9 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if canonical is None:
             continue
         analyte, value = canonical
-        # 2 decimals only clears float noise: coarser rounding pushes 47 mmol/mol (6.45 %) or 6.99 mmol/L
-        # (125.93 mg/dL) up into the diabetes band
-        value = round(value, 2)
+        # HbA1c to 2 decimals, so 47 mmol/mol (6.45 %) stays below 6.5; glucose to 1 decimal of mg/dL, so ADA's
+        # mmol/L cut-offs land in their band (11.1 mmol/L is 199.98, read as 200.0) and 6.99 mmol/L stays 125.9
+        value = round(value, 2 if analyte == "hba1c" else 1)
         if analyte == "hba1c":
             kind = Kind.HBA1C
         else:

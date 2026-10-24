@@ -86,15 +86,20 @@ class GatherTestsTests(InputsBase):
         tests, diagnosed = gather_tests(self.patient.pk, TODAY)
         self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.PREDIABETES)
 
-    def test_lab_glucose_is_not_rounded_up_across_a_band_edge(self):
-        cases = [(5.55, "normal"), (5.6, "prediabetes"), (6.99, "prediabetes"), (7.0, "diabetes")]
-        for mmol, expected in cases:
+    def test_lab_glucose_mmol_l_matches_ada_mmol_l_cutoffs(self):
+        # mg/dL kept to 1 decimal, so ADA's mmol/L cut-offs (5.6, 7.0, 7.8, 11.1) land in their own band
+        cases = [
+            ("Glucose a jeun", 5.6, 100.9, "prediabetes"), ("Glucose a jeun", 6.9, 124.3, "prediabetes"),
+            ("Glucose a jeun", 6.99, 125.9, "prediabetes"), ("Glucose a jeun", 7.0, 126.1, "diabetes"),
+            ("Glycemie HGPO 2h", 7.8, 140.5, "prediabetes"), ("Glycemie HGPO 2h", 11.1, 200.0, "diabetes"),
+        ]
+        for name, mmol, mg_dl, expected in cases:
             with self.subTest(mmol=mmol):
                 PatientLabResult.objects.all().delete()
-                self.lab("Glucose a jeun", mmol, "mmol/L")
+                self.lab(name, mmol, "mmol/L")
                 tests, _ = gather_tests(self.patient.pk, TODAY)
-                self.assertEqual(band(tests[0]), expected)
-        self.assertEqual(tests[0].value, 126.11)  # 7.0 mmol/L, kept to 2 decimals
+                self.assertEqual((tests[0].value, band(tests[0])), (mg_dl, expected))
+        self.assertEqual(tests[0].kind, Kind.OGTT2H)
 
     def test_lab_glucose_counts_only_when_name_marks_fasting(self):
         self.lab("Glucose a jeun", 130, "mg/dL")

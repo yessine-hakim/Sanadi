@@ -31,7 +31,7 @@ class NearCutoffTests(SimpleTestCase):
     def test_top_of_the_prediabetes_band(self):
         cases = [
             (Kind.HBA1C, 6.1, False), (Kind.HBA1C, 6.2, True), (Kind.HBA1C, 6.45, True), (Kind.HBA1C, 6.5, False),
-            (Kind.FPG, 119, False), (Kind.FPG, 120, True), (Kind.FPG, 125.93, True), (Kind.FPG, 126, False),
+            (Kind.FPG, 119, False), (Kind.FPG, 120, True), (Kind.FPG, 125.9, True), (Kind.FPG, 126, False),
             (Kind.OGTT2H, 189, False), (Kind.OGTT2H, 190, True), (Kind.OGTT2H, 199, True), (Kind.OGTT2H, 200, False),
         ]
         for kind, value, expected in cases:
