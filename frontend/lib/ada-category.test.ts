@@ -15,6 +15,9 @@ import {
   tierStep,
   type AdaCategory,
 } from './ada-category'
+import en from '../messages/en.json'
+import fr from '../messages/fr.json'
+import ar from '../messages/ar.json'
 
 describe('categoryTheme', () => {
   const cases: [AdaCategory, string][] = [
@@ -36,13 +39,26 @@ describe('describeEvidence', () => {
   it('names the test and uses the band the server computed', () => {
     // the server's rules are the only copy of the ADA cut-offs: no local table recomputes it from the value
     expect(describeEvidence({ kind: 'hba1c', band: 'prediabetes' })).toEqual({
-      kindKey: 'ada.kind.hba1c',
+      kindKey: 'kind.hba1c',
       band: 'prediabetes',
     })
-    expect(describeEvidence({ kind: 'fpg', band: 'normal' }).kindKey).toBe('ada.kind.fpg')
+    expect(describeEvidence({ kind: 'fpg', band: 'normal' }).kindKey).toBe('kind.fpg')
+  })
+  // the card translates kindKey inside `monitoring.ada`; a key that resolves nowhere renders a missing-message fallback
+  it.each([
+    ['en', en],
+    ['fr', fr],
+    ['ar', ar],
+  ])('has a %s message for every evidence kind', (_locale, messages) => {
+    for (const kind of ['hba1c', 'fpg', 'ogtt2h']) {
+      const text = describeEvidence({ kind }).kindKey
+        .split('.')
+        .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages.monitoring.ada)
+      expect(typeof text).toBe('string')
+    }
   })
   it('has no band when the server sent none', () => {
-    expect(describeEvidence({ kind: 'mystery' })).toEqual({ kindKey: 'ada.kind.mystery', band: null })
+    expect(describeEvidence({ kind: 'mystery' })).toEqual({ kindKey: 'kind.mystery', band: null })
   })
 })
 

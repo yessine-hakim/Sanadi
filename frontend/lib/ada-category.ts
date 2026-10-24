@@ -24,11 +24,12 @@ export function categoryTheme(category: AdaCategory): { tone: Tone; labelKey: st
 }
 
 // The band comes from the server (monitoring/glycemic.py), the one copy of the ADA cut-offs.
+// kindKey is relative to the `monitoring.ada` namespace, as the card translates it there.
 export function describeEvidence(item: { kind: string; band?: Band }): {
   kindKey: string
   band: Band | null
 } {
-  return { kindKey: `ada.kind.${item.kind}`, band: item.band ?? null }
+  return { kindKey: `kind.${item.kind}`, band: item.band ?? null }
 }
 
 /** ADA's caveat that HbA1c misleads in some conditions, shown when the results disagree and one is an HbA1c. */
