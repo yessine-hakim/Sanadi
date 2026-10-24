@@ -60,12 +60,14 @@ def apply_grants(user, grants):
         ai_on = grants.get(Kind.AI_PROCESSING, has(user.id, Kind.AI_PROCESSING))
         if grants.get(Kind.AI_PROCESSING) is False:
             for k in (Kind.CAMERA, Kind.VOICE):
-                if k in allowed and grants.get(k) is not True:
+                if k in allowed and grants.get(k) is not True and has(user.id, k):
                     grants[k] = False
         bad = [k for k in (Kind.CAMERA, Kind.VOICE) if grants.get(k) and not ai_on]
         if bad:
             raise ConsentError(bad)
         for kind, value in grants.items():
             row = latest(user.id, kind)
+            if row is None and not value:
+                continue  # no prior row already means not granted
             if row is None or (row.granted, row.version) != (value, CURRENT_VERSION):
                 ConsentRecord.objects.create(user=user, kind=kind, granted=value, version=CURRENT_VERSION)

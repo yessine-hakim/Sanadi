@@ -77,3 +77,11 @@ class PolicyTests(TestCase):
         policy.apply_grants(p, {AI: True})
         self.assertEqual(policy.latest(p.id, AI).version, policy.CURRENT_VERSION)
         self.assertTrue(policy.has(p.id, AI))
+
+    def test_withdraw_ai_does_not_write_rows_for_ungranted_optins(self):
+        p = make_patient()
+        policy.apply_grants(p, {AI: True})
+        policy.apply_grants(p, {AI: False})
+        self.assertEqual(ConsentRecord.objects.filter(user=p).count(), 2)
+        self.assertIsNone(policy.latest(p.id, CAM))
+        self.assertIsNone(policy.latest(p.id, VOICE))
