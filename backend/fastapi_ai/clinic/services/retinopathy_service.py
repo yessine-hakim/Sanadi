@@ -22,7 +22,7 @@ import torch
 import torch.nn as nn
 from PIL import Image
 from pytorch_grad_cam import EigenCAM, HiResCAM
-from pytorch_grad_cam.utils.image import show_cam_on_image
+from pytorch_grad_cam.utils.image import scale_cam_image, show_cam_on_image
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from scipy.ndimage import gaussian_filter
 
@@ -221,7 +221,6 @@ class DRBinaryService:
         self.use_tta = use_tta
         self.device = resolve_retinopathy_torch_device()
         self._model: nn.Module | None = None
-        self._cam: EigenCAM | None = None
         self._load_lock = Lock()
         # GradCAM + autograd are not thread-safe; serialize per-process.
         self._inference_lock = Lock()
@@ -234,13 +233,13 @@ class DRBinaryService:
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None and self._cam is not None
+        return self._model is not None
 
     def ensure_loaded(self) -> None:
-        if self._model is not None and self._cam is not None:
+        if self._model is not None:
             return
         with self._load_lock:
-            if self._model is not None and self._cam is not None:
+            if self._model is not None:
                 return
             path = self.model_path
             if not path.exists():
@@ -259,7 +258,6 @@ class DRBinaryService:
             model.load_state_dict(_resolve_state_dict(ckpt))
             model.eval()
             self._model = model
-            self._cam = EigenCAM(model=model, target_layers=[model.blocks[-1]])
 
     def predict(self, image_bytes: bytes) -> DRBinaryResult:
         self.ensure_loaded()
@@ -286,15 +284,15 @@ class DRBinaryService:
     def generate_eigencam(self, image_bytes: bytes) -> dict:
         self.ensure_loaded()
         assert self._model is not None
-        assert self._cam is not None
         bgr = _decode_image_bytes(image_bytes)
         img_rgb = _circular_crop_and_pad(bgr, V51_INPUT_SIZE)
         rgb01 = img_rgb.astype(np.float32) / 255.0
         tensor = _make_tensor_v51(img_rgb, self.device)
-        with self._inference_lock:
-            with torch.inference_mode():
-                probs = torch.softmax(self._model(tensor), dim=1)[0].cpu().float().numpy()
-            cam = self._cam(input_tensor=tensor, targets=[ClassifierOutputTarget(1)])[0]
+        # CAM per call: its hooks stay on the model, and left there they copy activations on every predict.
+        with self._inference_lock, EigenCAM(model=self._model, target_layers=[self._model.blocks[-1]]) as extractor:
+            cam = extractor(input_tensor=tensor, targets=[ClassifierOutputTarget(1)])[0]
+            # Reuse the CAM's own forward pass instead of running the model a second time.
+            probs = torch.softmax(extractor.outputs.detach(), dim=1)[0].cpu().float().numpy()
         retina = _retina_mask(img_rgb, kernel_size=15, blur_size=21)
         cam = cam * retina
         if cam.max() > 0:
@@ -368,6 +366,15 @@ def _percentile_norm(x: np.ndarray, p_low: float = 30.0, p_high: float = 99.5) -
     return np.clip((x - lo) / (hi - lo), 0, 1)
 
 
+class _PerLayerHiResCAM(HiResCAM):
+    """HiResCAM over several layers in one forward/backward, returning each layer's map
+    ([batch, layer, H, W]) instead of the library's mean across layers."""
+
+    def aggregate_multi_layers(self, cam_per_target_layer):
+        # Same final rescale the library applies to a single-layer CAM, done per layer.
+        return np.stack([scale_cam_image(np.maximum(c[:, 0], 0)) for c in cam_per_target_layer], axis=1)
+
+
 @dataclass
 class DRSeverityResult:
     grade_idx: int  # 0..3 (Mild..Proliferative)
@@ -386,7 +393,6 @@ class DRSeverityService:
         self.use_tta = use_tta
         self.device = resolve_retinopathy_torch_device()
         self._model: TriplePoolModel | None = None
-        self._cams: dict[str, HiResCAM] | None = None
         self._load_lock = Lock()
         self._inference_lock = Lock()
 
@@ -398,13 +404,13 @@ class DRSeverityService:
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None and self._cams is not None
+        return self._model is not None
 
     def ensure_loaded(self) -> None:
-        if self._model is not None and self._cams is not None:
+        if self._model is not None:
             return
         with self._load_lock:
-            if self._model is not None and self._cams is not None:
+            if self._model is not None:
                 return
             path = self.model_path
             if not path.exists():
@@ -418,11 +424,6 @@ class DRSeverityService:
             model.load_state_dict(_resolve_state_dict(ckpt))
             model.eval()
             self._model = model
-            self._cams = {
-                "deep": HiResCAM(model=model, target_layers=[model.backbone.stages[-1]]),
-                "mid": HiResCAM(model=model, target_layers=[model.backbone.stages[-2]]),
-                "shallow": HiResCAM(model=model, target_layers=[model.backbone.stages[-3]]),
-            }
 
     def predict(self, image_bytes: bytes) -> DRSeverityResult:
         self.ensure_loaded()
@@ -447,24 +448,22 @@ class DRSeverityService:
     def generate_hires_cam(self, image_bytes: bytes, target_class: int | None = None) -> dict:
         self.ensure_loaded()
         assert self._model is not None
-        assert self._cams is not None
         bgr = _decode_image_bytes(image_bytes)
         img_rgb = _circular_crop_and_pad(bgr, V8_INPUT_SIZE)
         rgb01 = img_rgb.astype(np.float32) / 255.0
         tensor = _make_tensor_v8(img_rgb, self.device)
 
-        with self._inference_lock:
-            with torch.inference_mode():
-                probs = torch.softmax(self._model(tensor), dim=1)[0].cpu().float().numpy()
-            if target_class is None:
-                target_class = int(np.argmax(probs))
-            targets = [ClassifierOutputTarget(target_class)]
-            # Single-pass CAMs (no TTA — matches faster interactive explainability defaults).
-            cams: dict[str, np.ndarray] = {}
-            for name, ext in self._cams.items():
-                cams[name] = np.asarray(ext(input_tensor=tensor, targets=targets)[0])
+        stages = self._model.backbone.stages
+        # One forward/backward for all three stages; layers listed in forward order, which is
+        # the order the hooks record activations in. targets=None means the argmax class.
+        targets = None if target_class is None else [ClassifierOutputTarget(target_class)]
+        with self._inference_lock, _PerLayerHiResCAM(model=self._model, target_layers=[stages[-3], stages[-2], stages[-1]]) as extractor:
+            shallow, mid, deep = extractor(input_tensor=tensor, targets=targets)[0]
+            probs = torch.softmax(extractor.outputs.detach(), dim=1)[0].cpu().float().numpy()
+        if target_class is None:
+            target_class = int(np.argmax(probs))
         # Lesion-focused fusion: shallow stage gets the heaviest weight.
-        fused = 0.25 * cams["deep"] + 0.30 * cams["mid"] + 0.45 * cams["shallow"]
+        fused = 0.25 * deep + 0.30 * mid + 0.45 * shallow
         fused = _percentile_norm(fused, 30.0, 99.5)
         fused = gaussian_filter(fused, sigma=2.0)
         retina = _retina_mask(img_rgb, kernel_size=11, blur_size=15)

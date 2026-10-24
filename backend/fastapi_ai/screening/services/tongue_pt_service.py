@@ -11,6 +11,7 @@ import torch
 import torch.nn as nn
 from PIL import Image, UnidentifiedImageError
 from pytorch_grad_cam import GradCAM
+from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from torchvision import models as tv_models
 
 from screening.config import (
@@ -81,20 +82,19 @@ class TonguePtService:
         self.threshold = threshold
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._model: nn.Module | None = None
-        self._grad_cam: GradCAM | None = None
         self._load_lock = Lock()
         # GradCAM hooks + autograd are not thread-safe; routes now run in worker threads.
         self._inference_lock = Lock()
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None and self._grad_cam is not None
+        return self._model is not None
 
     def ensure_loaded(self) -> None:
-        if self._model is not None and self._grad_cam is not None:
+        if self._model is not None:
             return
         with self._load_lock:
-            if self._model is not None and self._grad_cam is not None:
+            if self._model is not None:
                 return
             if not self.model_path.exists():
                 raise FileNotFoundError(
@@ -108,7 +108,6 @@ class TonguePtService:
             model.load_state_dict(state_dict, strict=True)
             model.eval()
             self._model = model
-            self._grad_cam = GradCAM(model=model, target_layers=[model.layer4[-1]])
 
     def preprocess_image_bytes(self, image_bytes: bytes) -> tuple[torch.Tensor, np.ndarray]:
         try:
@@ -153,7 +152,6 @@ class TonguePtService:
     def generate_gradcam(self, image_bytes: bytes) -> dict:
         self.ensure_loaded()
         assert self._model is not None
-        assert self._grad_cam is not None
 
         input_tensor, rgb_np = self.preprocess_image_bytes(image_bytes)
         with self._inference_lock, torch.inference_mode():
@@ -163,8 +161,10 @@ class TonguePtService:
         prediction_index = 1 if probability >= self.threshold else 0
         prediction_label = CLASS_LABELS[prediction_index]
 
-        with self._inference_lock:
-            grayscale_cam = self._grad_cam(input_tensor=input_tensor)[0]
+        # CAM per call: its hooks stay on the model, and left there they copy activations on every predict.
+        # Single-logit head: target 0 is the diabetes logit.
+        with self._inference_lock, GradCAM(model=self._model, target_layers=[self._model.layer4[-1]]) as cam:
+            grayscale_cam = cam(input_tensor=input_tensor, targets=[ClassifierOutputTarget(0)])[0]
         heat = np.clip(grayscale_cam, 0.0, 1.0)
 
         heat_rgb = np.stack(

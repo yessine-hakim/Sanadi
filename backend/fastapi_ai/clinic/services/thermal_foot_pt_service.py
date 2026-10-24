@@ -93,7 +93,6 @@ class ThermalFootPtService:
         self.threshold = threshold
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._model: nn.Module | None = None
-        self._grad_cam: GradCAM | None = None
         self._load_lock = Lock()
         # GradCAM + autograd are not thread-safe; parallel requests corrupt hooks / backward.
         self._inference_lock = Lock()
@@ -106,13 +105,13 @@ class ThermalFootPtService:
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None and self._grad_cam is not None
+        return self._model is not None
 
     def ensure_loaded(self) -> None:
-        if self._model is not None and self._grad_cam is not None:
+        if self._model is not None:
             return
         with self._load_lock:
-            if self._model is not None and self._grad_cam is not None:
+            if self._model is not None:
                 return
             if not self.model_path.exists():
                 raise FileNotFoundError(
@@ -129,10 +128,6 @@ class ThermalFootPtService:
             model.load_state_dict(state_dict, strict=True)
             model.eval()
             self._model = model
-            self._grad_cam = GradCAM(
-                model=model,
-                target_layers=[model.layer4[-1]],
-            )
 
     def preprocess_image_bytes(self, image_bytes: bytes) -> tuple[torch.Tensor, np.ndarray]:
         try:
@@ -178,7 +173,6 @@ class ThermalFootPtService:
     def generate_gradcam(self, image_bytes: bytes) -> dict:
         self.ensure_loaded()
         assert self._model is not None
-        assert self._grad_cam is not None
 
         input_tensor, rgb_np = self.preprocess_image_bytes(image_bytes)
         with self._inference_lock:
@@ -190,10 +184,12 @@ class ThermalFootPtService:
             prediction_index = 1 if probability >= self.threshold else 0
             prediction_label = CLASS_LABELS[prediction_index]
 
-            grayscale_cam = self._grad_cam(
-                input_tensor=input_tensor,
-                targets=[ClassifierOutputTarget(POSITIVE_CLASS_INDEX)],
-            )[0]
+            # CAM per call: its hooks stay on the model, and left there they copy activations on every predict.
+            with GradCAM(model=self._model, target_layers=[self._model.layer4[-1]]) as cam:
+                grayscale_cam = cam(
+                    input_tensor=input_tensor,
+                    targets=[ClassifierOutputTarget(POSITIVE_CLASS_INDEX)],
+                )[0]
 
         heat = _normalize_cam_for_display(grayscale_cam)
 
