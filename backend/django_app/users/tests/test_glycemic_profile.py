@@ -51,6 +51,14 @@ class GlycemicProfileTests(TestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.blood_glucose_context, "unknown")
 
+    def test_invalid_context_saves_nothing_not_even_user_fields(self) -> None:
+        self.patient.first_name = "Before"
+        self.patient.save()
+        response = self._patch(first_name="After", blood_glucose_context="after_pizza")
+        self.assertEqual(response.status_code, 400)
+        self.patient.refresh_from_db()
+        self.assertEqual(self.patient.first_name, "Before")
+
     def test_register_accepts_new_fields(self) -> None:
         payload = {
             "username": "newpat", "email": "p@example.com", "password": _PASSWORD, "role": "patient",

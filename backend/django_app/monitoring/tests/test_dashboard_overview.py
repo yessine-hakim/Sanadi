@@ -100,3 +100,34 @@ class DashboardOverviewTests(TestCase):
         body = self._get(lonely).json()
         self.assertEqual(body["trend"], [])
         self.assertFalse(BANNED & set(_keys(body)))
+
+    def test_empty_scope_overview_has_zeroed_stats(self):
+        lonely = make_doctor()
+        DoctorProfile.objects.create(user=lonely, is_verified=True)
+        stats = self._get(lonely).json()["stats"]
+        self.assertEqual(
+            stats,
+            {"active_patients": 0, "pending_screenings": 0, "alerts": 0, "tier_counts": {"low": 0, "high": 0, "critical": 0}},
+        )
+
+    def test_unknown_tier_is_skipped_not_a_500(self):
+        _assess(self.a, "low", 1)
+        _assess(self.b, "moderate", 1)  # the column has no DB constraint
+        res = self._get()
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["stats"]["tier_counts"], {"low": 1, "high": 0, "critical": 0})
+
+    def test_same_timestamp_assessments_resolve_by_creation_order(self):
+        _assess(self.a, "low", 1)
+        _assess(self.a, "critical", 1)  # same assessed_at, created later: this one wins
+        body = self._get().json()
+        self.assertEqual(body["stats"]["tier_counts"], {"low": 0, "high": 0, "critical": 1})
+        self.assertEqual(body["trend"], [{"date": "Oct 01", "low": 0, "high": 0, "critical": 1}])
+
+    def test_state_from_before_the_window_is_carried_into_every_day(self):
+        _assess(self.b, "high", 1)  # last assessment is before the 7-day window
+        for day in range(2, 10):
+            _assess(self.a, "low", day)
+        trend = self._get().json()["trend"]
+        self.assertEqual(len(trend), 7)
+        self.assertTrue(all(p["high"] == 1 and p["low"] == 1 for p in trend))
