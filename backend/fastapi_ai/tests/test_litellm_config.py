@@ -23,6 +23,14 @@ def test_example_defines_every_alias_the_code_uses():
     assert names == needed
 
 
+def test_transcribe_alias_routes_to_gemini_with_its_own_key():
+    entry = next(m for m in _example()["model_list"] if m["model_name"] == settings.llm_model_transcribe)
+    assert entry["litellm_params"] == {
+        "model": "gemini/gemini-3.5-transcribe",
+        "api_key": "os.environ/GEMINI_API_KEY",
+    }
+
+
 def test_example_has_no_literal_credentials():
     cfg = _example()
     blocks = [m["litellm_params"] for m in cfg["model_list"]] + [cfg["general_settings"]]
@@ -70,13 +78,13 @@ def test_litellm_env_example_holds_only_proxy_vars():
         for line in (ROOT / "backend" / "litellm.env.example").read_text(encoding="utf-8").splitlines()
         if "=" in line and not line.lstrip().startswith("#")
     }
-    assert {"LITELLM_MASTER_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"} <= keys
+    assert {"LITELLM_MASTER_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "GEMINI_API_KEY"} <= keys
     assert not any(k == "DATABASE_URL" or k.startswith(("DJANGO", "JWT", "INTERNAL")) for k in keys)
 
 
 def test_app_env_example_holds_no_provider_keys():
     text = (ROOT / "backend" / ".env.example").read_text(encoding="utf-8")
-    for key in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "LITELLM_MASTER_KEY"):
+    for key in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "LITELLM_MASTER_KEY", "GEMINI_API_KEY"):
         assert not any(line.startswith(key + "=") for line in text.splitlines()), key
 
 

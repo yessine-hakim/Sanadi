@@ -2,6 +2,7 @@
 # <your-deployment-name> with your Azure deployment. This file is the only place provider
 # and model names live; secrets come from the proxy's environment (backend/litellm.env).
 # sanadi-small and sanadi-large must be non-reasoning chat models (gpt-4o / gpt-4.1 class).
+# sanadi-transcribe is Gemini 3.5 Transcribe (Google AI Studio) and needs no deployment name.
 
 model_list:
   - model_name: sanadi-small
@@ -24,10 +25,8 @@ model_list:
       api_version: os.environ/AZURE_OPENAI_API_VERSION
   - model_name: sanadi-transcribe
     litellm_params:
-      model: azure/<your-deployment-name>
-      api_base: os.environ/AZURE_OPENAI_ENDPOINT
-      api_key: os.environ/AZURE_OPENAI_API_KEY
-      api_version: os.environ/AZURE_OPENAI_API_VERSION
+      model: gemini/gemini-3.5-transcribe
+      api_key: os.environ/GEMINI_API_KEY
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
