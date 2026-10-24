@@ -66,13 +66,17 @@ def band(test: Test) -> Literal["normal", "prediabetes", "diabetes"]:
 def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:
     cutoff = today - timedelta(days=WINDOW_DAYS)
     recent = [x for x in tests if x.on >= cutoff]
-    lab_kinds = {x.kind for x in recent if x.source == Source.LAB}
-    ignored = tuple(x for x in recent if x.source == Source.PROFILE and x.kind in lab_kinds)
-    # First one wins when a kind has two values on the same date.
+    lab_latest: dict[Kind, date] = {}
+    for x in recent:
+        if x.source == Source.LAB:
+            lab_latest[x.kind] = max(x.on, lab_latest.get(x.kind, x.on))
+    # A profile value is superseded only by a lab result of the same kind dated on or after it.
+    ignored = tuple(x for x in recent if x.source == Source.PROFILE and lab_latest.get(x.kind, date.min) >= x.on)
+    # The highest value wins when a kind has several on the same date, so input order never matters.
     unique: dict[tuple[Kind, date], Test] = {}
     for x in recent:
-        if x not in ignored:
-            unique.setdefault((x.kind, x.on), x)
+        if x not in ignored and x.value >= unique.get((x.kind, x.on), x).value:
+            unique[(x.kind, x.on)] = x
     counted = tuple(unique.values())
 
     bands = [band(x) for x in counted]

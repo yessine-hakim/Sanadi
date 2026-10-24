@@ -59,6 +59,35 @@ class ClassifyTests(SimpleTestCase):
         self.assertEqual(r.ignored_profile, (profile,))
         self.assertNotIn(profile, r.counted)
 
+    def test_same_date_lab_and_profile_is_ignored(self):
+        profile = t(Kind.HBA1C, 7.2, source=Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 5.4)])
+        self.assertEqual(r.category, Category.NORMAL)
+        self.assertEqual(r.ignored_profile, (profile,))
+
+    def test_newer_profile_value_survives_older_lab(self):
+        profile = t(Kind.HBA1C, 7.2, source=Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 5.4, 330)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertTrue(r.discordant)
+        self.assertEqual(r.ignored_profile, ())
+        self.assertIn(profile, r.counted)
+
+    def test_older_profile_value_superseded_by_newer_lab(self):
+        profile = t(Kind.HBA1C, 7.2, 20, Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 5.4, 10)])
+        self.assertEqual(r.category, Category.NORMAL)
+        self.assertEqual(r.ignored_profile, (profile,))
+
+    def test_same_date_highest_value_wins_in_any_order(self):
+        for source in (Source.LAB, Source.PROFILE):
+            low, high = t(Kind.HBA1C, 6.4, source=source), t(Kind.HBA1C, 6.6, source=source)
+            a, b = self.run_it([low, high]), self.run_it([high, low])
+            with self.subTest(source=source):
+                self.assertEqual(a, b)
+                self.assertEqual(a.category, Category.DIABETES_UNCONFIRMED)
+                self.assertEqual(a.counted, (high,))
+
     def test_window_edges(self):
         self.assertEqual(self.run_it([t(Kind.HBA1C, 5.4, g.WINDOW_DAYS)]).category, Category.NORMAL)
         self.assertEqual(self.run_it([t(Kind.HBA1C, 5.4, g.WINDOW_DAYS + 1)]).category, Category.INSUFFICIENT)
