@@ -146,6 +146,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
         return
 
     observed_at = _resolve_observed_at(doc, extracted_json)
+    date_inferred = observed_at is doc.created_at  # no printed date: the upload time stands in for it
     
     # 2. Fetch existing labs for this patient to update vs create
     existing_labs = PatientLabResult.objects.filter(patient=doc.patient)
@@ -188,7 +189,8 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
             if lab.get("reference_range"):
                 lab_obj.reference_range = lab["reference_range"]
             lab_obj.is_out_of_range = lab.get("is_out_of_range")
-            lab_obj.raw_payload = lab
+            # an inferred date stays flagged; an update never turns a really parsed date into an inferred one
+            lab_obj.raw_payload = {**lab, "date_inferred": True} if lab_obj.raw_payload.get("date_inferred") else lab
             lab_obj.save()
         else:
             PatientLabResult.objects.create(
@@ -202,7 +204,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
                 reference_range=lab.get("reference_range"),
                 is_out_of_range=lab.get("is_out_of_range"),
                 observed_at=observed_at,
-                raw_payload=lab,
+                raw_payload={**lab, "date_inferred": True} if date_inferred else lab,
             )
 
     try:

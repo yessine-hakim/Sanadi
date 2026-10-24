@@ -66,8 +66,13 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if kind is None:
             continue  # a random glucose, an unused OGTT point, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
-        # The document pipeline stores an undated report's upload time as observed_at, so that value is undated too.
-        dated = lab.observed_at is not None and lab.observed_at != lab.source_document.created_at
+        # The pipeline stores an undated report's upload time as observed_at and flags the row; rows written before
+        # the flag existed are recognised by observed_at equal to their document's upload time.
+        dated = (
+            lab.observed_at is not None
+            and not (lab.raw_payload or {}).get("date_inferred")
+            and lab.observed_at != lab.source_document.created_at
+        )
         tests.append(Test(kind, value, on, Source.LAB, dated))
     return tests
 
