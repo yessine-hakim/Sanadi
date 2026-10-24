@@ -30,7 +30,10 @@ def is_fasting_name(test_name: str) -> bool:
 OGTT_WORDS = {"ogtt", "hgpo", "75g"}
 TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg"}
 TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures")}
-BASELINE_WORDS = {"t0", "0", "0min"}
+TWO_HOUR_TRIPLES = {("2", "0", "h")}  # "2,0 h"
+# never a bare "0": "0,5 h" (the 30-minute point) tokenizes as 0, 5, h
+BASELINE_WORDS = {"t0", "0min"}
+BASELINE_PAIRS = {("t", "0"), ("0", "min")}
 
 
 def glucose_kind(test_name: str) -> Kind | None:
@@ -39,10 +42,11 @@ def glucose_kind(test_name: str) -> Kind | None:
     words = set(t)
     if not words & OGTT_WORDS:
         return Kind.FPG if is_fasting_name(test_name) else None
-    if words & TWO_HOUR_WORDS or TWO_HOUR_PAIRS & set(zip(t, t[1:])):
+    pairs = set(zip(t, t[1:]))
+    if words & TWO_HOUR_WORDS or TWO_HOUR_PAIRS & pairs or TWO_HOUR_TRIPLES & set(zip(t, t[1:], t[2:])):
         return Kind.OGTT2H
     # the OGTT baseline is a fasting sample; T30, T60, 1 h or 90 min are not ADA criteria
-    return Kind.FPG if words & BASELINE_WORDS or is_fasting_name(test_name) else None
+    return Kind.FPG if words & BASELINE_WORDS or BASELINE_PAIRS & pairs or is_fasting_name(test_name) else None
 
 
 def _lab_tests(patient_id: int) -> list[Test]:

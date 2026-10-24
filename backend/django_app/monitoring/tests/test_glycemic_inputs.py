@@ -54,7 +54,8 @@ class NameRuleTests(SimpleTestCase):
         cases = [
             ("Glucose 2h OGTT 75g", Kind.OGTT2H), ("HGPO T120", Kind.OGTT2H), ("OGTT 120 min", Kind.OGTT2H),
             ("HGPO 2 heures", Kind.OGTT2H), ("OGTT 2 h", Kind.OGTT2H), ("OGTT 2hPG", Kind.OGTT2H),
-            ("HGPO T0", Kind.FPG), ("OGTT 0 min", Kind.FPG), ("HGPO a jeun", Kind.FPG),
+            ("HGPO T0", Kind.FPG), ("OGTT 0 min", Kind.FPG), ("HGPO a jeun", Kind.FPG), ("OGTT T 0", Kind.FPG),
+            ("HGPO 0,5 h", None), ("OGTT 0.5h", None), ("HGPO 2,0 h", Kind.OGTT2H),
             ("HGPO T60", None), ("OGTT 1h", None), ("HGPO T30", None), ("OGTT 90", None), ("OGTT 75g", None),
             ("Glucose a jeun", Kind.FPG), ("Glucose 2h", None), ("Glycemie", None),
         ]
@@ -128,6 +129,13 @@ class GatherTestsTests(InputsBase):
         tests, diagnosed = gather_tests(self.patient.pk, TODAY)
         self.assertEqual(sorted((t.kind, t.value) for t in tests), [(Kind.FPG, 95.0), (Kind.OGTT2H, 150.0)])
         self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.PREDIABETES)
+
+    def test_one_ogtt_report_cannot_confirm_diabetes_by_itself(self):
+        self.lab("Glycemie HGPO 0,5 h", 185, "mg/dL")  # the 30-minute point, not a fasting sample
+        self.lab("Glycemie HGPO 2 h", 210, "mg/dL")
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual([(t.kind, t.value) for t in tests], [(Kind.OGTT2H, 210.0)])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
 
     def test_lab_date_falls_back_to_created_at_and_future_is_dropped(self):
         PatientLabResult.objects.create(
