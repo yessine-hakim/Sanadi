@@ -17,6 +17,16 @@ def _no_retry_sleep(monkeypatch):
     monkeypatch.setattr("core.llm._sleep", lambda _s: None)
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_consent: run the real consent check instead of the allow-all stub")
+
+
+@pytest.fixture(autouse=True)
+def _consent_granted(request, monkeypatch):
+    if request.node.get_closest_marker("real_consent") is None:
+        monkeypatch.setattr("core.consent.consent_granted", lambda user_id, kind: True)
+
+
 @pytest.fixture
 def jwt_signer(monkeypatch):
     """A runtime Ed25519 keypair, registered as the only trusted key under kid "test-1"."""
