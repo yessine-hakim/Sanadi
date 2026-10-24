@@ -65,6 +65,11 @@ def band(test: Test) -> Literal["normal", "prediabetes", "diabetes"]:
     return "prediabetes" if test.value >= pre else "normal"
 
 
+def tier_for(category: Category) -> Literal["low", "high"]:
+    """The stored tier; FastAPI's fallback copy is checked by contract_tests/test_glycemic_tier_parity.py."""
+    return "high" if category in HIGH else "low"
+
+
 def near_cutoff(test: Test) -> bool:
     return band(test) == "prediabetes" and test.value >= NEAR_FROM[test.kind]
 
@@ -99,4 +104,4 @@ def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:
     else:
         category = Category.NORMAL
     discordant = not diagnosed and not confirmed and bool(diabetic) and len(diabetic) < len(counted)
-    return Result(category, "high" if category in HIGH else "low", counted, discordant, ignored)
+    return Result(category, tier_for(category), counted, discordant, ignored)
