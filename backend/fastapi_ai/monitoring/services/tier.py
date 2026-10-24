@@ -1,8 +1,8 @@
 """Risk tier from the ADA glycemic category plus image-based overrides.
 
 The category is decided by Django (`monitoring_glycemicstatus`); this module only
-maps it to a tier and applies the severe-finding overrides ported from
-`fusion_v11/sanadi_predictor.py` `late_fusion_robust`. No model is involved.
+maps it to a tier and applies the severe-finding overrides (the rules of the retired
+late-fusion predictor). No model is involved.
 """
 from __future__ import annotations
 
@@ -80,6 +80,11 @@ def derive_tier(
         return {"tier": "critical", "reasons": [*reasons, reason], "override_reason": override_reason,
                 "recommendation": _OVERRIDE_RECOMMENDATION[key]}
 
+    if dr_grade >= 3:  # not sure enough to override (that branch returned above)
+        reasons.append(
+            f"Severe DR (grade {dr_grade}) predicted at low confidence ({dr_confidence:.2f}): "
+            "ophthalmologic examination recommended"
+        )
     tier = BASE_TIER[category]
     if tier == "low":
         if dr_grade == 2 and sure_dr:

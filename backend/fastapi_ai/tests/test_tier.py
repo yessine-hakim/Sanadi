@@ -122,3 +122,20 @@ def test_alert_prompt_has_no_probability():
     assert "P(diabetes)" not in prompt and "probability" not in prompt.lower()
     assert "%" not in prompt
     assert "Tier just changed from LOW to HIGH" in prompt
+
+
+def test_low_confidence_severe_dr_warns_but_does_not_override():
+    out = tier.derive_tier("normal", dr_grade=3, dr_confidence=0.74)
+    assert out["tier"] == "low"
+    assert out["override_reason"] is None
+    assert (
+        "Severe DR (grade 3) predicted at low confidence (0.74): ophthalmologic examination recommended"
+        in out["reasons"]
+    )
+    assert tier.derive_tier("known_diabetes", dr_grade=4, dr_confidence=0.5)["tier"] == "high"
+
+
+def test_confident_severe_dr_is_critical_without_the_warning():
+    out = tier.derive_tier("normal", dr_grade=3, dr_confidence=0.75)
+    assert out["tier"] == "critical"
+    assert not any("low confidence" in r for r in out["reasons"])
