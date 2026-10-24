@@ -1,6 +1,6 @@
 # Consent and medical disclaimer: recorded, enforced, withdrawable
 
-Date: 2026-10-24 · Status: approved design, not implemented
+Date: 2026-10-24 · Status: approved design, implemented
 
 Sub-project C of the gap fixes (A crisis loop closure, implemented; B notifications; C consent and disclaimer; D account basics). Prioritised for a jury demo: the jury should see consent given, see it change what the app does, and see it withdrawn.
 
