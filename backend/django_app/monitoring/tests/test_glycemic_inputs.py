@@ -7,7 +7,7 @@ from django.utils import timezone
 from coordination.tests.factories import make_patient
 from documents.models import MedicalDocument
 from monitoring.glycemic import Category, Kind, Source, Test, band, classify
-from monitoring.glycemic_inputs import gather_tests, is_fasting_name, meter_nudge, screening_line
+from monitoring.glycemic_inputs import gather_tests, glucose_kind, is_fasting_name, meter_nudge, screening_line
 from monitoring.models import GlucoseReading, PatientLabResult
 from users.models import PatientProfile
 
@@ -49,6 +49,17 @@ class NameRuleTests(SimpleTestCase):
             "Glucose postprandial", "Glycemie PP jeun", "Glucose post fasting",
         ):
             self.assertFalse(is_fasting_name(name), name)
+
+    def test_glucose_kind(self):
+        cases = [
+            ("Glucose 2h OGTT 75g", Kind.OGTT2H), ("HGPO T120", Kind.OGTT2H), ("OGTT 120 min", Kind.OGTT2H),
+            ("HGPO 2 heures", Kind.OGTT2H), ("OGTT 2 h", Kind.OGTT2H), ("OGTT 2hPG", Kind.OGTT2H),
+            ("HGPO T0", Kind.FPG), ("OGTT 0 min", Kind.FPG), ("HGPO a jeun", Kind.FPG),
+            ("HGPO T60", None), ("OGTT 1h", None), ("HGPO T30", None), ("OGTT 90", None), ("OGTT 75g", None),
+            ("Glucose a jeun", Kind.FPG), ("Glucose 2h", None), ("Glycemie", None),
+        ]
+        for name, kind in cases:
+            self.assertEqual(glucose_kind(name), kind, name)
 
 
 class GatherTestsTests(InputsBase):
@@ -104,6 +115,14 @@ class GatherTestsTests(InputsBase):
         self.lab("Glucose 2h OGTT 75g", 210, "mg/dL")
         tests, _ = gather_tests(self.patient.pk, TODAY)
         self.assertEqual(tests, [Test(Kind.OGTT2H, 210.0, date(2026, 10, 1), Source.LAB)])
+
+    def test_only_the_two_hour_ogtt_point_is_ogtt2h(self):
+        self.lab("Glycemie HGPO T0", 95, "mg/dL")
+        self.lab("Glycemie HGPO T60", 220, "mg/dL")  # the 1-hour peak is not an ADA criterion
+        self.lab("Glycemie HGPO T120", 150, "mg/dL")
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual(sorted((t.kind, t.value) for t in tests), [(Kind.FPG, 95.0), (Kind.OGTT2H, 150.0)])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.PREDIABETES)
 
     def test_lab_date_falls_back_to_created_at_and_future_is_dropped(self):
         PatientLabResult.objects.create(

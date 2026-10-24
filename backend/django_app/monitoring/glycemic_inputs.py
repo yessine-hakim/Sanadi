@@ -27,8 +27,22 @@ def is_fasting_name(test_name: str) -> bool:
     return bool(words & FASTING_WORDS) and not words & NOT_FASTING_WORDS
 
 
-def is_ogtt_name(test_name: str) -> bool:
-    return bool(set(_tokens(test_name)) & {"ogtt", "hgpo", "75g"})
+OGTT_WORDS = {"ogtt", "hgpo", "75g"}
+TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg"}
+TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures")}
+BASELINE_WORDS = {"t0", "0", "0min"}
+
+
+def glucose_kind(test_name: str) -> Kind | None:
+    """The ADA test a lab glucose name stands for; None for a random glucose or an OGTT point ADA does not use."""
+    t = _tokens(test_name)
+    words = set(t)
+    if not words & OGTT_WORDS:
+        return Kind.FPG if is_fasting_name(test_name) else None
+    if words & TWO_HOUR_WORDS or TWO_HOUR_PAIRS & set(zip(t, t[1:])):
+        return Kind.OGTT2H
+    # the OGTT baseline is a fasting sample; T30, T60, 1 h or 90 min are not ADA criteria
+    return Kind.FPG if words & BASELINE_WORDS or is_fasting_name(test_name) else None
 
 
 def _lab_tests(patient_id: int) -> list[Test]:
@@ -43,12 +57,10 @@ def _lab_tests(patient_id: int) -> list[Test]:
         value = round(value, 2)
         if analyte == "hba1c":
             kind = Kind.HBA1C
-        elif analyte == "glucose" and is_fasting_name(lab.test_name):
-            kind = Kind.FPG
-        elif analyte == "glucose" and is_ogtt_name(lab.test_name):
-            kind = Kind.OGTT2H
         else:
-            continue  # a random glucose, or an analyte the classifier does not use
+            kind = glucose_kind(lab.test_name) if analyte == "glucose" else None
+        if kind is None:
+            continue  # a random glucose, an unused OGTT point, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
         tests.append(Test(kind, value, on, Source.LAB))
     return tests
