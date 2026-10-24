@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from nutrition.models import WeeklyWellnessPlan
 from nutrition.tasks import generate_plan, regenerate_day
 from nutrition.views import WellnessPlanGenerateView, WellnessPlanRegenerateDayView
@@ -24,6 +25,7 @@ class WellnessPlanAiErrorTests(TestCase):
 
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="wellness-patient", password="test", role="patient")
+        grant_all(self.patient)
         self.factory = APIRequestFactory()
 
     def _generate(self, fastapi_response: httpx.Response) -> WeeklyWellnessPlan:

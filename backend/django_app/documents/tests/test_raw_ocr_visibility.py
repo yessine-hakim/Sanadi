@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from documents.models import MedicalDocument
 from documents.serializers import MedicalDocumentSerializer
 from documents.tasks import process_upload
@@ -28,6 +29,7 @@ class RawOcrVisibilityTests(TestCase):
         self.doctor = User.objects.create_user(username="ocr-doc", password="x", role="doctor")
         DoctorProfile.objects.create(user=self.doctor, is_verified=True)
         PatientDoctorLink.objects.create(patient=self.patient, doctor=self.doctor)
+        grant_all(self.patient)
         self.caregiver = User.objects.create_user(username="ocr-care", password="x", role="caregiver")
         PatientCaregiverLink.objects.create(patient=self.patient, caregiver=self.caregiver, status="accepted")
         self.doc = MedicalDocument.objects.create(

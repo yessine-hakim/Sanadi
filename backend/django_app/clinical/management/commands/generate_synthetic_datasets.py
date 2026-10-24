@@ -16,6 +16,7 @@ from monitoring.models import DiseaseProgression, HealthAlert, MonitoringLog, Pa
 from nutrition.models import ExerciseSession, NutritionGoal, RecoveryPlan
 from psychology.models import EmotionAssessment, TherapySession
 from screening.models import AIExplanation, ScreeningResult
+from consent.testing import grant_all
 
 User = get_user_model()
 
@@ -34,6 +35,7 @@ class Command(BaseCommand):
         )
         doctor.set_password("doctor.synthetic")
         doctor.save(update_fields=["password"])
+        grant_all(doctor)
 
         caregiver, _ = User.objects.get_or_create(
             username="caregiver.synthetic",
@@ -41,6 +43,7 @@ class Command(BaseCommand):
         )
         caregiver.set_password("caregiver.synthetic")
         caregiver.save(update_fields=["password"])
+        grant_all(caregiver)
 
         patients: list[User] = []
         for index in range(1, 6):
@@ -55,6 +58,7 @@ class Command(BaseCommand):
             )
             patient.set_password("patient.synthetic")
             patient.save(update_fields=["password"])
+            grant_all(patient)
             patients.append(patient)
 
             PatientCaregiverLink.objects.get_or_create(patient=patient, caregiver=caregiver)

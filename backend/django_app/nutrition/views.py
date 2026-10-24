@@ -7,6 +7,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from consent.permissions import HasAIConsent
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -267,7 +268,7 @@ def _serialize_wellness_plan(plan: WeeklyWellnessPlan) -> dict:
 
 class WellnessPlanGenerateView(APIView):
     """POST /api/v1/nutrition/wellness-plan/generate"""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasAIConsent]
 
     @extend_schema(request=GenerateWellnessPlanSerializer, responses={202: WellnessPlanSerializer})
     def post(self, request):
@@ -305,7 +306,7 @@ class WellnessPlanGenerateView(APIView):
 
 class WellnessPlanRegenerateDayView(APIView):
     """POST /api/v1/nutrition/wellness-plan/<pk>/regenerate-day"""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasAIConsent]
 
     @extend_schema(request=RegenerateDaySerializer, responses={202: WellnessPlanSerializer})
     def post(self, request, pk):

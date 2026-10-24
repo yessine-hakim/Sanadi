@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from consent.api_schemas import ConsentSummarySerializer
+
 from .serializers import MedicalDocumentListSerializer
 
 
@@ -27,6 +29,7 @@ class MeSerializer(serializers.Serializer):
     carb_limit_per_meal_g = serializers.IntegerField(required=False)
     # Doctors only
     is_verified = serializers.BooleanField(required=False)
+    consent = ConsentSummarySerializer()
 
 
 class DocumentListResponseSerializer(serializers.Serializer):

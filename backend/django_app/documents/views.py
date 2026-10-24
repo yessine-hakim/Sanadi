@@ -4,6 +4,8 @@ import os
 from rest_framework import status, serializers
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
+from consent import policy as consent_policy
+from consent.permissions import HasAIConsent
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
@@ -66,6 +68,13 @@ class MeView(APIView):
         if u.profile_picture:
             profile_picture_url = request.build_absolute_uri(u.profile_picture.url)
         data["profile_picture"] = profile_picture_url
+        patient = getattr(u, "role", None) == "patient"
+        data["consent"] = {
+            "required_ok": consent_policy.required_ok(u),
+            "camera": patient and consent_policy.has(u.pk, "camera"),
+            "voice": patient and consent_policy.has(u.pk, "voice"),
+            "version": consent_policy.CURRENT_VERSION,
+        }
         return Response(data)
 
     def patch(self, request):
@@ -143,7 +152,7 @@ class MeView(APIView):
 
 
 class DocumentListCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasAIConsent]
     parser_classes = [MultiPartParser, FormParser]
 
     @extend_schema(

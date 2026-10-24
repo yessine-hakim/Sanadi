@@ -53,6 +53,22 @@ export interface paths {
         patch: operations["clinical_cases_partial_update"];
         trace?: never;
     };
+    "/api/v1/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["consent_retrieve"];
+        put?: never;
+        post: operations["consent_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -343,6 +359,38 @@ export interface components {
          * @enum {string}
          */
         ClinicalCaseUpdateStatusEnum: "in_review" | "closed";
+        ConsentHistory: {
+            kind: string;
+            granted: boolean;
+            version: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ConsentKindState: {
+            granted: boolean;
+            version: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ConsentState: {
+            version: string;
+            required_ok: boolean;
+            kinds: {
+                [key: string]: components["schemas"]["ConsentKindState"] | null;
+            };
+            history: components["schemas"]["ConsentHistory"][];
+        };
+        ConsentSummary: {
+            required_ok: boolean;
+            camera: boolean;
+            voice: boolean;
+            version: string;
+        };
+        ConsentUpdateRequest: {
+            grants: {
+                [key: string]: boolean;
+            };
+        };
         /**
          * @description * `fasting` - Fasting
          *     * `before_meal` - Before meal
@@ -534,6 +582,7 @@ export interface components {
             last_glucose?: string | null;
             carb_limit_per_meal_g?: number;
             is_verified?: boolean;
+            consent: components["schemas"]["ConsentSummary"];
         };
         /**
          * @description * `breakfast` - Breakfast
@@ -760,6 +809,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClinicalCase"];
+                };
+            };
+        };
+    };
+    consent_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentState"];
+                };
+            };
+        };
+    };
+    consent_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConsentUpdateRequest"];
+                "multipart/form-data": components["schemas"]["ConsentUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentState"];
                 };
             };
         };

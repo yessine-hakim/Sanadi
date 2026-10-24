@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from consent.permissions import HasAIConsent
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -745,7 +746,7 @@ class MonitoringDiseaseProgressionView(APIView):
 class RefreshRiskView(APIView):
     """Trigger a fresh fusion risk assessment for the authenticated patient."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasAIConsent]
 
     def post(self, request):
         user = request.user

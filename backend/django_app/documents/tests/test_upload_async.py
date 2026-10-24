@@ -10,6 +10,7 @@ from django.test import TestCase, override_settings
 from kombu.exceptions import OperationalError
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from documents.models import MedicalDocument
 from documents.tasks import process_upload
 from documents.views import DocumentDetailView, DocumentListCreateView
@@ -48,6 +49,7 @@ def _status_error(code: int) -> httpx.HTTPStatusError:
 class UploadAsyncTests(TestCase):
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="async-pat", password="x", role="patient")
+        grant_all(self.patient)
         self.doc = MedicalDocument.objects.create(
             patient=self.patient,
             uploaded_by=self.patient,

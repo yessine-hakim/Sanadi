@@ -127,6 +127,74 @@
                 }
             }
         },
+        "/api/v1/consent": {
+            "get": {
+                "operationId": "consent_retrieve",
+                "tags": [
+                    "consent"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ConsentState"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "consent_create",
+                "tags": [
+                    "consent"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConsentUpdateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConsentUpdateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConsentUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ConsentState"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/documents": {
             "get": {
                 "operationId": "documents_list",
@@ -915,6 +983,121 @@
                 "type": "string",
                 "description": "* `in_review` - in_review\n* `closed` - closed"
             },
+            "ConsentHistory": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "granted": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "at",
+                    "granted",
+                    "kind",
+                    "version"
+                ]
+            },
+            "ConsentKindState": {
+                "type": "object",
+                "properties": {
+                    "granted": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "at",
+                    "granted",
+                    "version"
+                ]
+            },
+            "ConsentState": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "string"
+                    },
+                    "required_ok": {
+                        "type": "boolean"
+                    },
+                    "kinds": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/ConsentKindState"
+                                }
+                            ],
+                            "nullable": true
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ConsentHistory"
+                        }
+                    }
+                },
+                "required": [
+                    "history",
+                    "kinds",
+                    "required_ok",
+                    "version"
+                ]
+            },
+            "ConsentSummary": {
+                "type": "object",
+                "properties": {
+                    "required_ok": {
+                        "type": "boolean"
+                    },
+                    "camera": {
+                        "type": "boolean"
+                    },
+                    "voice": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "camera",
+                    "required_ok",
+                    "version",
+                    "voice"
+                ]
+            },
+            "ConsentUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "grants": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "boolean"
+                        }
+                    }
+                },
+                "required": [
+                    "grants"
+                ]
+            },
             "ContextEnum": {
                 "enum": [
                     "fasting",
@@ -1484,9 +1667,13 @@
                     },
                     "is_verified": {
                         "type": "boolean"
+                    },
+                    "consent": {
+                        "$ref": "#/components/schemas/ConsentSummary"
                     }
                 },
                 "required": [
+                    "consent",
                     "email",
                     "full_name",
                     "id",

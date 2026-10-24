@@ -9,6 +9,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
 from nutrition.tasks import generate_plan, regenerate_day
 from nutrition.views import WellnessPlanCurrentView, WellnessPlanGenerateView, WellnessPlanRegenerateDayView
@@ -56,6 +57,7 @@ def _failing(code: int, **kw) -> Mock:
 class PlanJobTests(TestCase):
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="plan-job-pat", password="x", role="patient")
+        grant_all(self.patient)
         self.factory = APIRequestFactory()
 
     def _generate(self):

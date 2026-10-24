@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from core.schema_testing import assert_conforms
 from nutrition.api_schemas import ItemStatusResponseSerializer, WellnessPlanSerializer
 from nutrition.models import ExerciseSession, Meal, WeeklyWellnessPlan
@@ -27,6 +28,7 @@ User = get_user_model()
 class WellnessPlanSchemaConformanceTests(TestCase):
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="schema-plan-pat", password="x", role="patient")
+        grant_all(self.patient)
         self.plan = WeeklyWellnessPlan.objects.create(
             patient=self.patient,
             week_start=date(2026, 10, 12),

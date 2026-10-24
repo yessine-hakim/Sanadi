@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from consent.testing import grant_all
 from documents.models import MedicalDocument
 from documents.views import DocumentListCreateView
 
@@ -14,6 +15,7 @@ User = get_user_model()
 class UploadErrorTests(TestCase):
     def setUp(self) -> None:
         self.patient = User.objects.create_user(username="pat", password="x", role="patient")
+        grant_all(self.patient)
 
     def _upload(self, content_type: str = "application/pdf"):
         request = APIRequestFactory().post(
