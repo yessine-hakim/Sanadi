@@ -92,5 +92,5 @@ def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:
         category = Category.PREDIABETES
     else:
         category = Category.NORMAL
-    discordant = not diagnosed and bool(diabetic) and len(diabetic) < len(counted)
+    discordant = not diagnosed and not confirmed and bool(diabetic) and len(diabetic) < len(counted)
     return Result(category, "high" if category in HIGH else "low", counted, discordant, ignored)

@@ -40,6 +40,8 @@ class ClassifyTests(SimpleTestCase):
             ([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130)], Category.DIABETES_CONFIRMED, False),
             ([t(Kind.HBA1C, 6.6), t(Kind.HBA1C, 6.6, 30)], Category.DIABETES_CONFIRMED, False),
             ([t(Kind.HBA1C, 6.6), t(Kind.FPG, 95)], Category.DIABETES_UNCONFIRMED, True),
+            # confirmed by two lab results: a third, normal result does not ask for a repeat
+            ([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130), t(Kind.OGTT2H, 120)], Category.DIABETES_CONFIRMED, False),
             ([t(Kind.FPG, 138), t(Kind.HBA1C, 5.5, source=Source.PROFILE)], Category.DIABETES_UNCONFIRMED, True),
         ]
         for tests, category, discordant in cases:
