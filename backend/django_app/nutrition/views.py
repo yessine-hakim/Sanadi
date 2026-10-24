@@ -78,6 +78,18 @@ class ExercisePlanListView(APIView):
 
 # ── Weekly Wellness Plan helpers ───────────────────────────────────────────────
 
+def _planner_hba1c(patient, profile) -> float | None:
+    """The newer of the profile HbA1c and the newest lab HbA1c; an undated profile value is the oldest."""
+    from monitoring.glycemic import Kind
+    from monitoring.glycemic_inputs import latest_lab_test
+
+    lab = latest_lab_test(patient.id, Kind.HBA1C)
+    stamp = profile.glycemic_values_updated_at if profile else None
+    if profile and profile.hba1c_level and (lab is None or (stamp and timezone.localtime(stamp).date() > lab.on)):
+        return float(profile.hba1c_level)
+    return lab.value if lab else None
+
+
 def _build_wellness_profile(patient, request_data: dict) -> dict:
     """Assemble the WeeklyWellnessPlanRequest payload from DB + request body."""
     from monitoring.models import PatientMedication
@@ -101,7 +113,7 @@ def _build_wellness_profile(patient, request_data: dict) -> dict:
         "height_cm":             float(p.height_cm or 170) if p else 170.0,
         "bmi":                   round(p.bmi or 25.0, 1) if p else 25.0,
         "diabetes_type":         p.diabetes_type if p else "Type 2",
-        "hba1c":                 float(p.hba1c_level) if p and p.hba1c_level else None,
+        "hba1c":                 _planner_hba1c(patient, p),
         "last_glucose":          float(p.blood_glucose_level) if p and p.blood_glucose_level else None,
         "medications":           meds,
         "allergies":             p.allergies if p else [],

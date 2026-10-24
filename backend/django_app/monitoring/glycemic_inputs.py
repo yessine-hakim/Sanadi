@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from users.models import GlucoseContext, PatientProfile
 
-from .glycemic import Kind, Source, Test
+from .glycemic import WINDOW_DAYS, Kind, Source, Test
 from .labs import _tokens, canonicalize
 from .models import GlucoseReading, PatientLabResult
 
@@ -97,6 +97,21 @@ def gather_tests(patient_id: int, today: date) -> tuple[list[Test], bool]:
     profile = PatientProfile.objects.filter(user_id=patient_id).first()
     tests = _lab_tests(patient_id) + (_profile_tests(profile) if profile else [])
     return [t for t in tests if t.on <= today], bool(profile and profile.diabetes_diagnosed)
+
+
+def latest_lab_test(patient_id: int, kind: Kind) -> Test | None:
+    """The newest lab result of this kind inside the classifier's window. Undated rows count: for planning, any lab value beats none."""
+    today = timezone.localdate()
+    found = [
+        t for t in _lab_tests(patient_id)
+        if t.kind == kind and today - timedelta(days=WINDOW_DAYS) <= t.on <= today
+    ]
+    return max(found, key=lambda t: (t.on, t.dated), default=None)
+
+
+def latest_lab_value(patient_id: int, kind: Kind) -> float | None:
+    test = latest_lab_test(patient_id, kind)
+    return test.value if test else None
 
 
 def meter_nudge(patient_id: int, today: date) -> bool:
