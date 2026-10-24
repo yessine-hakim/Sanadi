@@ -51,7 +51,7 @@ def glucose_kind(test_name: str) -> Kind | None:
 
 def _lab_tests(patient_id: int) -> list[Test]:
     tests = []
-    for lab in PatientLabResult.objects.filter(patient_id=patient_id):
+    for lab in PatientLabResult.objects.filter(patient_id=patient_id).select_related("source_document"):
         canonical = canonicalize(lab.test_name, lab.numeric_value, lab.unit)
         if canonical is None:
             continue
@@ -66,7 +66,9 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if kind is None:
             continue  # a random glucose, an unused OGTT point, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
-        tests.append(Test(kind, value, on, Source.LAB, dated=lab.observed_at is not None))
+        # The document pipeline stores an undated report's upload time as observed_at, so that value is undated too.
+        dated = lab.observed_at is not None and lab.observed_at != lab.source_document.created_at
+        tests.append(Test(kind, value, on, Source.LAB, dated))
     return tests
 
 

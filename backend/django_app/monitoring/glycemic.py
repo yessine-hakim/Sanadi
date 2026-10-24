@@ -84,12 +84,12 @@ def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:
             lab_latest[x.kind] = max(x.on, lab_latest.get(x.kind, x.on))
     # A profile value is superseded only by a lab result of the same kind dated on or after it.
     ignored = tuple(x for x in recent if x.source == Source.PROFILE and lab_latest.get(x.kind, date.min) >= x.on)
-    # A dated result, then the highest value, wins when a kind has several on the same date, so input order never matters.
-    unique: dict[tuple[Kind, date], Test] = {}
+    # The highest value wins when a kind has several on the same date, so input order never matters. Dated and undated
+    # results are separate groups: an undated upload date must not hide a dated result, nor the other way round.
+    unique: dict[tuple[Kind, date, bool], Test] = {}
     for x in recent:
-        best = unique.get((x.kind, x.on), x)
-        if x not in ignored and (x.dated, x.value) >= (best.dated, best.value):
-            unique[(x.kind, x.on)] = x
+        if x not in ignored and x.value >= unique.get((x.kind, x.on, x.dated), x).value:
+            unique[(x.kind, x.on, x.dated)] = x
     counted = tuple(unique.values())
 
     bands = [band(x) for x in counted]

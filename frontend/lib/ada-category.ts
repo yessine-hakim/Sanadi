@@ -36,6 +36,11 @@ export function showsHba1cCaveat(ada: { discordant: boolean; counted: { kind: st
   return ada.discordant && ada.counted.some((item) => item.kind === 'hba1c')
 }
 
+/** Undated results matter only while a diabetes-range result still lacks confirmation: they cannot confirm it. */
+export function showsUndatedNote(ada: { category: AdaCategory; undated: boolean }): boolean {
+  return ada.undated && ada.category === 'diabetes_unconfirmed'
+}
+
 const SCREENING_CATEGORIES: AdaCategory[] = ['insufficient', 'normal', 'prediabetes']
 
 /** "Ask about screening" makes sense only before any diabetes-range result or diagnosis. */

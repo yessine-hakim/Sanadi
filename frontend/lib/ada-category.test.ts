@@ -6,6 +6,7 @@ import {
   olderThanMonths,
   showsHba1cCaveat,
   showsScreeningLine,
+  showsUndatedNote,
   tierStep,
   type AdaCategory,
 } from './ada-category'
@@ -95,5 +96,22 @@ describe('tierStep', () => {
   })
   it('treats an unknown tier as the lowest step', () => {
     expect(tierStep('whatever')).toBe(0)
+  })
+})
+
+describe('showsUndatedNote', () => {
+  const categories: AdaCategory[] = [
+    'insufficient',
+    'normal',
+    'prediabetes',
+    'diabetes_unconfirmed',
+    'diabetes_confirmed',
+    'known_diabetes',
+  ]
+  it.each(categories)('with undated results in %s', (category) => {
+    expect(showsUndatedNote({ category, undated: true })).toBe(category === 'diabetes_unconfirmed')
+  })
+  it.each(categories)('without undated results in %s', (category) => {
+    expect(showsUndatedNote({ category, undated: false })).toBe(false)
   })
 })

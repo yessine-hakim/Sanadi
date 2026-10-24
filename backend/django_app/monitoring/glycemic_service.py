@@ -12,7 +12,8 @@ from .risk_refresh import trigger_fusion_refresh
 
 def _entries(tests) -> list[dict]:
     return [
-        {"kind": t.kind.value, "value": t.value, "on": t.on.isoformat(), "source": t.source.value, "band": band(t)}
+        {"kind": t.kind.value, "value": t.value, "on": t.on.isoformat(), "source": t.source.value, "band": band(t),
+         "dated": t.dated}
         for t in tests
     ]
 

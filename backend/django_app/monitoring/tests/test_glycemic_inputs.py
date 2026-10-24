@@ -163,6 +163,37 @@ class GatherTestsTests(InputsBase):
         undated_only = [t for t in tests if not t.dated]
         self.assertEqual(classify(undated_only, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
 
+    def _pipeline_lab(self, doc, value, day=None):
+        """A lab row written the way documents/services/pipeline.py does: an undated report gets doc.created_at."""
+        observed = at(day, 0) if day else doc.created_at
+        return PatientLabResult.objects.create(
+            patient=self.patient, source_document=doc, test_name="HbA1c", value=str(value), numeric_value=value,
+            unit="%", observed_at=observed,
+        )
+
+    def _report(self, uploaded: date):
+        doc = MedicalDocument.objects.create(
+            patient=self.patient, original_filename="l.pdf", mime_type="application/pdf", storage_path="l"
+        )
+        MedicalDocument.objects.filter(pk=doc.pk).update(created_at=at(uploaded))
+        doc.refresh_from_db()
+        return doc
+
+    def test_pipeline_fallback_date_is_undated_so_a_reupload_cannot_confirm(self):
+        for uploaded in (date(2026, 10, 1), date(2026, 10, 8)):
+            self._pipeline_lab(self._report(uploaded), 6.6)  # observed_at == document.created_at
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual([t.dated for t in tests], [False, False])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
+
+    def test_a_parsed_report_date_stays_dated_and_two_of_them_confirm(self):
+        doc = self._report(date(2026, 10, 20))
+        self._pipeline_lab(doc, 6.6, day=date(2026, 9, 1))
+        self._pipeline_lab(doc, 6.7, day=date(2026, 10, 1))
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual([t.dated for t in tests], [True, True])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_CONFIRMED)
+
     def test_unconvertible_lab_is_skipped(self):
         self.lab("Glucose a jeun", 130, "furlongs")
         self.assertEqual(gather_tests(self.patient.pk, TODAY)[0], [])

@@ -75,10 +75,17 @@ class ClassifyTests(SimpleTestCase):
         r = self.run_it([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130, 3), t(Kind.OGTT2H, 120, 1, dated=False)])
         self.assertEqual(r.category, Category.DIABETES_CONFIRMED)
 
-    def test_dated_result_wins_a_same_date_tie_over_a_higher_undated_one(self):
-        dated, undated = t(Kind.HBA1C, 6.6), t(Kind.HBA1C, 6.9, dated=False)
+    def test_a_dated_and_an_undated_result_on_one_date_both_count_in_any_order(self):
+        dated, undated = t(Kind.HBA1C, 5.4), t(Kind.HBA1C, 6.9, dated=False)
         for tests in ([dated, undated], [undated, dated]):
-            self.assertEqual(self.run_it(tests).counted, (dated,))
+            r = self.run_it(tests)
+            self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+            self.assertEqual(set(r.counted), {dated, undated})
+
+    def test_highest_value_wins_within_the_undated_group_too(self):
+        low, high = t(Kind.HBA1C, 6.4, dated=False), t(Kind.HBA1C, 6.6, dated=False)
+        for tests in ([low, high], [high, low]):
+            self.assertEqual(self.run_it(tests).counted, (high,))
 
     def test_profile_never_confirms(self):
         r = self.run_it([t(Kind.HBA1C, 6.6, source=Source.PROFILE), t(Kind.FPG, 130, source=Source.PROFILE)])

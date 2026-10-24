@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Info, Stethoscope, type 
 import { useLocale, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, showsScreeningLine, type Tone } from '@/lib/ada-category'
+import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, showsScreeningLine, showsUndatedNote, type Tone } from '@/lib/ada-category'
 import type { AdaEvidence, RiskStratification } from '@/lib/monitoring-api'
 
 const TONE_BADGE: Record<Tone, string> = {
@@ -125,7 +125,7 @@ export function AdaCategoryCard({
             </p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {ada.counted.map((item) => (
-                <EvidenceRow key={`${item.kind}-${item.on}-${item.source}`} item={item} showBand={!known} />
+                <EvidenceRow key={`${item.kind}-${item.on}-${item.source}-${item.dated ? 'dated' : 'undated'}`} item={item} showBand={!known} />
               ))}
             </ul>
           </div>
@@ -134,7 +134,7 @@ export function AdaCategoryCard({
         {ada.discordant ? (
           <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">{t('discordant')}</p>
         ) : null}
-        {ada.undated ? <p className="text-xs text-muted-foreground">{t('undatedNote')}</p> : null}
+        {showsUndatedNote(ada) ? <p className="text-xs text-muted-foreground">{t('undatedNote')}</p> : null}
         {showsHba1cCaveat(ada) ? <p className="text-xs text-muted-foreground">{t('hba1cInterference')}</p> : null}
 
         {ada.ignored_profile.length > 0 ? (
@@ -142,7 +142,7 @@ export function AdaCategoryCard({
             <p className="mb-2 text-xs text-muted-foreground">{t('ignoredProfile')}</p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {ada.ignored_profile.map((item) => (
-                <EvidenceRow key={`${item.kind}-${item.on}-ignored`} item={item} showBand={false} ignored />
+                <EvidenceRow key={`${item.kind}-${item.on}-${item.dated ? 'dated' : 'undated'}-ignored`} item={item} showBand={false} ignored />
               ))}
             </ul>
           </div>

@@ -103,6 +103,7 @@ export type AdaEvidence = {
   on: string
   source: 'profile' | 'lab'
   band: Band
+  dated: boolean
 }
 
 export type AdaNextStepKey =
