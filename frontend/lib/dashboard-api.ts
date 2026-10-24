@@ -7,18 +7,17 @@ const base = () => {
 
 const apiPrefix = () => process.env.NEXT_PUBLIC_API_PREFIX || '/api/v1'
 
+/** Patients per risk tier, by their latest assessment. */
+export type TierCounts = { low: number; high: number; critical: number }
+
 export type DashboardOverview = {
   stats: {
     active_patients: number
     pending_screenings: number
     alerts: number
-    avg_risk_score: number
+    tier_counts: TierCounts
   }
-  trend: Array<{
-    date: string
-    risk_score: number
-    confidence: number
-  }>
+  trend: Array<{ date: string } & TierCounts>
   recent_patients: Array<{
     id: number
     name: string
