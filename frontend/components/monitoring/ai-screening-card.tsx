@@ -4,6 +4,7 @@ import { ScanSearch } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { cardState } from '@/lib/ada-category'
 import type { RiskStratification } from '@/lib/monitoring-api'
 
 export function AiScreeningCard({
@@ -19,7 +20,8 @@ export function AiScreeningCard({
   const tm = useTranslations('monitoring')
   const locale = useLocale()
   const signals = data?.ai?.signals ?? []
-  const description = loading ? tm('loadingRiskProfile') : error ? error : signals.length === 0 ? t('empty') : t('subtitle')
+  const state = cardState(loading, error, signals.length > 0)
+  const description = { loading: tm('loadingRiskProfile'), error: error ?? '', empty: t('empty'), ready: t('subtitle') }[state]
 
   return (
     <Card>
@@ -28,9 +30,9 @@ export function AiScreeningCard({
           <ScanSearch className="h-5 w-5 text-primary" />
           {t('title')}
         </CardTitle>
-        <CardDescription className={error && !loading ? 'text-destructive' : undefined}>{description}</CardDescription>
+        <CardDescription className={state === 'error' ? 'text-destructive' : undefined}>{description}</CardDescription>
       </CardHeader>
-      {!loading && !error && signals.length > 0 ? (
+      {state === 'ready' ? (
         <CardContent className="space-y-3">
           <ul className="grid gap-2 sm:grid-cols-2">
             {signals.map((s) => (

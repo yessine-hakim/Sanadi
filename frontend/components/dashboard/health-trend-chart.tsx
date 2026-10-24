@@ -42,6 +42,8 @@ export default function HealthTrendChart({ data, series }: { data: TrendPoint[];
             fill={s.color}
             fillOpacity={0.6}
             name={s.label}
+            // one day of data gives the area no width: draw the point itself
+            dot={data.length === 1 ? { r: 5, fill: s.color, stroke: s.color } : false}
           />
         ))}
       </AreaChart>

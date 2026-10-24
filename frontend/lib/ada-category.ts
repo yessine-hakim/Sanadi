@@ -53,6 +53,28 @@ export function showsScreeningLine(ada: { category: AdaCategory; screening: { su
   return ada.screening.suggested && SCREENING_CATEGORIES.includes(ada.category)
 }
 
+export type CardState = 'loading' | 'error' | 'empty' | 'ready'
+
+/** Which body a monitoring card shows: loading wins over an error, an error over an empty card. */
+export function cardState(loading: boolean, error: string | null, hasContent: boolean): CardState {
+  return loading ? 'loading' : error ? 'error' : hasContent ? 'ready' : 'empty'
+}
+
+/** Known diabetes is a diagnosis, not a test result: its values are listed without a normal/prediabetes band. */
+export function showsEvidenceBand(category: AdaCategory): boolean {
+  return category !== 'known_diabetes'
+}
+
+/** Heading key (relative to `monitoring.ada`) above the counted results. */
+export function evidenceHeadingKey(category: AdaCategory): 'latestValues' | 'evidence' {
+  return category === 'known_diabetes' ? 'latestValues' : 'evidence'
+}
+
+/** An HbA1c older than 3 months is flagged, unless it is an ignored (undated) profile value. */
+export function showsHba1cOldNote(item: { kind: string; on: string }, ignored: boolean, now: Date = new Date()): boolean {
+  return item.kind === 'hba1c' && !ignored && olderThanMonths(item.on, 3, now)
+}
+
 export const GLUCOSE_CONTEXTS = ['fasting', 'two_hour_ogtt', 'random', 'unknown'] as const
 
 export function needsFastingContext(profile: {
