@@ -40,6 +40,11 @@ export function describeEvidence(item: { kind: string; value: number }): {
   return { kindKey, band: item.value >= cut[1] ? 'diabetes' : item.value >= cut[0] ? 'prediabetes' : 'normal' }
 }
 
+/** ADA's caveat that HbA1c misleads in some conditions, shown when the results disagree and one is an HbA1c. */
+export function showsHba1cCaveat(ada: { discordant: boolean; counted: { kind: string }[] }): boolean {
+  return ada.discordant && ada.counted.some((item) => item.kind === 'hba1c')
+}
+
 export const GLUCOSE_CONTEXTS = ['fasting', 'two_hour_ogtt', 'random', 'unknown'] as const
 
 export function needsFastingContext(profile: {

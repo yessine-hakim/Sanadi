@@ -108,6 +108,7 @@ export type AdaNextStepKey =
   | 'add_tests'
   | 'retest_3_years'
   | 'retest_yearly'
+  | 'retest_3_to_6_months'
   | 'repeat_and_see_clinician'
   | 'see_clinician'
   | 'known_diabetes'
@@ -130,6 +131,7 @@ export type RiskStratification = {
     meter_nudge: boolean
     screening: { suggested: boolean; reasons: ('age_35_plus' | 'bmi_25_plus_with_risk_factor')[] }
     diagnosed: boolean
+    near_cutoff: boolean
     next_step_key: AdaNextStepKey
   } | null
   ai: { signals: AiScreeningSignal[] }

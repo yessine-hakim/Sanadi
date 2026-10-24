@@ -4,7 +4,7 @@ from datetime import date
 from django.db import transaction
 from django.utils import timezone
 
-from .glycemic import classify
+from .glycemic import classify, near_cutoff
 from .glycemic_inputs import gather_tests, meter_nudge, screening_line
 from .models import GlycemicStatus
 from .risk_refresh import trigger_fusion_refresh
@@ -27,6 +27,7 @@ def current_status(patient_id: int, today: date | None = None) -> dict:
         "meter_nudge": meter_nudge(patient_id, today),
         "screening": screening_line(patient_id),
         "diagnosed": diagnosed,
+        "near_cutoff": any(near_cutoff(t) for t in result.counted),
     }
 
 

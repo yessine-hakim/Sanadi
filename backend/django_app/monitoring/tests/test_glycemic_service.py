@@ -59,13 +59,21 @@ class RefreshTests(ServiceBase):
         status = current_status(self.patient.pk, TODAY)
         self.assertEqual(
             set(status),
-            {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed"},
+            {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed",
+             "near_cutoff"},
         )
         self.assertEqual(status["category"], "prediabetes")
         self.assertEqual(
             status["counted"], [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab"}]
         )
         self.assertFalse(status["meter_nudge"])
+        self.assertFalse(status["near_cutoff"])
+
+    def test_near_cutoff_when_a_counted_result_is_at_the_top_of_prediabetes(self):
+        self.lab("HbA1c", 5.9, "%", when=timezone.make_aware(datetime(2026, 9, 1, 8)))
+        self.lab("Fasting glucose", 121, "mg/dL", when=timezone.make_aware(datetime(2026, 10, 1, 8)))
+        status = current_status(self.patient.pk, TODAY)
+        self.assertEqual((status["category"], status["near_cutoff"]), ("prediabetes", True))
 
     def test_glucose_log_write_does_not_change_status(self):
         with patch(TRIGGER) as trigger, self.captureOnCommitCallbacks(execute=True):

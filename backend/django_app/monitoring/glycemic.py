@@ -53,6 +53,8 @@ BANDS = {
     Kind.FPG: (100, 126),
     Kind.OGTT2H: (140, 200),
 }
+# kind -> lowest value of the top of the prediabetes band, where ADA repeats the test in 3 to 6 months
+NEAR_FROM = {Kind.HBA1C: 6.2, Kind.FPG: 120, Kind.OGTT2H: 190}
 HIGH = {Category.DIABETES_UNCONFIRMED, Category.DIABETES_CONFIRMED, Category.KNOWN_DIABETES}
 
 
@@ -61,6 +63,10 @@ def band(test: Test) -> Literal["normal", "prediabetes", "diabetes"]:
     if test.value >= diabetes:
         return "diabetes"
     return "prediabetes" if test.value >= pre else "normal"
+
+
+def near_cutoff(test: Test) -> bool:
+    return band(test) == "prediabetes" and test.value >= NEAR_FROM[test.kind]
 
 
 def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:

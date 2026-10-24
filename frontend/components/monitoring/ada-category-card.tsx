@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Info, Stethoscope, type 
 import { useLocale, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { categoryTheme, describeEvidence, olderThanMonths, type Tone } from '@/lib/ada-category'
+import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, type Tone } from '@/lib/ada-category'
 import type { AdaEvidence, RiskStratification } from '@/lib/monitoring-api'
 
 const TONE_BADGE: Record<Tone, string> = {
@@ -134,6 +134,7 @@ export function AdaCategoryCard({
         {ada.discordant ? (
           <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">{t('discordant')}</p>
         ) : null}
+        {showsHba1cCaveat(ada) ? <p className="text-xs text-muted-foreground">{t('hba1cInterference')}</p> : null}
 
         {ada.ignored_profile.length > 0 ? (
           <div>

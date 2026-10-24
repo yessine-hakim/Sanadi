@@ -412,6 +412,7 @@
       "latestValues": "Latest values (for monitoring)",
       "ignoredProfile": "Set aside because a lab result of the same date or later exists:",
       "discordant": "Your results disagree. Repeat the test that is above the cut-off to confirm.",
+      "hba1cInterference": "HbA1c can be unreliable with some hemoglobin variants, anemia, pregnancy or dialysis; your clinician may use a glucose test instead.",
       "nextStep": "Next step",
       "meterNudge": "Your fasting meter readings are high. Get a laboratory fasting glucose test.",
       "screeningLine": "Consider asking your clinician about a diabetes blood test, because:",
@@ -454,6 +455,7 @@
         "add_tests": "Add an HbA1c, fasting glucose or 2-hour glucose result to get a category.",
         "retest_3_years": "Results are normal. Repeat testing at least every 3 years.",
         "retest_yearly": "Repeat testing every year and discuss prevention with your clinician.",
+        "retest_3_to_6_months": "A result is close to the diabetes cut-off. Repeat the test in 3 to 6 months and discuss prevention with your clinician.",
         "repeat_and_see_clinician": "Repeat the test above the cut-off and see your clinician.",
         "see_clinician": "See your clinician to review the results and plan care.",
         "known_diabetes": "Keep monitoring your values and follow your care plan."

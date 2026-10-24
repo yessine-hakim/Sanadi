@@ -412,6 +412,7 @@
       "latestValues": "Dernières valeurs (pour le suivi)",
       "ignoredProfile": "Mises de côté car un résultat de laboratoire de la même date ou plus récent existe :",
       "discordant": "Vos résultats ne concordent pas. Répétez l’examen dont la valeur dépasse le seuil pour confirmer.",
+      "hba1cInterference": "L’HbA1c peut être peu fiable avec certains variants de l’hémoglobine, une anémie, une grossesse ou une dialyse ; votre médecin peut utiliser un test de glycémie à la place.",
       "nextStep": "Prochaine étape",
       "meterNudge": "Vos mesures à jeun au lecteur sont élevées. Faites doser la glycémie à jeun en laboratoire.",
       "screeningLine": "Pensez à demander à votre médecin une prise de sang de dépistage du diabète, car :",
@@ -454,6 +455,7 @@
         "add_tests": "Ajoutez un résultat d’HbA1c, de glycémie à jeun ou de glycémie à 2 heures pour obtenir une catégorie.",
         "retest_3_years": "Les résultats sont normaux. Refaites un dépistage au moins tous les 3 ans.",
         "retest_yearly": "Refaites un dépistage chaque année et parlez de prévention avec votre médecin.",
+        "retest_3_to_6_months": "Un résultat est proche du seuil du diabète. Refaites l’examen dans 3 à 6 mois et parlez de prévention avec votre médecin.",
         "repeat_and_see_clinician": "Répétez l’examen dont la valeur dépasse le seuil et consultez votre médecin.",
         "see_clinician": "Consultez votre médecin pour analyser les résultats et planifier la prise en charge.",
         "known_diabetes": "Continuez à suivre vos valeurs et respectez votre plan de soins."

@@ -27,6 +27,18 @@ class BandTests(SimpleTestCase):
                 self.assertEqual(g.band(t(kind, value)), expected)
 
 
+class NearCutoffTests(SimpleTestCase):
+    def test_top_of_the_prediabetes_band(self):
+        cases = [
+            (Kind.HBA1C, 6.1, False), (Kind.HBA1C, 6.2, True), (Kind.HBA1C, 6.45, True), (Kind.HBA1C, 6.5, False),
+            (Kind.FPG, 119, False), (Kind.FPG, 120, True), (Kind.FPG, 125.93, True), (Kind.FPG, 126, False),
+            (Kind.OGTT2H, 189, False), (Kind.OGTT2H, 190, True), (Kind.OGTT2H, 199, True), (Kind.OGTT2H, 200, False),
+        ]
+        for kind, value, expected in cases:
+            with self.subTest(kind=kind, value=value):
+                self.assertEqual(g.near_cutoff(t(kind, value)), expected)
+
+
 class ClassifyTests(SimpleTestCase):
     def run_it(self, tests, diagnosed=False):
         return g.classify(tests, diagnosed=diagnosed, today=TODAY)

@@ -539,7 +539,8 @@ class MonitoringRiskStratificationView(APIView):
             return Response(empty)
 
         ada = current_status(int(subject))
-        ada["next_step_key"] = _ADA_NEXT_STEP[ada["category"]]
+        near = ada["category"] == "prediabetes" and ada["near_cutoff"]
+        ada["next_step_key"] = "retest_3_to_6_months" if near else _ADA_NEXT_STEP[ada["category"]]
 
         latest: dict[str, ScreeningResult] = {}
         for r in ScreeningResult.objects.filter(patient_id=subject).order_by("-captured_at", "-created_at"):

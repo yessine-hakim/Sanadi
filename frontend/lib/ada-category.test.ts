@@ -4,6 +4,7 @@ import {
   describeEvidence,
   needsFastingContext,
   olderThanMonths,
+  showsHba1cCaveat,
   tierStep,
   type AdaCategory,
 } from './ada-category'
@@ -47,6 +48,18 @@ describe('describeEvidence', () => {
   it('names the test and has no band for an unknown kind', () => {
     expect(describeEvidence({ kind: 'fpg', value: 90 }).kindKey).toBe('ada.kind.fpg')
     expect(describeEvidence({ kind: 'mystery', value: 1 })).toEqual({ kindKey: 'ada.kind.mystery', band: null })
+  })
+})
+
+describe('showsHba1cCaveat', () => {
+  const hba1c = { kind: 'hba1c' }
+  const fpg = { kind: 'fpg' }
+  it('is shown when the results disagree and an HbA1c is counted', () => {
+    expect(showsHba1cCaveat({ discordant: true, counted: [hba1c, fpg] })).toBe(true)
+  })
+  it('is hidden when the results agree or no HbA1c is counted', () => {
+    expect(showsHba1cCaveat({ discordant: false, counted: [hba1c, fpg] })).toBe(false)
+    expect(showsHba1cCaveat({ discordant: true, counted: [fpg, { kind: 'ogtt2h' }] })).toBe(false)
   })
 })
 

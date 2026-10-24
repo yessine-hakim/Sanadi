@@ -79,7 +79,7 @@ class AdaBlockTests(RiskStratificationBase):
         self.assertEqual(
             set(body["ada"]),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening",
-             "diagnosed", "next_step_key"},
+             "diagnosed", "near_cutoff", "next_step_key"},
         )
 
     def test_ada_block_for_each_category(self):
@@ -93,6 +93,9 @@ class AdaBlockTests(RiskStratificationBase):
         PatientLabResult.objects.all().delete()
         self.lab("HbA1c", 6.0, "%")
         check("prediabetes", "retest_yearly")
+        PatientLabResult.objects.all().delete()
+        self.lab("HbA1c", 6.3, "%")
+        check("prediabetes", "retest_3_to_6_months")  # near the cut-off: ADA repeats in 3 to 6 months
         PatientLabResult.objects.all().delete()
         self.lab("HbA1c", 6.6, "%")
         check("diabetes_unconfirmed", "repeat_and_see_clinician")
