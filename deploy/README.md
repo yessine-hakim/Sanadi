@@ -28,6 +28,8 @@ The demo stack also runs `redis` (the Celery broker, not published and not persi
 
 **Demo glucose data (manual).** After `generate_synthetic_datasets`, and again before each demo, run `python manage.py seed_demo_glucose` in the `django_app` container. It is not part of the automatic deploy because it writes health data for the demo accounts; a re-run replaces only its own `demo` readings and labs.
 
+**Consent (once, after deploying the consent change).** Re-run `generate_synthetic_datasets` in the `django_app` container, or log in to each demo account and accept; otherwise the existing demo accounts stop at the consent page.
+
 ## Rotating the JWT key
 
 1. Run `make jwt-keys` to get a new key id and pair.
