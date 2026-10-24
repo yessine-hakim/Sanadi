@@ -10,9 +10,9 @@ logger = logging.getLogger(__name__)
 def trigger_fusion_refresh(patient_id: int) -> None:
     """Best-effort call to FastAPI to refresh the patient's tier.
 
-    Failure is non-blocking: signup must succeed even if FastAPI is down or the
-    patient skipped required health fields (HbA1c/glucose) — the route returns
-    PATIENT_INCOMPLETE which we just log. Non-2xx responses and connection errors
+    Failure is non-blocking: signup and glycemic updates must succeed even if
+    FastAPI is down. A patient with no glycemic data is simply category
+    `insufficient` (tier low), not an error. Non-2xx responses and connection errors
     are logged so they show up in the Django terminal (silent failures hid an
     earlier schema-split bug where the new RiskAssessment was never created).
     """
@@ -24,7 +24,7 @@ def trigger_fusion_refresh(patient_id: int) -> None:
         return
 
     if response.status_code >= 400:
-        # Surface FastAPI errors (PATIENT_INCOMPLETE, model load failures, etc.)
+        # Surface FastAPI errors (consent required, database failures, etc.)
         # so silent regressions are visible in logs without blocking signup.
         try:
             body = response.json()

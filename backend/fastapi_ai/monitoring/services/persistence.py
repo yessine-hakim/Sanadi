@@ -1,13 +1,12 @@
 """DB I/O for the monitoring axis (Supabase via shared psycopg pool).
 
-Reads patient health data + latest screening scores; writes RiskAssessment +
+Reads the glycemic status + latest screening scores; writes RiskAssessment +
 HealthAlert. All functions return None / empty on DB failures (graceful).
 """
 from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from core.db import get_connection_pool
@@ -36,23 +35,9 @@ def _trim_screening_metadata_blobs(metadata: dict) -> dict:
     return out
 
 
-# ─── Encoding tables matching the LightGBM training (Kaggle vocab) ───────────
-# sklearn LabelEncoder sorts alphabetically on the unique input strings.
-SMOKING_ENCODING = {
-    "No Info": 0,
-    "current": 1,
-    "ever": 2,
-    "former": 3,
-    "never": 4,
-    "not current": 5,
-}
-
-GENDER_ENCODING = {"Male": 0, "Female": 1}
-
-
 # ─── Modality ↔ fusion-feature key mapping ───────────────────────────────────
 # Maps screening_screeningresult.modality (Django enum) to the dict key
-# expected by sanadi_predictor.late_fusion_robust().
+# used by the tier derivation and the alert text.
 MODALITY_TO_FEATURE = {
     "retinopathy": "p_dr_v51",
     "infrared":    "p_thermal",
@@ -60,99 +45,6 @@ MODALITY_TO_FEATURE = {
     "foot_ulcer":  "p_ulcer",
     "cataract":    "p_cataract",
 }
-
-
-@dataclass
-class PatientHealthData:
-    """LightGBM-ready feature dict (encoded values)."""
-    age: int
-    bmi: float
-    HbA1c_level: float
-    blood_glucose_level: int
-    hypertension: int
-    heart_disease: int
-    gender_enc: int
-    smoking_enc: int
-
-    def to_lgb_dict(self) -> dict:
-        return {
-            "age": self.age,
-            "bmi": self.bmi,
-            "HbA1c_level": self.HbA1c_level,
-            "blood_glucose_level": self.blood_glucose_level,
-            "hypertension": self.hypertension,
-            "heart_disease": self.heart_disease,
-            "gender_enc": self.gender_enc,
-            "smoking_enc": self.smoking_enc,
-        }
-
-
-def _compute_age(date_of_birth) -> int | None:
-    if date_of_birth is None:
-        return None
-    today = datetime.now().date()
-    return (
-        today.year - date_of_birth.year
-        - ((today.month, today.day) < (date_of_birth.month, date_of_birth.day))
-    )
-
-
-def _compute_bmi(height_cm, weight_kg) -> float | None:
-    if height_cm is None or weight_kg is None or float(height_cm) <= 0:
-        return None
-    h_m = float(height_cm) / 100.0
-    return round(float(weight_kg) / (h_m * h_m), 2)
-
-
-def fetch_patient_health_data(user_id: int) -> PatientHealthData | None:
-    """Read 9 health fields from users_patientprofile (linked to users_user via
-    user_id), convert to LightGBM-ready data.
-
-    Returns None if patient is missing the 3 fields the fusion treats as required:
-    age (date_of_birth), HbA1c_level, blood_glucose_level.
-    """
-    pool = get_connection_pool()
-    if pool is None:
-        logger.warning("Cannot fetch patient health data: DB pool unavailable")
-        return None
-
-    with pool.connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT date_of_birth, gender, height_cm, weight_kg,
-                   hypertension, heart_disease, smoking_status,
-                   hba1c_level, blood_glucose_level
-              FROM users_patientprofile
-             WHERE user_id = %s
-            """,
-            (user_id,),
-        )
-        row = cur.fetchone()
-
-    if not row:
-        return None
-
-    (dob, gender, height_cm, weight_kg, hypertension, heart_disease,
-     smoking_status, hba1c, glucose) = row
-
-    age = _compute_age(dob)
-    bmi = _compute_bmi(height_cm, weight_kg)
-
-    if age is None or hba1c is None or glucose is None:
-        logger.info("Patient %s missing required health fields (age/hba1c/glucose)", user_id)
-        return None
-
-    return PatientHealthData(
-        age=int(age),
-        # Sane physiological default if patient skipped height/weight at signup.
-        bmi=float(bmi) if bmi is not None else 25.0,
-        HbA1c_level=float(hba1c),
-        blood_glucose_level=int(glucose),
-        hypertension=1 if hypertension else 0,
-        heart_disease=1 if heart_disease else 0,
-        gender_enc=GENDER_ENCODING.get(gender or "", 0),
-        smoking_enc=SMOKING_ENCODING.get(smoking_status or "", 0),
-    )
 
 
 def fetch_latest_screening_scores(user_id: int) -> dict[str, dict]:
@@ -289,17 +181,8 @@ def fetch_glycemic_status(user_id: int) -> dict | None:
 _TIER_SCORE = {"low": 0.1, "high": 0.6, "critical": 0.95}
 
 
-def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
-    """Insert a RiskAssessment row. Returns the new id or None on failure/error."""
-    if fusion_result.get("error"):
-        logger.warning("Skipping persist: fusion error %s", fusion_result.get("error"))
-        return None
-
-    pool = get_connection_pool()
-    if pool is None:
-        logger.warning("Cannot persist RiskAssessment for patient %s: pool unavailable", user_id)
-        return None
-
+def _risk_assessment_values(fusion_result: dict) -> tuple[str, float, float, dict]:
+    """Row values for monitoring_riskassessment: (tier, score, confidence, drivers)."""
     # Django RiskAssessment.Tier choices use lowercase values.
     tier = (fusion_result.get("tier") or "low").lower()
     category = fusion_result.get("category") or "insufficient"
@@ -314,6 +197,21 @@ def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
         "evidence": fusion_result.get("evidence", {}),
         "n_models_used": 0,  # no model is involved any more; kept for older readers
     }
+    return tier, score, confidence, drivers
+
+
+def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
+    """Insert a RiskAssessment row. Returns the new id or None on failure/error."""
+    if fusion_result.get("error"):
+        logger.warning("Skipping persist: fusion error %s", fusion_result.get("error"))
+        return None
+
+    pool = get_connection_pool()
+    if pool is None:
+        logger.warning("Cannot persist RiskAssessment for patient %s: pool unavailable", user_id)
+        return None
+
+    tier, score, confidence, drivers = _risk_assessment_values(fusion_result)
 
     now = datetime.now(timezone.utc)
     with pool.connection() as conn, conn.cursor() as cur:
