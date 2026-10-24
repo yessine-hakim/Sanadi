@@ -30,7 +30,7 @@ This also starts `redis`, `worker` and `beat`. To start just those: `docker comp
 All model calls (made by FastAPI only) go through one **LiteLLM proxy** by alias (`sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`). Provider and deployment names live only in the proxy config.
 
 1. From the repository root: `cp backend/litellm_config.yaml.example backend/litellm_config.yaml` (gitignored) and set your real provider/deployment names in it.
-2. `cp backend/litellm.env.example backend/litellm.env` (gitignored) and fill in `LITELLM_MASTER_KEY` (must start with `sk-`) plus the provider keys the config reads (`AZURE_OPENAI_*`). Provider keys live only in this file, which is the only env file the proxy container sees. In **`backend/.env`** set `LLM_API_KEY` to the **same value** as `LITELLM_MASTER_KEY`.
+2. `cp backend/litellm.env.example backend/litellm.env` (gitignored) and fill in `LITELLM_MASTER_KEY` (must start with `sk-`) plus the provider keys the config reads (`AZURE_OPENAI_*` and `GEMINI_API_KEY`). Provider keys live only in this file, which is the only env file the proxy container sees. In **`backend/.env`** set `LLM_API_KEY` to the **same value** as `LITELLM_MASTER_KEY`.
 3. Start it: `docker compose up -d litellm`. FastAPI reaches it at `LLM_BASE_URL` (`http://litellm:4000/v1` in Compose).
 4. To swap provider, edit the `model:` line of the alias in `backend/litellm_config.yaml` and restart the `litellm` service. No application code or alias change is needed.
 
