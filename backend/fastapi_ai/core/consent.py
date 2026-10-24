@@ -57,7 +57,7 @@ def assert_consent(claims: dict, patient_id: int | None = None, extra: tuple[str
         target = patient_id
     else:  # patient and service act on the token user unless a patient is named
         target = patient_id or actor
-    if target:
+    if target is not None:  # a token with no user id checks user 0, which has no row, so it denies
         checks += [(target, "ai_processing"), *((target, kind) for kind in extra)]
     _require(checks)
 
