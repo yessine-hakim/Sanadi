@@ -64,8 +64,18 @@ class RefreshTests(ServiceBase):
         )
         self.assertEqual(status["category"], "prediabetes")
         self.assertEqual(
-            status["counted"], [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab"}]
+            status["counted"],
+            [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab", "band": "prediabetes"}],
         )
+
+    def test_ignored_profile_entries_carry_their_band(self):
+        PatientProfile.objects.create(
+            user=self.patient, hba1c_level=7.0, glycemic_values_updated_at=timezone.make_aware(datetime(2026, 9, 1, 8))
+        )
+        self.lab("HbA1c", 5.4, "%", when=timezone.make_aware(datetime(2026, 10, 1, 8)))
+        status = current_status(self.patient.pk, TODAY)
+        self.assertEqual([e["band"] for e in status["counted"]], ["normal"])
+        self.assertEqual([e["band"] for e in status["ignored_profile"]], ["diabetes"])
         self.assertFalse(status["meter_nudge"])
         self.assertFalse(status["near_cutoff"])
 

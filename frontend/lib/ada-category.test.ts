@@ -26,28 +26,16 @@ describe('categoryTheme', () => {
 })
 
 describe('describeEvidence', () => {
-  const band = (kind: string, value: number) => describeEvidence({ kind, value }).band
-  it('HbA1c edges', () => {
-    expect(band('hba1c', 5.6)).toBe('normal')
-    expect(band('hba1c', 5.7)).toBe('prediabetes')
-    expect(band('hba1c', 6.4)).toBe('prediabetes')
-    expect(band('hba1c', 6.5)).toBe('diabetes')
+  it('names the test and uses the band the server computed', () => {
+    // the server's rules are the only copy of the ADA cut-offs: no local table recomputes it from the value
+    expect(describeEvidence({ kind: 'hba1c', band: 'prediabetes' })).toEqual({
+      kindKey: 'ada.kind.hba1c',
+      band: 'prediabetes',
+    })
+    expect(describeEvidence({ kind: 'fpg', band: 'normal' }).kindKey).toBe('ada.kind.fpg')
   })
-  it('FPG edges', () => {
-    expect(band('fpg', 99)).toBe('normal')
-    expect(band('fpg', 100)).toBe('prediabetes')
-    expect(band('fpg', 125)).toBe('prediabetes')
-    expect(band('fpg', 126)).toBe('diabetes')
-  })
-  it('2-hour OGTT edges', () => {
-    expect(band('ogtt2h', 139)).toBe('normal')
-    expect(band('ogtt2h', 140)).toBe('prediabetes')
-    expect(band('ogtt2h', 199)).toBe('prediabetes')
-    expect(band('ogtt2h', 200)).toBe('diabetes')
-  })
-  it('names the test and has no band for an unknown kind', () => {
-    expect(describeEvidence({ kind: 'fpg', value: 90 }).kindKey).toBe('ada.kind.fpg')
-    expect(describeEvidence({ kind: 'mystery', value: 1 })).toEqual({ kindKey: 'ada.kind.mystery', band: null })
+  it('has no band when the server sent none', () => {
+    expect(describeEvidence({ kind: 'mystery' })).toEqual({ kindKey: 'ada.kind.mystery', band: null })
   })
 })
 

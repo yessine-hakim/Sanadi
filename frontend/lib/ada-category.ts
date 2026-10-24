@@ -23,21 +23,12 @@ export function categoryTheme(category: AdaCategory): { tone: Tone; labelKey: st
   return { tone: TONE[category], labelKey: `ada.category.${category}` }
 }
 
-// ADA cut-offs: [lowest prediabetes value, lowest diabetes value].
-const CUTOFFS: Record<string, [number, number]> = {
-  hba1c: [5.7, 6.5],
-  fpg: [100, 126],
-  ogtt2h: [140, 200],
-}
-
-export function describeEvidence(item: { kind: string; value: number }): {
+// The band comes from the server (monitoring/glycemic.py), the one copy of the ADA cut-offs.
+export function describeEvidence(item: { kind: string; band?: Band }): {
   kindKey: string
   band: Band | null
 } {
-  const kindKey = `ada.kind.${item.kind}`
-  const cut = CUTOFFS[item.kind]
-  if (!cut) return { kindKey, band: null }
-  return { kindKey, band: item.value >= cut[1] ? 'diabetes' : item.value >= cut[0] ? 'prediabetes' : 'normal' }
+  return { kindKey: `ada.kind.${item.kind}`, band: item.band ?? null }
 }
 
 /** ADA's caveat that HbA1c misleads in some conditions, shown when the results disagree and one is an HbA1c. */

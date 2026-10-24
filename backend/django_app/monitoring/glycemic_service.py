@@ -4,14 +4,17 @@ from datetime import date
 from django.db import transaction
 from django.utils import timezone
 
-from .glycemic import classify, near_cutoff
+from .glycemic import band, classify, near_cutoff
 from .glycemic_inputs import gather_tests, meter_nudge, screening_line
 from .models import GlycemicStatus
 from .risk_refresh import trigger_fusion_refresh
 
 
 def _entries(tests) -> list[dict]:
-    return [{"kind": t.kind.value, "value": t.value, "on": t.on.isoformat(), "source": t.source.value} for t in tests]
+    return [
+        {"kind": t.kind.value, "value": t.value, "on": t.on.isoformat(), "source": t.source.value, "band": band(t)}
+        for t in tests
+    ]
 
 
 def current_status(patient_id: int, today: date | None = None) -> dict:

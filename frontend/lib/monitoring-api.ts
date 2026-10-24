@@ -1,4 +1,4 @@
-import type { AdaCategory } from '@/lib/ada-category'
+import type { AdaCategory, Band } from '@/lib/ada-category'
 
 const base = () => {
   const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '')
@@ -102,6 +102,7 @@ export type AdaEvidence = {
   value: number
   on: string
   source: 'profile' | 'lab'
+  band: Band
 }
 
 export type AdaNextStepKey =
