@@ -150,14 +150,14 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
     
     # 2. Fetch existing labs for this patient to update vs create
     existing_labs = PatientLabResult.objects.filter(patient=doc.patient)
-    lab_map: dict[tuple[str, str, str], PatientLabResult] = {}
+    lab_map: dict[tuple[str, str, str, bool], PatientLabResult] = {}
     for el in existing_labs:
-        # Key by name, date (as date string), and unit
+        # Key by name, date, unit and whether the date was inferred: dated and undated results never update each other
         obs_date = django_timezone.localtime(el.observed_at).date().isoformat() if el.observed_at else "no-date"
-        key = (el.normalized_name, obs_date, (el.unit or "").lower())
+        key = (el.normalized_name, obs_date, (el.unit or "").lower(), bool((el.raw_payload or {}).get("date_inferred")))
         lab_map[key] = el
 
-    seen_in_current_batch: set[tuple[str, str, str]] = set()
+    seen_in_current_batch: set[tuple[str, str, str, bool]] = set()
 
     for lab in labs:
         if not isinstance(lab, dict):
@@ -174,8 +174,8 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
         unit = lab.get("unit") if isinstance(lab.get("unit"), str) and lab.get("unit").strip() else None
         normalized_name = _normalize_lab_name(test_name)
         obs_date_str = django_timezone.localtime(observed_at).date().isoformat()
-        dedupe_key = (normalized_name, obs_date_str, (unit or "").lower())
-        
+        dedupe_key = (normalized_name, obs_date_str, (unit or "").lower(), date_inferred)
+
         if dedupe_key in seen_in_current_batch:
             continue
         seen_in_current_batch.add(dedupe_key)

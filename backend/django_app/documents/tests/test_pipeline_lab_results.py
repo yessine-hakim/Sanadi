@@ -299,3 +299,29 @@ class PipelineLabResultPersistenceTests(TestCase):
         status = current_status(self.patient.pk, date(2026, 10, 24))
         self.assertEqual(status["category"], "diabetes_confirmed")
         self.assertFalse(status["undated"])
+
+    def test_same_day_undated_upload_never_overwrites_a_dated_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 9, 2, 8, tzinfo=timezone.utc), "2026-09-01", value="7.2")
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), "2026-10-20", value="6.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), None, value="7.0")
+        rows = {r.value: r for r in PatientLabResult.objects.filter(patient=self.patient)}
+        self.assertEqual(set(rows), {"7.2", "6.0", "7.0"})
+        self.assertNotIn("date_inferred", rows["6.0"].raw_payload)
+        self.assertTrue(rows["7.0"].raw_payload["date_inferred"])
+        status = current_status(self.patient.pk, date(2026, 10, 24))
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+
+    def test_same_day_dated_upload_never_overwrites_an_undated_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), None, value="7.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), "2026-10-20", value="6.0")
+        rows = {r.value: r for r in PatientLabResult.objects.filter(patient=self.patient)}
+        self.assertEqual(set(rows), {"7.0", "6.0"})
+        self.assertTrue(rows["7.0"].raw_payload["date_inferred"])
+        self.assertNotIn("date_inferred", rows["6.0"].raw_payload)
+
+    def test_same_day_duplicate_undated_upload_still_updates_the_flagged_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), None, value="7.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), None, value="7.4")
+        (row,) = PatientLabResult.objects.filter(patient=self.patient)
+        self.assertEqual(row.value, "7.4")
+        self.assertTrue(row.raw_payload["date_inferred"])
