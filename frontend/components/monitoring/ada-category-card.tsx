@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Info, Stethoscope, type 
 import { useLocale, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, type Tone } from '@/lib/ada-category'
+import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, showsScreeningLine, type Tone } from '@/lib/ada-category'
 import type { AdaEvidence, RiskStratification } from '@/lib/monitoring-api'
 
 const TONE_BADGE: Record<Tone, string> = {
@@ -156,7 +156,7 @@ export function AdaCategoryCard({
           <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">{t('meterNudge')}</p>
         ) : null}
 
-        {ada.screening.suggested ? (
+        {showsScreeningLine(ada) ? (
           <div className="rounded-lg border bg-background/60 p-3 text-sm">
             <p>{t('screeningLine')}</p>
             <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">

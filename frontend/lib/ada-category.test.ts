@@ -5,6 +5,7 @@ import {
   needsFastingContext,
   olderThanMonths,
   showsHba1cCaveat,
+  showsScreeningLine,
   tierStep,
   type AdaCategory,
 } from './ada-category'
@@ -48,6 +49,23 @@ describe('showsHba1cCaveat', () => {
   it('is hidden when the results agree or no HbA1c is counted', () => {
     expect(showsHba1cCaveat({ discordant: false, counted: [hba1c, fpg] })).toBe(false)
     expect(showsHba1cCaveat({ discordant: true, counted: [fpg, { kind: 'ogtt2h' }] })).toBe(false)
+  })
+})
+
+describe('showsScreeningLine', () => {
+  const shows = (category: AdaCategory, suggested = true) => showsScreeningLine({ category, screening: { suggested } })
+  it('is shown to a suggested patient without a diabetes-range result', () => {
+    expect([shows('insufficient'), shows('normal'), shows('prediabetes')]).toEqual([true, true, true])
+  })
+  it('is hidden once a result is in the diabetes range or diabetes is known', () => {
+    expect([shows('diabetes_unconfirmed'), shows('diabetes_confirmed'), shows('known_diabetes')]).toEqual([
+      false,
+      false,
+      false,
+    ])
+  })
+  it('is hidden when screening is not suggested', () => {
+    expect(shows('normal', false)).toBe(false)
   })
 })
 

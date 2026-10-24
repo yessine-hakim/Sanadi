@@ -36,6 +36,13 @@ export function showsHba1cCaveat(ada: { discordant: boolean; counted: { kind: st
   return ada.discordant && ada.counted.some((item) => item.kind === 'hba1c')
 }
 
+const SCREENING_CATEGORIES: AdaCategory[] = ['insufficient', 'normal', 'prediabetes']
+
+/** "Ask about screening" makes sense only before any diabetes-range result or diagnosis. */
+export function showsScreeningLine(ada: { category: AdaCategory; screening: { suggested: boolean } }): boolean {
+  return ada.screening.suggested && SCREENING_CATEGORIES.includes(ada.category)
+}
+
 export const GLUCOSE_CONTEXTS = ['fasting', 'two_hour_ogtt', 'random', 'unknown'] as const
 
 export function needsFastingContext(profile: {
