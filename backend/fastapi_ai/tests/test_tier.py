@@ -91,6 +91,18 @@ def test_high_category_plus_severe_cataract_is_critical(monkeypatch):
     assert out["cataract_grade"] == 3 and "cataract" in out["override_reason"]
 
 
+@pytest.mark.parametrize(
+    "row_tier,expected",
+    [("high", "high"), ("low", "low"), (None, "low"), ("critical", "low"), ("weird", "low")],
+)
+def test_stored_row_tier_is_the_base_tier(monkeypatch, row_tier, expected):
+    # Django's tier column wins; only a missing or unknown one falls back to the category mapping (normal: low)
+    status = {"category": "normal", "evidence": {}} | ({"tier": row_tier} if row_tier else {})
+    _patch_db(monkeypatch, status)
+    assert fusion_service.MonitoringFusionService().predict_for_patient(5)["tier"] == expected
+    assert tier.derive_tier("diabetes_confirmed", base_tier="low")["tier"] == "low"
+
+
 def test_refresh_persists_and_skips_when_error_free(monkeypatch):
     _patch_db(monkeypatch, {"category": "prediabetes", "tier": "low", "evidence": {"counted": []}})
     saved = {}

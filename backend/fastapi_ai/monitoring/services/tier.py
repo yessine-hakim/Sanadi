@@ -51,13 +51,17 @@ def normalize_category(category: str | None) -> str:
 def derive_tier(
     category: str,
     *,
+    base_tier: str | None = None,
     dr_grade: int = 0,
     dr_confidence: float = 0.0,
     ulcer_score: float | None = None,
     cataract_grade: int = 0,
     cataract_confidence: float = 0.0,
 ) -> dict:
-    """Return tier (low|high|critical), reasons, override_reason and the next-step text."""
+    """Return tier (low|high|critical), reasons, override_reason and the next-step text.
+
+    `base_tier` is the tier Django stored with the category; BASE_TIER is only the fallback when it is
+    missing or unknown (a contract test keeps the two mappings equal)."""
     category = normalize_category(category)
     reasons = [CATEGORY_REASON[category]]
     sure_dr = dr_confidence >= OVERRIDE_CONFIDENCE_THRESHOLD
@@ -85,7 +89,7 @@ def derive_tier(
             f"Severe DR (grade {dr_grade}) predicted at low confidence ({dr_confidence:.2f}): "
             "ophthalmologic examination recommended"
         )
-    tier = BASE_TIER[category]
+    tier = base_tier if base_tier in ("low", "high") else BASE_TIER[category]
     if tier == "low":
         if dr_grade == 2 and sure_dr:
             tier = "high"

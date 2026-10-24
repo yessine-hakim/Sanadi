@@ -65,6 +65,7 @@ class MonitoringFusionService:
 
         result = derive_tier(
             category,
+            base_tier=status.get("tier"),
             dr_grade=dr_grade,
             dr_confidence=dr_confidence,
             ulcer_score=features["p_ulcer"],
