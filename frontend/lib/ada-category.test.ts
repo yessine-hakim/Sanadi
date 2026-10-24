@@ -4,6 +4,7 @@ import {
   describeEvidence,
   needsFastingContext,
   olderThanMonths,
+  tierStep,
   type AdaCategory,
 } from './ada-category'
 
@@ -66,5 +67,14 @@ describe('olderThanMonths', () => {
     expect(olderThanMonths('2026-07-01', 3, now)).toBe(true)
     expect(olderThanMonths('2026-08-01', 3, now)).toBe(false)
     expect(olderThanMonths('not a date', 3, now)).toBe(false)
+  })
+})
+
+describe('tierStep', () => {
+  it('maps the three tiers to ordered steps', () => {
+    expect([tierStep('low'), tierStep('high'), tierStep('critical')]).toEqual([0, 1, 2])
+  })
+  it('treats an unknown tier as the lowest step', () => {
+    expect(tierStep('whatever')).toBe(0)
   })
 })

@@ -431,7 +431,7 @@ export default function SignupPage() {
                   </div>
 
                   <div className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5">
-                    <Checkbox id="diabetes_diagnosed" checked={form.diabetes_diagnosed} onCheckedChange={(v) => updateField('diabetes_diagnosed', v as boolean)} />
+                    <Checkbox id="diabetes_diagnosed" checked={form.diabetes_diagnosed} onCheckedChange={(v) => updateField('diabetes_diagnosed', v === true)} />
                     <Label htmlFor="diabetes_diagnosed" className="cursor-pointer text-sm font-medium">{tc('glucoseContext.diagnosed')}</Label>
                   </div>
 

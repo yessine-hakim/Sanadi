@@ -18,7 +18,7 @@ export function AiScreeningCard({
   const t = useTranslations('monitoring.aiScreening')
   const tm = useTranslations('monitoring')
   const locale = useLocale()
-  const signals = data?.ai.signals ?? []
+  const signals = data?.ai?.signals ?? []
   const description = loading ? tm('loadingRiskProfile') : error ? error : signals.length === 0 ? t('empty') : t('subtitle')
 
   return (

@@ -57,3 +57,8 @@ export function olderThanMonths(on: string, months: number, now: Date = new Date
   limit.setUTCMonth(limit.getUTCMonth() - months)
   return d < limit
 }
+
+/** Position of a risk tier on the tier-over-time chart: low 0, high 1, critical 2 (unknown counts as low). */
+export function tierStep(tier: string): 0 | 1 | 2 {
+  return tier === 'critical' ? 2 : tier === 'high' ? 1 : 0
+}
