@@ -86,6 +86,11 @@ Sources, in order of trust:
 
 1. **Lab-report values** already extracted into `PatientLabResult` (analytes `hba1c` and `glucose` through `monitoring/labs.py` `canonicalize`, with its unit conversion and plausibility ranges). A lab `glucose` value counts as FPG only when its test name marks it as fasting (tokens such as "fasting", "FPG", "a jeun", "jeun", "FBG"); otherwise it is treated as random and not counted. Marked as the author's call: the extracted fields carry no separate fasting flag, so the test name is the only marker.
 2. **Profile values** (`hba1c_level`, `blood_glucose_level`), self-entered without a source. HbA1c counts as HbA1c. Glucose counts according to a new context field (below).
+Two safeguards found while planning (author's calls, added 2026-10-24):
+
+- **No false confirmation from a duplicate.** A patient who types the HbA1c from a report and also uploads that report would otherwise show two diabetes-band results. For each kind of test, if any lab-sourced result of that kind is in the window, the self-entered profile value of that kind is ignored. "Diabetes (confirmed)" needs two lab-sourced results (the same test on two dates, or two different tests); self-entered values can reach "Diabetes range, needs confirmation" at most.
+- **The profile is patient-entered only.** `monitoring/sync.py` currently copies the newest lab HbA1c and the newest fasting meter reading into the profile fields for the old model. That would feed meter readings into the category and would duplicate lab values. Remove the sync and its callers; the classifier reads labs directly.
+
 3. **Home meter and CGM readings** (`GlucoseReading`, any context) never count. ADA diagnosis uses plasma glucose from a laboratory, and ADA calls point-of-care A1C insufficiently accurate for diagnosis. They are used only for a nudge: when the 14-day set of fasting readings has a median of 126 or more, the card suggests a laboratory fasting glucose.
 
 New field on the profile: `blood_glucose_context`, one of fasting, two_hour_ogtt, random, unknown (default unknown). Existing values become unknown and are treated as random until the patient says otherwise, which means "Insufficient data" for glucose alone. The signup form and the profile page get a selector. The existing 138 would then read as random: not a counted test.
