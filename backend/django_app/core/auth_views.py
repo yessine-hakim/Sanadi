@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -28,7 +29,9 @@ _PATIENT_PROFILE_FIELDS = [
     "date_of_birth", "gender", "height_cm", "weight_kg",
     "hypertension", "heart_disease", "smoking_status",
     "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
+    "blood_glucose_context", "diabetes_diagnosed",
 ]
+_GLYCEMIC_VALUE_FIELDS = {"hba1c_level", "blood_glucose_level", "blood_glucose_context"}
 _DOCTOR_PROFILE_FIELDS    = ["specialization", "license_number", "hospital_affiliation"]
 _CAREGIVER_PROFILE_FIELDS = ["relationship", "is_professional"]
 
@@ -128,9 +131,13 @@ class RegisterView(APIView):
         profile = profile_cls(data=profile_data)
         profile.is_valid(raise_exception=True)
 
+        extra = {}
+        if role == "patient" and _GLYCEMIC_VALUE_FIELDS & profile_data.keys():
+            extra["glycemic_values_updated_at"] = timezone.now()
+
         with transaction.atomic():
             user = serializer.save()
-            profile.save(user=user)
+            profile.save(user=user, **extra)
 
         if role == "patient":
             _trigger_fusion_refresh(int(user.id))

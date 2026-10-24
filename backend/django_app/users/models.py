@@ -41,6 +41,13 @@ class DiabetesTypeChoices(models.TextChoices):
     PREDIABETES = "Prediabetes", "Prediabetes"
 
 
+class GlucoseContext(models.TextChoices):
+    FASTING       = "fasting",       "Fasting"
+    TWO_HOUR_OGTT = "two_hour_ogtt", "2-hour OGTT"
+    RANDOM        = "random",        "Random"
+    UNKNOWN       = "unknown",       "Unknown"
+
+
 class User(AbstractUser):
     role            = models.CharField(max_length=20, choices=UserRole.choices, default=UserRole.PATIENT)
     profile_picture = models.ImageField(upload_to="profile_pictures/", null=True, blank=True)
@@ -69,6 +76,12 @@ class PatientProfile(models.Model):
     hba1c_level         = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
     blood_glucose_level = models.IntegerField(null=True, blank=True)
     allergies           = models.JSONField(default=list)
+    blood_glucose_context = models.CharField(
+        max_length=16, choices=GlucoseContext.choices, default=GlucoseContext.UNKNOWN
+    )
+    diabetes_diagnosed  = models.BooleanField(default=False)
+    # Set when hba1c_level, blood_glucose_level or blood_glucose_context is saved by the patient (MeView, signup).
+    glycemic_values_updated_at = models.DateTimeField(null=True, blank=True)
 
     @property
     def age(self) -> int | None:

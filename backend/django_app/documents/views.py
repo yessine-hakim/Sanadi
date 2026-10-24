@@ -9,6 +9,7 @@ from consent.permissions import HasAIConsent
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.http import FileResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from uuid import uuid4
@@ -56,6 +57,11 @@ class MeView(APIView):
                     "blood_glucose_level": p.blood_glucose_level,
                     "diabetes_type":       p.diabetes_type,
                     "allergies":           p.allergies,
+                    "blood_glucose_context": p.blood_glucose_context,
+                    "diabetes_diagnosed":  p.diabetes_diagnosed,
+                    "glycemic_values_updated_at": (
+                        p.glycemic_values_updated_at.isoformat() if p.glycemic_values_updated_at else None
+                    ),
                     "last_glucose":        f"{p.blood_glucose_level} mg/dL" if p.blood_glucose_level else None,
                     "carb_limit_per_meal_g": 60,
                 })
@@ -80,7 +86,7 @@ class MeView(APIView):
     def patch(self, request):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from django.db import IntegrityError
-        from users.models import PatientProfile
+        from users.models import GlucoseContext, PatientProfile
 
         u = request.user
         data = request.data
@@ -123,7 +129,13 @@ class MeView(APIView):
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",
                 "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
+                "blood_glucose_context", "diabetes_diagnosed",
             ]
+            if data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
+                return Response(
+                    {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             profile_nullable = {
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",
@@ -142,6 +154,9 @@ class MeView(APIView):
                         continue
                     setattr(profile, field, val)
                 profile_changes.append(field)
+            if {"hba1c_level", "blood_glucose_level", "blood_glucose_context"} & set(profile_changes):
+                profile.glycemic_values_updated_at = timezone.now()
+                profile_changes.append("glycemic_values_updated_at")
             if profile_changes:
                 try:
                     profile.save(update_fields=profile_changes)

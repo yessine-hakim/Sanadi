@@ -25,7 +25,10 @@ class MeSerializer(serializers.Serializer):
     blood_glucose_level = serializers.IntegerField(required=False, allow_null=True)
     diabetes_type = serializers.CharField(required=False, allow_null=True)
     allergies = serializers.ListField(child=serializers.CharField(), required=False, allow_null=True)
-    last_glucose = serializers.CharField(required=False, allow_null=True)
+    blood_glucose_context = serializers.CharField(required=False)
+    diabetes_diagnosed = serializers.BooleanField(required=False)
+    glycemic_values_updated_at = serializers.CharField(required=False, allow_null=True)
+    last_glucose =serializers.CharField(required=False, allow_null=True)
     carb_limit_per_meal_g = serializers.IntegerField(required=False)
     # Doctors only
     is_verified = serializers.BooleanField(required=False)
