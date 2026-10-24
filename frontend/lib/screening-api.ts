@@ -1,4 +1,5 @@
 import { getApiUrls } from '@/lib/auth'
+import { consentRefusalMessage } from '@/lib/consent'
 
 export interface CataractProbabilities {
   [key: string]: number
@@ -31,7 +32,8 @@ export async function inferCataract(imageFile: File): Promise<CataractInferenceR
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
-    throw new Error(error.detail || `Cataract inference failed: ${response.statusText}`)
+    consentRefusalMessage(error) // a refusal opens the consent gate
+    throw new Error(typeof error.detail === 'string' ? error.detail : `Cataract inference failed: ${response.statusText}`)
   }
 
   return response.json()

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Noto_Sans_Arabic } from 'next/font/google'
 import { useAuth } from '@/components/auth-context'
 import { Button } from '@/components/ui/button'
+import { consentRefusalMessage } from '@/lib/consent'
 import { endPsychologySession, startPsychologySession } from '@/lib/psychology-api'
 import type { AvatarPhase } from '@/components/psychology/sanadi-avatar'
 import { SanadiMoodRing } from '@/components/psychology/sanadi-mood-ring'
@@ -70,7 +71,8 @@ export default function PsychologyPage() {
       if (payload.allowed === false || !payload.session_id) return null
       setSessionId(payload.session_id)
       return payload.session_id
-    } catch {
+    } catch (err) {
+      consentRefusalMessage(err) // a refusal opens the consent gate
       setSessionId(null)
       return null
     } finally {

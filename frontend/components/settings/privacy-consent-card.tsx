@@ -19,7 +19,7 @@ export function PrivacyConsentCard() {
   const [failed, setFailed] = useState(false)
   const userId = user?.id ?? ''
   const consent = useConsent(userId)
-  const update = useUpdateConsent(userId, refreshUser)
+  const update = useUpdateConsent(userId, () => refreshUser({ silent: true }))
   if (!user) return null
 
   const patient = user.role === 'patient'

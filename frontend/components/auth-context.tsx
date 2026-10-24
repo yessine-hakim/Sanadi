@@ -12,7 +12,7 @@ interface AuthContextType {
   error: string | null
   login: (username: string, password: string) => Promise<AuthUser | null>
   logout: () => Promise<void>
-  refreshUser: () => Promise<void>
+  refreshUser: (opts?: { silent?: boolean }) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -26,15 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const userIdRef = useRef<string | null>(null)
 
-  const refreshUser = async () => {
-    setLoading(true)
+  // silent: re-read without the loading flag, so guarded screens stay mounted.
+  const refreshUser = async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (!silent) setLoading(true)
     const sessionUser = await fetchCurrentSessionUser()
     // A different (or ended) session must not be served the previous user's cached data.
     const nextId = sessionUser?.id ?? null
     if (userIdRef.current !== null && userIdRef.current !== nextId) queryClient.clear()
     userIdRef.current = nextId
     setUser(sessionUser)
-    setLoading(false)
+    if (!silent) setLoading(false)
   }
 
   useEffect(() => {
@@ -43,8 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // An API call refused for missing consent: re-read the user so AuthGuard sends them to /consent.
   useEffect(() => {
-    window.addEventListener(CONSENT_REFUSED_EVENT, refreshUser)
-    return () => window.removeEventListener(CONSENT_REFUSED_EVENT, refreshUser)
+    const onRefused = () => void refreshUser({ silent: true })
+    window.addEventListener(CONSENT_REFUSED_EVENT, onRefused)
+    return () => window.removeEventListener(CONSENT_REFUSED_EVENT, onRefused)
   }, [])
 
   // Basic route protection

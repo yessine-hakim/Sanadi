@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { consentRefusalMessage } from '@/lib/consent'
 import { detectEmotionFrame, psychologyWsBase } from '@/lib/psychology-api'
 import type { LiveEmotion } from './session-helpers'
 
@@ -60,11 +61,12 @@ export function useCameraEmotion(patientId: number, isPatient: boolean) {
           timestamp: inferred.timestamp,
         })
         lastEmotionUpdateMsRef.current = Date.now()
-      } catch {
-        /* ignore intermittent fallback errors */
+      } catch (err) {
+        // A consent refusal stops the camera (the helper opens the gate); other errors are intermittent.
+        if (consentRefusalMessage(err)) stopCamera()
       }
     },
-    [patientId],
+    [patientId, stopCamera],
   )
 
   const captureFrameBase64 = useCallback((): string | null => {
@@ -93,13 +95,21 @@ export function useCameraEmotion(patientId: number, isPatient: boolean) {
         await videoRef.current.play().catch(() => {})
       }
       const wsUrl = `${psychologyWsBase()}${process.env.NEXT_PUBLIC_PSYCHOLOGY_PREFIX || '/psychology'}/ws/emotion/${patientId}`
+      let failedOpens = 0
       const connectWs = () => {
         if (!keepCameraAliveRef.current) return
         const ws = new WebSocket(wsUrl)
         wsRef.current = ws
-        ws.onclose = () => {
+        let opened = false
+        ws.onopen = () => {
+          opened = true
+          failedOpens = 0
+        }
+        ws.onclose = (ev) => {
           wsRef.current = null
           if (!keepCameraAliveRef.current) return
+          // 4403: consent withdrawn. A refusal before accept reaches the browser as 1006, so also stop after 3 failed opens.
+          if (ev.code === 4403 || (!opened && ++failedOpens >= 3)) return
           if (wsReconnectTimerRef.current != null) window.clearTimeout(wsReconnectTimerRef.current)
           wsReconnectTimerRef.current = window.setTimeout(connectWs, 1200)
         }

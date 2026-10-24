@@ -34,6 +34,8 @@ import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picke
 import { getApiUrls } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/components/auth-context'
+import { useTranslations } from 'next-intl'
+import { consentRefusalMessage } from '@/lib/consent'
 
 type DFUSeverity = 'none' | 'mild' | 'moderate' | 'severe' | 'critical'
 
@@ -109,6 +111,7 @@ function MetricTile({
 
 export function DFUSegmentationPanel() {
   const { user: sessionUser, loading: sessionLoading } = useAuth()
+  const tc = useTranslations('common')
   const selectedPatientLabelRef = useRef<string | null>(null)
   const [patientId, setPatientId] = useState('')
   const [mmPerPixel, setMmPerPixel] = useState('0.05')
@@ -241,7 +244,8 @@ export function DFUSegmentationPanel() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(typeof body?.detail === 'string' ? body.detail : 'DFU analysis failed.')
+        const refusal = consentRefusalMessage(body, sessionUser?.role)
+        throw new Error(refusal ? tc(refusal) : typeof body?.detail === 'string' ? body.detail : 'DFU analysis failed.')
       }
       const data = await res.json()
       setResult({

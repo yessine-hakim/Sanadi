@@ -6,6 +6,8 @@
   "common": {
     "loading": "Chargement…",
     "aiDisclaimer": "Généré par IA, à titre informatif uniquement. Ce n'est pas un diagnostic. Parlez-en à votre équipe de soins.",
+    "consentRefusedPatient": "Le consentement au traitement par l'IA est requis. Ouverture de la page de consentement.",
+    "consentRefusedOther": "Ce patient n'a pas consenti au traitement par l'IA.",
     "error": "Une erreur est survenue",
     "retry": "Réessayer",
     "save": "Enregistrer",
@@ -647,7 +649,7 @@
     "privacyTitle": "Confidentialité et consentement",
     "withdrawAi": "Retirer le consentement à l'IA",
     "withdrawTerms": "Retirer la reconnaissance",
-    "withdrawConfirm": "Les fonctions d'IA s'arrêtent jusqu'à ce que vous consentiez à nouveau.",
+    "withdrawConfirm": "Sanadi se met en pause jusqu'à ce que vous consentiez à nouveau.",
     "confirm": "Retirer",
     "cancel": "Annuler",
     "consentHistory": "Historique des consentements",
@@ -886,8 +888,8 @@
     "patientTitle": "Votre consentement au traitement par IA",
     "patientIntro": "Sanadi utilise l'IA pour analyser les données de santé que vous partagez : votre profil et vos mesures de glycémie, les documents médicaux que vous importez, les photos de repas et vos messages lors des séances de thérapie. Les résultats vous aident, vous et votre équipe soignante. Ils ne constituent pas un diagnostic.",
     "patientPoint1": "Vos données sont conservées par Sanadi et partagées uniquement avec les médecins et les soignants que vous liez.",
-    "patientPoint2": "Les services d'IA traitent vos données uniquement pour produire des résultats pour vous.",
-    "patientPoint3": "Vous pouvez retirer votre consentement à tout moment dans les Paramètres. Les fonctions d'IA s'arrêtent alors.",
+    "patientPoint2": "Les services d'IA, y compris des fournisseurs d'IA externes, traitent vos données uniquement pour produire des résultats pour vous.",
+    "patientPoint3": "Vous pouvez retirer votre consentement à tout moment dans les Paramètres. Sanadi se met alors en pause jusqu'à ce que vous consentiez à nouveau.",
     "cameraLabel": "Autoriser la détection des émotions par caméra pendant les séances de thérapie",
     "voiceLabel": "Autoriser l'enregistrement vocal et la transcription pendant les séances de thérapie",
     "agree": "J'accepte",
@@ -896,6 +898,7 @@
     "proPoint2": "Les données patients que vous consultez sont confidentielles et ne peuvent servir qu'à leur prise en charge.",
     "proPoint3": "Vos accès aux données des patients sont consignés dans le journal d'audit.",
     "acknowledge": "J'ai pris connaissance",
+    "signOut": "Se déconnecter",
     "version": "Version {version}",
     "error": "Impossible d'enregistrer votre choix. Veuillez réessayer."
   }

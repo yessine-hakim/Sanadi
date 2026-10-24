@@ -4,6 +4,7 @@ import { Suspense, lazy, type RefObject } from 'react'
 import { useTranslations } from 'next-intl'
 import { CameraOff, Keyboard, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { useAuth } from '@/components/auth-context'
 import type { AvatarPhase } from '@/components/psychology/sanadi-avatar'
 import { SanadiBreathingCue } from '@/components/psychology/sanadi-breathing-cue'
@@ -157,6 +158,7 @@ export function SessionVoiceView({
             <Keyboard className="h-5 w-5" aria-hidden />
           </Button>
         </div>
+        <AiDisclaimer className="mx-auto mt-2 max-w-lg justify-center" />
       </div>
     </>
   )

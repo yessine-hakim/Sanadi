@@ -12,6 +12,8 @@ import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picke
 import { Progress } from '@/components/ui/progress'
 import { getApiUrls } from '@/lib/auth'
 import { useAuth } from '@/components/auth-context'
+import { useTranslations } from 'next-intl'
+import { consentRefusalMessage } from '@/lib/consent'
 
 const GRADE_NAMES = ['Mild', 'Moderate', 'Severe', 'Proliferative'] as const
 
@@ -129,6 +131,7 @@ function pct(value: number): string {
 
 export function RetinopathyPanel() {
   const { user: sessionUser, loading: sessionLoading } = useAuth()
+  const tc = useTranslations('common')
   const selectedPatientLabelRef = useRef<string | null>(null)
   const [patientId, setPatientId] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -182,7 +185,8 @@ export function RetinopathyPanel() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(typeof body?.detail === 'string' ? body.detail : 'Retinopathy analysis failed.')
+        const refusal = consentRefusalMessage(body, sessionUser?.role)
+        throw new Error(refusal ? tc(refusal) : typeof body?.detail === 'string' ? body.detail : 'Retinopathy analysis failed.')
       }
       const data = await res.json()
       setResult({
@@ -226,7 +230,8 @@ export function RetinopathyPanel() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(typeof body?.detail === 'string' ? body.detail : 'Heatmap generation failed.')
+        const refusal = consentRefusalMessage(body, sessionUser?.role)
+        throw new Error(refusal ? tc(refusal) : typeof body?.detail === 'string' ? body.detail : 'Heatmap generation failed.')
       }
       const data = await res.json()
       setHeatmap({

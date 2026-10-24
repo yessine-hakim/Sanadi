@@ -18,6 +18,8 @@ import { fetchWithAuthRefresh, getApiUrls } from '@/lib/auth'
 import { sessionUserDisplayName } from '@/lib/display-names'
 import { getScreeningHistory, type ScreeningScan } from '@/lib/monitoring-api'
 import RoleGuard from '@/components/auth/role-guard'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
+import { consentRefusalMessage } from '@/lib/consent'
 
 type TongueResult = {
   probability: number
@@ -92,7 +94,13 @@ import { Link } from '@/i18n/navigation'
 
 export default function ScreeningPage() {
   const t = useTranslations('screening')
+  const tc = useTranslations('common')
   const { user: sessionUser, loading: sessionLoading } = useAuth()
+  // Only a string detail is shown; FastAPI's nested refusal detail becomes the localized consent message.
+  const failureText = (data: { detail?: unknown }, fallback: string) => {
+    const refusal = consentRefusalMessage(data, sessionUser?.role)
+    return refusal ? tc(refusal) : typeof data?.detail === 'string' ? data.detail : fallback
+  }
 
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -144,7 +152,7 @@ export default function ScreeningPage() {
       })
       if (!inferResponse.ok) {
         const data = await inferResponse.json().catch(() => ({}))
-        throw new Error(data?.detail ?? 'Cataract inference failed.')
+        throw new Error(failureText(data, 'Cataract inference failed.'))
       }
       const inferData = await inferResponse.json()
 
@@ -254,7 +262,7 @@ export default function ScreeningPage() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
-        throw new Error(data?.detail ?? 'Tongue screening request failed.')
+        throw new Error(failureText(data, 'Tongue screening request failed.'))
       }
       const data = await response.json()
       const result = {
@@ -334,6 +342,7 @@ export default function ScreeningPage() {
                 ) : null}
               </div>
             ) : null}
+            <AiDisclaimer />
 
             <DialogFooter>
               <Button onClick={() => setIsResultModalOpen(false)}>{t('closeBtn')}</Button>
@@ -396,6 +405,7 @@ export default function ScreeningPage() {
                 ) : null}
               </div>
             ) : null}
+            <AiDisclaimer />
 
             <DialogFooter>
               <Button onClick={() => setIsCataractModalOpen(false)}>{t('closeBtn')}</Button>
@@ -547,6 +557,8 @@ export default function ScreeningPage() {
                   </Button>
                 </div>
               ) : null}
+
+              {tongueResult || cataractResult ? <AiDisclaimer /> : null}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3 bg-muted rounded-lg">

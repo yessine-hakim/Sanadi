@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useTranslations } from 'next-intl'
+import { consentRefusalMessage } from '@/lib/consent'
 import { sendPsychologyMessage, type PsychologyMessageResult } from '@/lib/psychology-api'
 import type { AvatarPhase } from './sanadi-avatar'
 import {
@@ -35,6 +37,7 @@ export type SendTherapyExchangeArgs = {
 /** Chat transcript and one therapy turn: send the multimodal message, then show (or stream) the reply. */
 export function useTherapyExchange(deps: ExchangeDeps) {
   const { patientId, ensureSessionStarted, cameraOn, captureFrameBase64, liveEmotion, setLiveEmotion, setAvatarPhase } = deps
+  const tc = useTranslations('common')
   const [chat, setChat] = useState<ChatEntry[]>([])
   const [latestResult, setLatestResult] = useState<PsychologyMessageResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -180,7 +183,14 @@ export function useTherapyExchange(deps: ExchangeDeps) {
       await appendAssistantAssistantContent(result, args.assistantUi === 'voice' ? 'voice' : 'stream')
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      setChatError(args.assistantUi === 'voice' ? 'Voice reply was not delivered. Retry or disable Voice mode.' : 'Message was not sent. Please try again.')
+      const refusal = consentRefusalMessage(error, 'patient') // therapy is patient-only
+      setChatError(
+        refusal
+          ? tc(refusal)
+          : args.assistantUi === 'voice'
+            ? 'Voice reply was not delivered. Retry or disable Voice mode.'
+            : 'Message was not sent. Please try again.',
+      )
       if (args.assistantUi === 'voice') setAvatarPhase('idle')
       setChat((old) => [
         ...old,

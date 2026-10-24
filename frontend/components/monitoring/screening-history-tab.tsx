@@ -22,6 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ScreeningModalitySummary, ScreeningScan } from '@/lib/monitoring-api'
@@ -255,6 +256,7 @@ export function ScreeningHistoryTab({
       {modalities.map((m) => (
         <ModalityCard key={m.modality} m={m} />
       ))}
+      <AiDisclaimer />
     </div>
   )
 }

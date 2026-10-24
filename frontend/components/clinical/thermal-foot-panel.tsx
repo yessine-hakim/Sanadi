@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/dialog'
 import { getApiUrls } from '@/lib/auth'
 import { useAuth } from '@/components/auth-context'
+import { useTranslations } from 'next-intl'
+import { consentRefusalMessage } from '@/lib/consent'
 
 type ThermalFootResult = {
   patient_display_name: string
@@ -31,6 +33,7 @@ type ThermalFootResult = {
 
 export function ThermalFootPanel() {
   const { user: sessionUser, loading: sessionLoading } = useAuth()
+  const tc = useTranslations('common')
   const selectedPatientLabelRef = useRef<string | null>(null)
   const [patientId, setPatientId] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -94,8 +97,9 @@ export function ThermalFootPanel() {
       })
       if (!inferRes.ok) {
         const data = await inferRes.json().catch(() => ({}))
+        const refusal = consentRefusalMessage(data, sessionUser?.role)
         throw new Error(
-          typeof data?.detail === 'string' ? data.detail : 'Inference request failed.',
+          refusal ? tc(refusal) : typeof data?.detail === 'string' ? data.detail : 'Inference request failed.',
         )
       }
       const data = await inferRes.json()

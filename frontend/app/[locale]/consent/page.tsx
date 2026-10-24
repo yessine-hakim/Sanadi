@@ -14,10 +14,11 @@ import { useUpdateConsent } from '@/lib/queries/consent'
 // Not wrapped in AuthGuard: the guard sends users without consent here.
 export default function ConsentPage() {
   const t = useTranslations('consent')
-  const { user, loading, refreshUser } = useAuth()
+  const { user, loading, refreshUser, logout } = useAuth()
   const router = useRouter()
-  const [camera, setCamera] = useState(false)
-  const [voice, setVoice] = useState(false)
+  // null until toggled: start from the saved opt-ins, so a revisit or version bump does not withdraw them.
+  const [cameraChoice, setCamera] = useState<boolean | null>(null)
+  const [voiceChoice, setVoice] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
   const update = useUpdateConsent(user?.id ?? '', refreshUser)
 
@@ -31,10 +32,12 @@ export default function ConsentPage() {
   }
 
   const patient = user.role === 'patient'
+  const camera = cameraChoice ?? !!user.consent?.camera
+  const voice = voiceChoice ?? !!user.consent?.voice
   const submit = () => {
     setError(null)
     update.mutate(patient ? { ai_processing: true, camera, voice } : { professional_terms: true }, {
-      onSuccess: () => router.replace('/dashboard'),
+      onSuccess: () => router.replace(user.role === 'doctor' ? '/dashboard' : '/dashboard/monitoring'),
       onError: () => setError(t('error')),
     })
   }
@@ -68,6 +71,9 @@ export default function ConsentPage() {
           {error && <p role="alert" className="text-sm text-destructive break-words">{error}</p>}
           <Button onClick={submit} disabled={update.isPending}>
             {t(patient ? 'agree' : 'acknowledge')}
+          </Button>
+          <Button variant="ghost" onClick={() => void logout()}>
+            {t('signOut')}
           </Button>
           {user.consent && <p className="text-xs text-muted-foreground">{t('version', { version: user.consent.version })}</p>}
         </CardContent>

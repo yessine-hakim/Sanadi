@@ -4,6 +4,7 @@ import { useState, useRef } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { inferCataract, CataractInferenceResponse } from '@/lib/screening-api'
 import { AlertCircle, Eye, Upload, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
 
@@ -245,6 +246,8 @@ export function CataractDetectionPanel() {
                 })}
               </div>
             </div>
+
+            <AiDisclaimer />
 
             {/* Clear Button */}
             <Button

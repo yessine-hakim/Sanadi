@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Plus, Loader2, Camera, CheckCircle2, AlertCircle } from 'lucide-react'
 import { analyseNutritionPhoto, NutritionAnalysisReport } from '@/lib/nutrition-api'
 import { useAuth } from '@/components/auth-context'
+import { consentRefusalMessage } from '@/lib/consent'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
@@ -19,6 +21,7 @@ export function NutritionAnalysisModal({
   triggerClassName?: string
 }) {
   const { user } = useAuth()
+  const tc = useTranslations('common')
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
@@ -53,7 +56,8 @@ export function NutritionAnalysisModal({
       toast.success('Analysis complete!')
     } catch (error) {
       console.error(error)
-      toast.error('Analysis failed. Please try again.')
+      const refusal = consentRefusalMessage(error, user.role)
+      toast.error(refusal ? tc(refusal) : 'Analysis failed. Please try again.')
     } finally {
       setLoading(false)
     }
