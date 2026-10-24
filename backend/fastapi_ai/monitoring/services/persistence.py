@@ -270,6 +270,25 @@ def merge_latest_screening_metadata(
     return updated
 
 
+def fetch_glycemic_status(user_id: int) -> dict | None:
+    """Django-owned ADA status row (category, tier, evidence); None when the patient has none yet."""
+    pool = get_connection_pool()
+    if pool is None:
+        return None
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT category, tier, evidence FROM monitoring_glycemicstatus WHERE patient_id = %s",
+            (user_id,),
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    return {"category": row[0], "tier": row[1], "evidence": row[2] if isinstance(row[2], dict) else {}}
+
+
+_TIER_SCORE = {"low": 0.1, "high": 0.6, "critical": 0.95}
+
+
 def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
     """Insert a RiskAssessment row. Returns the new id or None on failure/error."""
     if fusion_result.get("error"):
@@ -283,20 +302,17 @@ def persist_risk_assessment(user_id: int, fusion_result: dict) -> int | None:
 
     # Django RiskAssessment.Tier choices use lowercase values.
     tier = (fusion_result.get("tier") or "low").lower()
-    score = float(fusion_result.get("p_finale", 0.0))
-    confidence = float(fusion_result.get("confidence_factor", 0.5))
+    category = fusion_result.get("category") or "insufficient"
+    score = _TIER_SCORE.get(tier, 0.1)
+    confidence = 0.0 if category == "insufficient" else 1.0
 
     drivers = {
+        "category": category,
         "reasons": fusion_result.get("reasons", []),
         "recommendation": fusion_result.get("recommendation"),
-        "contributions": fusion_result.get("contributions", {}),
-        "n_models_used": fusion_result.get("n_models_used", 0),
-        "override_active": fusion_result.get("override_active", False),
         "override_reason": fusion_result.get("override_reason"),
-        "asymmetry_filtered": fusion_result.get("asymmetry_filtered", []),
-        "features": fusion_result.get("features", {}),
-        "dr_grade": fusion_result.get("dr_grade", 0),
-        "dr_confidence": fusion_result.get("dr_confidence", 0.0),
+        "evidence": fusion_result.get("evidence", {}),
+        "n_models_used": 0,  # no model is involved any more; kept for older readers
     }
 
     now = datetime.now(timezone.utc)
@@ -351,6 +367,10 @@ def fetch_previous_tier(user_id: int, exclude_assessment_id: int | None = None) 
     return str(row[0]).lower() if row else None
 
 
+def _category_label(category: str | None) -> str:
+    return (category or "insufficient").replace("_", " ")
+
+
 def _build_alert_content(
     new_tier: str, previous_tier: str | None, fusion_result: dict
 ) -> tuple[str, str]:
@@ -378,44 +398,26 @@ def _build_alert_content(
         title = f"Risk reassessed: still {new_tier}"
 
     # ── Body : explanation + next steps ────────────────────────────────────
-    p_finale_pct = float(fusion_result.get("p_finale", 0.0)) * 100
-    confidence_pct = float(fusion_result.get("confidence_factor", 0.0)) * 100
     features = fusion_result.get("features", {}) or {}
     dr_grade = int(fusion_result.get("dr_grade", 0))
 
     lines = [
-        f"AI fusion estimated diabetes probability at {p_finale_pct:.1f}% "
-        f"(confidence {confidence_pct:.0f}%).",
+        f"Your ADA glycemic category is {_category_label(fusion_result.get('category'))}.",
         "",
         "Why:",
     ]
+    lines += [f"- {r}." for r in fusion_result.get("reasons", [])]
 
-    p_tab = features.get("p_tabular")
-    if p_tab is not None:
-        lines.append(
-            f"- Clinical profile (HbA1c, blood glucose, age, BMI): {float(p_tab) * 100:.0f}% diabetes risk."
-        )
-    p_dr = features.get("p_dr_v51")
-    if p_dr is not None and dr_grade > 0:
-        grade_label = _GRADE_NAMES[dr_grade] if dr_grade < len(_GRADE_NAMES) else f"grade {dr_grade}"
-        lines.append(f"- Fundus scan detected {grade_label}.")
-    elif p_dr is not None:
-        lines.append("- Fundus scan analysed; no diabetic retinopathy detected.")
-    p_th = features.get("p_thermal")
-    if p_th is not None:
-        lines.append(f"- Thermal foot scan diabetes signal: {float(p_th) * 100:.0f}%.")
-    p_to = features.get("p_tongue")
-    if p_to is not None:
-        lines.append(f"- Tongue scan diabetes signal: {float(p_to) * 100:.0f}%.")
-    p_ul = features.get("p_ulcer")
-    if p_ul is not None:
-        lines.append(f"- Foot ulcer detection signal: {float(p_ul) * 100:.0f}%.")
-    p_ca = features.get("p_cataract")
-    if p_ca is not None:
-        lines.append(f"- Cataract detection signal: {float(p_ca) * 100:.0f}%.")
-
-    if fusion_result.get("override_active"):
-        lines.append(f"- Clinical override: {fusion_result.get('override_reason', 'severe finding')}.")
+    if features.get("p_dr_v51") is not None:
+        if dr_grade > 0:
+            grade_label = _GRADE_NAMES[dr_grade] if dr_grade < len(_GRADE_NAMES) else f"grade {dr_grade}"
+            lines.append(f"- Fundus scan detected {grade_label}.")
+        else:
+            lines.append("- Fundus scan analysed; no diabetic retinopathy detected.")
+    if features.get("p_ulcer") is not None and float(features["p_ulcer"]) >= 0.5:
+        lines.append("- Foot scan detected a possible ulcer.")
+    if int(fusion_result.get("cataract_grade", 0)) > 0:
+        lines.append(f"- Cataract scan detected grade {int(fusion_result['cataract_grade'])}.")
 
     lines.append("")
     lines.append("Next steps:")
