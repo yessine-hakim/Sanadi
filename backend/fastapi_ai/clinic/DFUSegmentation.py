@@ -147,6 +147,9 @@ class DFUSegmentationResult:
     mask_base64: str
     overlay_base64: str
     threshold_used: float
+    # Source-image pixels per mask pixel; the mask (and the *_px fields) live in the model grid.
+    px_scale_x: float
+    px_scale_y: float
 
 
 class DFUSegmenter:
@@ -238,18 +241,20 @@ class DFUSegmenter:
         image.save(buffer, format="PNG")
         return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
-    def _preprocess(self, image_bytes: bytes) -> tuple[torch.Tensor, np.ndarray]:
+    def _preprocess(self, image_bytes: bytes) -> tuple[torch.Tensor, np.ndarray, tuple[int, int]]:
         try:
             image = Image.open(BytesIO(image_bytes)).convert("RGB")
-        except UnidentifiedImageError as exc:
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            # OSError: truncated or corrupt file (e.g. an interrupted phone upload).
             raise ValueError("Uploaded file is not a valid image.") from exc
 
+        source_size = image.size
         image = image.resize((self.input_size, self.input_size), Image.Resampling.BILINEAR)
         rgb = np.asarray(image, dtype=np.float32) / 255.0
         chw = np.transpose(rgb, (2, 0, 1))
         chw = (chw - self.mean) / self.std
         batch = np.expand_dims(chw.astype(np.float32), axis=0)
-        return torch.from_numpy(batch).to(self.device), rgb
+        return torch.from_numpy(batch).to(self.device), rgb, source_size
 
     def predict(self, image_bytes: bytes, threshold: float | None = 0.5) -> DFUSegmentationResult:
         if threshold is not None and (threshold < 0 or threshold > 1):
@@ -258,7 +263,7 @@ class DFUSegmenter:
         self.ensure_loaded()
         assert self._model is not None
 
-        inputs, rgb = self._preprocess(image_bytes)
+        inputs, rgb, (source_w, source_h) = self._preprocess(image_bytes)
         with torch.inference_mode():
             logits = self._model(inputs)
             probs = torch.sigmoid(logits).cpu().numpy()[0, 0]
@@ -296,4 +301,6 @@ class DFUSegmenter:
             mask_base64=self._encode_png(mask_rgb),
             overlay_base64=self._encode_png(overlay),
             threshold_used=thresh_used,
+            px_scale_x=source_w / self.input_size,
+            px_scale_y=source_h / self.input_size,
         )

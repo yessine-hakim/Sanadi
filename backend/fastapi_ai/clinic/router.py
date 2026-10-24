@@ -8,6 +8,7 @@ patient's risk tier without ever failing the response. Routes are plain def: tor
 psycopg run in FastAPI's threadpool, never on the event loop.
 """
 import json
+import math
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
@@ -64,11 +65,14 @@ _retinopathy_service = RetinopathyService()
 
 
 def _lesion_metrics(prediction, mm_per_pixel: float) -> dict:
+    # mm_per_pixel is per source-image pixel; the mask is in the model's resized grid.
+    mm_x = mm_per_pixel * prediction.px_scale_x
+    mm_y = mm_per_pixel * prediction.px_scale_y
     return {
         "mm_per_pixel": mm_per_pixel,
-        "ulcer_area_mm2": float(prediction.ulcer_area_px) * (mm_per_pixel**2),
-        "bbox_width_mm": float(prediction.bbox_width_px) * mm_per_pixel,
-        "bbox_height_mm": float(prediction.bbox_height_px) * mm_per_pixel,
+        "ulcer_area_mm2": float(prediction.ulcer_area_px) * mm_x * mm_y,
+        "bbox_width_mm": float(prediction.bbox_width_px) * mm_x,
+        "bbox_height_mm": float(prediction.bbox_height_px) * mm_y,
     }
 
 
@@ -93,7 +97,7 @@ def _resolve_dfu_mm_per_pixel(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
             ) from exc
-    if mm_per_pixel <= 0 or not float(mm_per_pixel).isfinite():
+    if not math.isfinite(mm_per_pixel) or mm_per_pixel <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="mm_per_pixel must be a positive finite number when not using auto.",
