@@ -28,12 +28,12 @@ router = APIRouter(prefix="/monitoring", tags=["monitoring"], dependencies=[Depe
     summary="Run fusion v11 + persist RiskAssessment + HealthAlert (internal)",
 )
 def refresh_tier_for_patient(patient_id: int) -> dict:
-    assert_patient_consent(patient_id)
     if patient_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="patient_id must be a positive integer",
         )
+    assert_patient_consent(patient_id)
     service = get_fusion_service()
     try:
         result = service.refresh_tier_for_patient(patient_id)

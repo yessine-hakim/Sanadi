@@ -1,7 +1,8 @@
 """Every POST and websocket route under an AI prefix checks consent, or is exempt with a reason."""
 
+import ast
 import inspect
-import re
+import textwrap
 
 import pytest
 from fastapi import FastAPI
@@ -30,15 +31,37 @@ def _routes():
                 yield prefix + r.path, r
 
 
+NAMES = {"assert_consent", "assert_patient_consent"}
+ROUTE_FLOOR = 22  # raise this when you add an AI route, so a dropped route cannot go unnoticed
+
+
+def calls_consent(fn) -> bool:
+    """True when the function body references a consent check (a call, or passed to to_thread)."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    return any(
+        (isinstance(n, ast.Name) and n.id in NAMES) or (isinstance(n, ast.Attribute) and n.attr in NAMES)
+        for n in ast.walk(tree)
+    )
+
+
+def test_helper_ignores_comments_and_lookalikes():
+    def commented():
+        """assert_consent(claims)"""
+        # assert_consent(claims)
+        return not_assert_consent(1)  # noqa: F821
+
+    def real():
+        assert_consent({})  # noqa: F821
+
+    assert not calls_consent(commented)
+    assert calls_consent(real)
+
+
 def test_every_ai_route_checks_consent():
-    routes = list(_routes())
-    assert routes
-    unchecked = [
-        path
-        for path, r in routes
-        if path not in CONSENT_EXEMPT
-        and not re.search(r"assert_(patient_)?consent", inspect.getsource(r.endpoint))
-    ]
+    routes = dict(_routes())
+    assert len(routes) >= ROUTE_FLOOR, f"found {len(routes)} routes; if routes were removed on purpose lower ROUTE_FLOOR"
+    assert set(CONSENT_EXEMPT) <= set(routes), "a CONSENT_EXEMPT path no longer exists"
+    unchecked = [p for p, r in routes.items() if p not in CONSENT_EXEMPT and not calls_consent(r.endpoint)]
     assert not unchecked, unchecked
 
 
