@@ -145,6 +145,24 @@ class GatherTestsTests(InputsBase):
         tests, _ = gather_tests(self.patient.pk, timezone.localdate())
         self.assertEqual([t.value for t in tests], [7.0])
 
+    def test_lab_row_without_observed_at_is_marked_undated(self):
+        def undated(day):
+            row = PatientLabResult.objects.create(
+                patient=self.patient, source_document=self.doc, test_name="HbA1c", value="6.6", numeric_value=6.6, unit="%"
+            )
+            PatientLabResult.objects.filter(pk=row.pk).update(created_at=at(day))  # the same report uploaded on another day
+
+        undated(date(2026, 10, 1))
+        undated(date(2026, 10, 8))
+        self.lab("HbA1c", 6.0, "%", day=date(2026, 10, 15))
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual(
+            sorted((t.on, t.dated) for t in tests),
+            [(date(2026, 10, 1), False), (date(2026, 10, 8), False), (date(2026, 10, 15), True)],
+        )
+        undated_only = [t for t in tests if not t.dated]
+        self.assertEqual(classify(undated_only, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
+
     def test_unconvertible_lab_is_skipped(self):
         self.lab("Glucose a jeun", 130, "furlongs")
         self.assertEqual(gather_tests(self.patient.pk, TODAY)[0], [])

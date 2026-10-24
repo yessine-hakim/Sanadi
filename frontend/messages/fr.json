@@ -412,6 +412,7 @@
       "latestValues": "Dernières valeurs (pour le suivi)",
       "ignoredProfile": "Mises de côté car un résultat de laboratoire de la même date ou plus récent existe :",
       "discordant": "Vos résultats ne concordent pas. Répétez l’examen dont la valeur dépasse le seuil pour confirmer.",
+      "undatedNote": "Certains résultats n’ont pas de date d’examen. Ajoutez la date figurant sur votre compte rendu pour confirmer.",
       "hba1cInterference": "L’HbA1c peut être peu fiable avec certains variants de l’hémoglobine, une anémie, une grossesse ou une dialyse ; votre médecin peut utiliser un test de glycémie à la place.",
       "nextStep": "Prochaine étape",
       "meterNudge": "Vos mesures à jeun au lecteur sont élevées. Faites doser la glycémie à jeun en laboratoire.",

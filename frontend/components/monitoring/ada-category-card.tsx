@@ -134,6 +134,7 @@ export function AdaCategoryCard({
         {ada.discordant ? (
           <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">{t('discordant')}</p>
         ) : null}
+        {ada.undated ? <p className="text-xs text-muted-foreground">{t('undatedNote')}</p> : null}
         {showsHba1cCaveat(ada) ? <p className="text-xs text-muted-foreground">{t('hba1cInterference')}</p> : null}
 
         {ada.ignored_profile.length > 0 ? (

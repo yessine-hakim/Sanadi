@@ -31,6 +31,7 @@ def current_status(patient_id: int, today: date | None = None) -> dict:
         "screening": screening_line(patient_id),
         "diagnosed": diagnosed,
         "near_cutoff": any(near_cutoff(t) for t in result.counted),
+        "undated": any(not t.dated for t in result.counted),
     }
 
 

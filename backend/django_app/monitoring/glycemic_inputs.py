@@ -66,7 +66,7 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if kind is None:
             continue  # a random glucose, an unused OGTT point, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
-        tests.append(Test(kind, value, on, Source.LAB))
+        tests.append(Test(kind, value, on, Source.LAB, dated=lab.observed_at is not None))
     return tests
 
 

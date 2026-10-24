@@ -60,13 +60,23 @@ class RefreshTests(ServiceBase):
         self.assertEqual(
             set(status),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed",
-             "near_cutoff"},
+             "near_cutoff", "undated"},
         )
         self.assertEqual(status["category"], "prediabetes")
         self.assertEqual(
             status["counted"],
             [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab", "band": "prediabetes"}],
         )
+
+    def test_undated_is_true_only_when_a_counted_result_has_no_test_date(self):
+        self.lab("HbA1c", 6.6, "%", when=timezone.make_aware(datetime(2026, 10, 1, 8)))
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated"])
+        PatientLabResult.objects.create(
+            patient=self.patient, source_document=self.doc, test_name="HbA1c", value="6.7", numeric_value=6.7, unit="%"
+        )
+        status = current_status(self.patient.pk, timezone.localdate())
+        self.assertTrue(status["undated"])
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
 
     def test_ignored_profile_entries_carry_their_band(self):
         PatientProfile.objects.create(

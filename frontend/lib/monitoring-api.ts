@@ -133,6 +133,7 @@ export type RiskStratification = {
     screening: { suggested: boolean; reasons: ('age_35_plus' | 'bmi_25_plus_with_risk_factor')[] }
     diagnosed: boolean
     near_cutoff: boolean
+    undated: boolean
     next_step_key: AdaNextStepKey
   } | null
   ai: { signals: AiScreeningSignal[] }
