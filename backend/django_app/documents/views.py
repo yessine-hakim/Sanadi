@@ -143,6 +143,8 @@ class MeView(APIView):
                 "hba1c_level", "blood_glucose_level",
             }
             profile, _ = PatientProfile.objects.get_or_create(user=u)
+            glycemic_values = ("hba1c_level", "blood_glucose_level", "blood_glucose_context")
+            before = {f: getattr(profile, f) for f in (*glycemic_values, "diabetes_diagnosed")}
             profile_changes: list[str] = []
             for field in profile_updatable:
                 if field not in data:
@@ -155,7 +157,15 @@ class MeView(APIView):
                         continue
                     setattr(profile, field, val)
                 profile_changes.append(field)
-            if {"hba1c_level", "blood_glucose_level", "blood_glucose_context"} & set(profile_changes):
+            try:
+                # the profile page resends the whole form ("6.10" for 6.1): compare as model values, so a resave
+                # neither re-dates the values nor refreshes the status
+                changed = {
+                    f for f, old in before.items() if PatientProfile._meta.get_field(f).to_python(getattr(profile, f)) != old
+                }
+            except DjangoValidationError as exc:
+                return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            if changed & set(glycemic_values):
                 profile.glycemic_values_updated_at = timezone.now()
                 profile_changes.append("glycemic_values_updated_at")
             if profile_changes:
@@ -163,7 +173,7 @@ class MeView(APIView):
                     profile.save(update_fields=profile_changes)
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-                if {"hba1c_level", "blood_glucose_level", "blood_glucose_context", "diabetes_diagnosed"} & set(profile_changes):
+                if changed:
                     try:  # the profile is already saved: a status error must not turn the request into a 500
                         refresh_glycemic_status(int(u.pk))
                     except Exception:
