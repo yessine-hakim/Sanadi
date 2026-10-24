@@ -60,7 +60,7 @@ class RefreshTests(ServiceBase):
         self.assertEqual(
             set(status),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed",
-             "near_cutoff", "undated"},
+             "near_cutoff", "undated", "undated_profile_values"},
         )
         self.assertEqual(status["category"], "prediabetes")
         self.assertEqual(
@@ -78,6 +78,25 @@ class RefreshTests(ServiceBase):
         status = current_status(self.patient.pk, timezone.localdate())
         self.assertTrue(status["undated"])
         self.assertEqual(status["category"], "diabetes_unconfirmed")
+
+    def test_flag_true_when_profile_values_have_no_timestamp(self):
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])  # no profile row
+        profile = PatientProfile.objects.create(user=self.patient, hba1c_level=6.0)
+        self.assertTrue(current_status(self.patient.pk, TODAY)["undated_profile_values"])
+        profile.hba1c_level = None
+        profile.blood_glucose_level = 130
+        profile.blood_glucose_context = "random"
+        profile.save()
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])  # random glucose never counts
+        profile.blood_glucose_context = "fasting"
+        profile.save()
+        self.assertTrue(current_status(self.patient.pk, TODAY)["undated_profile_values"])
+
+    def test_flag_false_after_values_are_resaved(self):
+        PatientProfile.objects.create(
+            user=self.patient, hba1c_level=6.0, glycemic_values_updated_at=timezone.make_aware(datetime(2026, 10, 1, 8))
+        )
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])
 
     def test_pipeline_fallback_reuploads_read_as_unconfirmed_and_undated(self):
         for uploaded in (datetime(2026, 10, 1, 8), datetime(2026, 10, 8, 8)):

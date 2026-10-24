@@ -4,6 +4,8 @@ from datetime import date
 from django.db import transaction
 from django.utils import timezone
 
+from users.models import GlucoseContext, PatientProfile
+
 from .glycemic import band, classify, near_cutoff
 from .glycemic_inputs import gather_tests, meter_nudge, screening_line
 from .models import GlycemicStatus
@@ -21,6 +23,7 @@ def _entries(tests) -> list[dict]:
 def current_status(patient_id: int, today: date | None = None) -> dict:
     today = today or timezone.localdate()
     tests, diagnosed = gather_tests(patient_id, today)
+    profile = PatientProfile.objects.filter(user_id=patient_id).first()
     result = classify(tests, diagnosed=diagnosed, today=today)
     return {
         "category": result.category.value,
@@ -33,6 +36,18 @@ def current_status(patient_id: int, today: date | None = None) -> dict:
         "diagnosed": diagnosed,
         "near_cutoff": any(near_cutoff(t) for t in result.counted),
         "undated": any(not t.dated for t in result.counted),
+        # Saved before profile values were dated: gather_tests ignores them until the patient saves them again.
+        "undated_profile_values": bool(
+            profile
+            and profile.glycemic_values_updated_at is None
+            and (
+                profile.hba1c_level is not None
+                or (
+                    profile.blood_glucose_level is not None
+                    and profile.blood_glucose_context in (GlucoseContext.FASTING, GlucoseContext.TWO_HOUR_OGTT)
+                )
+            )
+        ),
     }
 
 

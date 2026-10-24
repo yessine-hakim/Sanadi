@@ -41,6 +41,11 @@ export function showsUndatedNote(ada: { category: AdaCategory; undated: boolean 
   return ada.undated && ada.category === 'diabetes_unconfirmed'
 }
 
+/** Profile HbA1c/glucose saved before values were dated are ignored until the patient saves them again. */
+export function needsProfileResave(ada: { undated_profile_values: boolean }): boolean {
+  return ada.undated_profile_values
+}
+
 const SCREENING_CATEGORIES: AdaCategory[] = ['insufficient', 'normal', 'prediabetes']
 
 /** "Ask about screening" makes sense only before any diabetes-range result or diagnosis. */

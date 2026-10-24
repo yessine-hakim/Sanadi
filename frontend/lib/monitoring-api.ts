@@ -135,6 +135,7 @@ export type RiskStratification = {
     diagnosed: boolean
     near_cutoff: boolean
     undated: boolean
+    undated_profile_values: boolean
     next_step_key: AdaNextStepKey
   } | null
   ai: { signals: AiScreeningSignal[] }

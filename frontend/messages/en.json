@@ -413,6 +413,8 @@
       "ignoredProfile": "Set aside because a lab result of the same date or later exists:",
       "discordant": "Your results disagree. Repeat the test that is above the cut-off to confirm.",
       "undatedNote": "Some results have no test date, so they cannot count toward confirming a diagnosis. Ask your clinician about them.",
+      "resavePrompt": "Your saved HbA1c and glucose have no date, so they are not used yet. Open your profile and save them again.",
+      "resaveLink": "Open your profile",
       "hba1cInterference": "HbA1c can be unreliable with some hemoglobin variants, anemia, pregnancy or dialysis; your clinician may use a glucose test instead.",
       "nextStep": "Next step",
       "meterNudge": "Your fasting meter readings are high. Get a laboratory fasting glucose test.",

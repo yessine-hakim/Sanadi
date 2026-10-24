@@ -2,9 +2,10 @@
 
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Info, Stethoscope, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
+import { Link } from '@/i18n/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { categoryTheme, describeEvidence, olderThanMonths, showsHba1cCaveat, showsScreeningLine, showsUndatedNote, type Tone } from '@/lib/ada-category'
+import { categoryTheme, describeEvidence, needsProfileResave, olderThanMonths, showsHba1cCaveat, showsScreeningLine, showsUndatedNote, type Tone } from '@/lib/ada-category'
 import type { AdaEvidence, RiskStratification } from '@/lib/monitoring-api'
 
 const TONE_BADGE: Record<Tone, string> = {
@@ -116,6 +117,15 @@ export function AdaCategoryCard({
               <p className="mt-1 text-xs">{override}</p>
             </div>
           </div>
+        ) : null}
+
+        {needsProfileResave(ada) ? (
+          <p className="rounded-lg border border-health-warning/40 bg-health-warning/10 p-3 text-sm">
+            {t('resavePrompt')}{' '}
+            <Link prefetch={false} href="/dashboard/profile" className="font-medium underline">
+              {t('resaveLink')}
+            </Link>
+          </p>
         ) : null}
 
         {ada.counted.length > 0 ? (

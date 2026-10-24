@@ -3,6 +3,7 @@ import {
   categoryTheme,
   describeEvidence,
   needsFastingContext,
+  needsProfileResave,
   olderThanMonths,
   showsHba1cCaveat,
   showsScreeningLine,
@@ -113,5 +114,12 @@ describe('showsUndatedNote', () => {
   })
   it.each(categories)('without undated results in %s', (category) => {
     expect(showsUndatedNote({ category, undated: false })).toBe(false)
+  })
+})
+
+describe('needsProfileResave', () => {
+  it('follows the server flag', () => {
+    expect(needsProfileResave({ undated_profile_values: true })).toBe(true)
+    expect(needsProfileResave({ undated_profile_values: false })).toBe(false)
   })
 })

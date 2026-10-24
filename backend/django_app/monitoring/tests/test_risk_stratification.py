@@ -79,7 +79,7 @@ class AdaBlockTests(RiskStratificationBase):
         self.assertEqual(
             set(body["ada"]),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening",
-             "diagnosed", "near_cutoff", "undated", "next_step_key"},
+             "diagnosed", "near_cutoff", "undated", "undated_profile_values", "next_step_key"},
         )
 
     def test_ada_block_for_each_category(self):
