@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useTheme } from '@/app/providers'
+import { PrivacyConsentCard } from '@/components/settings/privacy-consent-card'
 import { cn } from '@/lib/utils'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'

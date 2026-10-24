@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Download, FileUp, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -234,6 +235,7 @@ export function MedicalDocumentsSection({ linkedPatientId }: MedicalDocumentsSec
                     </div>
                   ))}
                 </dl>
+                <AiDisclaimer />
                 {meds.length > 0 && (
                   <div>
                     <p className="font-medium mb-1">Medications</p>

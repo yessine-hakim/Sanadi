@@ -4,6 +4,8 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useTranslations } from 'next-intl'
 import { CameraOff, Headphones, Mic, SendHorizonal, Sparkles, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
+import { useAuth } from '@/components/auth-context'
 import { cn } from '@/lib/utils'
 import type { ChatEntry, ThoughtRecord } from './session-helpers'
 
@@ -79,6 +81,9 @@ export function SessionChatView({
   chatError: string | null
 }) {
   const t = useTranslations('psychology')
+  const { user } = useAuth()
+  const cameraOk = !!user?.consent?.camera
+  const voiceOk = !!user?.consent?.voice
   return (
     <>
       <main ref={scrollRef} className={cn('relative z-10 flex-1 overflow-y-auto px-3 py-4 md:px-5', cameraOn && 'pt-20 sm:pt-4')}>
@@ -121,6 +126,8 @@ export function SessionChatView({
               variant={micListening ? 'secondary' : 'ghost'}
               className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
               aria-label={micListening ? 'Stop microphone' : 'Start microphone'}
+              disabled={!voiceOk}
+              title={voiceOk ? undefined : t('enableInSettings')}
               onClick={() => onToggleMic()}
             >
               <Mic className="h-5 w-5" aria-hidden />
@@ -132,6 +139,8 @@ export function SessionChatView({
               className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
               aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
               aria-pressed={cameraOn}
+              disabled={!cameraOk}
+              title={cameraOk ? undefined : t('enableInSettings')}
               onClick={onToggleCamera}
             >
               {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}
@@ -157,7 +166,8 @@ export function SessionChatView({
               variant="ghost"
               className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
               aria-label="Turn on voice mode"
-              disabled={loading || startingSession}
+              disabled={loading || startingSession || !voiceOk}
+              title={voiceOk ? undefined : t('enableInSettings')}
               onClick={onVoiceMode}
             >
               <Headphones className="h-5 w-5" aria-hidden />
@@ -174,9 +184,13 @@ export function SessionChatView({
             </Button>
           </div>
         </div>
+        {!(cameraOk && voiceOk) && (
+          <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted-foreground">{t('enableInSettings')}</p>
+        )}
         {chatError ? (
           <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted-foreground">{chatError}</p>
         ) : null}
+        <AiDisclaimer className="mx-auto mt-2 max-w-2xl justify-center" />
       </footer>
     </>
   )

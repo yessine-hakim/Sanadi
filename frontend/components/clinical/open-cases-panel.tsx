@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { Textarea } from '@/components/ui/textarea'
 import type { ClinicalCase } from '@/lib/clinical-cases-api'
 import { caseActions, useClinicalCases, useUpdateClinicalCase } from '@/lib/queries/clinical'
@@ -92,6 +93,7 @@ export function OpenCasesPanel({ doctorId, onChanged }: { doctorId: string; onCh
           )
         })}
         {update.isError && <p className="text-sm text-destructive">{update.error.message}</p>}
+        <AiDisclaimer className="mt-2" />
       </CardContent>
     </Card>
   )

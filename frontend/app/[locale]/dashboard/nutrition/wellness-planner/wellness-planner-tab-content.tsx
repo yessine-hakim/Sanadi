@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { useAuth } from '@/components/auth-context'
 import { Button } from '@/components/ui/button'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { DayColumn } from '@/components/nutrition/wellness-day-column'
 import { DayDetail, GeneratingState, WeekSummaryBar, WellnessSkeleton } from '@/components/nutrition/wellness-day-detail'
 import { GenerateSheet } from '@/components/nutrition/wellness-generate-sheet'
@@ -135,6 +136,7 @@ export function WellnessPlannerTabContent({
           ) : (
             <p className="text-sm text-muted-foreground">No plan generated yet.</p>
           )}
+          {plan && <AiDisclaimer className="mt-1" />}
         </div>
         <div className="flex gap-2">
           {plan && (

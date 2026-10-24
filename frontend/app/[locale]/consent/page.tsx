@@ -35,7 +35,7 @@ export default function ConsentPage() {
     setError(null)
     update.mutate(patient ? { ai_processing: true, camera, voice } : { professional_terms: true }, {
       onSuccess: () => router.replace('/dashboard'),
-      onError: (e) => setError(e instanceof Error ? e.message : t('error')),
+      onError: () => setError(t('error')),
     })
   }
   const points = patient ? ['patientPoint1', 'patientPoint2', 'patientPoint3'] : ['proPoint1', 'proPoint2', 'proPoint3']

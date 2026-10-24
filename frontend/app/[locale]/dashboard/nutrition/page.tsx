@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { Activity, Apple, Camera, Check, Sparkles, UserRoundSearch } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/components/auth-context'
@@ -137,7 +138,7 @@ export default function NutritionPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5 p-5 sm:p-6">
-                  <p className="text-sm leading-relaxed text-muted-foreground">{t('scannerDisclaimer')}</p>
+                  <AiDisclaimer />
                   <NutritionAnalysisModal disabled={!isPatient && !canAssistLogging} />
                 </CardContent>
               </Card>

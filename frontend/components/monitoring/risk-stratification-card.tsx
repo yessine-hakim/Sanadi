@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import type { RiskStratification } from '@/lib/monitoring-api'
 
 const TIER_THEME: Record<
@@ -202,6 +203,7 @@ export function RiskStratificationCard({
             ) : null}
           </div>
         </div>
+        <AiDisclaimer className="mt-4" />
       </CardContent>
     </Card>
   )

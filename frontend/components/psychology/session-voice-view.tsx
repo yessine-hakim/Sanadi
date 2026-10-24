@@ -4,6 +4,7 @@ import { Suspense, lazy, type RefObject } from 'react'
 import { useTranslations } from 'next-intl'
 import { CameraOff, Keyboard, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/components/auth-context'
 import type { AvatarPhase } from '@/components/psychology/sanadi-avatar'
 import { SanadiBreathingCue } from '@/components/psychology/sanadi-breathing-cue'
 import { SanadiVoiceWaveform, type WaveformSpeaker } from '@/components/psychology/sanadi-waveform'
@@ -60,6 +61,7 @@ export function SessionVoiceView({
   onExitVoiceMode: () => void
 }) {
   const t = useTranslations('psychology')
+  const cameraOk = !!useAuth().user?.consent?.camera
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -122,6 +124,8 @@ export function SessionVoiceView({
             className="h-12 w-12 shrink-0 rounded-2xl"
             aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
             aria-pressed={cameraOn}
+            disabled={!cameraOk}
+            title={cameraOk ? undefined : t('enableInSettings')}
             onClick={onToggleCamera}
           >
             {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}

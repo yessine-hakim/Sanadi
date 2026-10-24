@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Footprints, Loader2, Upload } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -255,6 +256,7 @@ export function ThermalFootPanel() {
               )}
             </Button>
           </form>
+          <AiDisclaimer className="mt-4" />
         </CardContent>
       </Card>
     </>
