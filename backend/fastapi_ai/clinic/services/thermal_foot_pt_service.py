@@ -137,7 +137,8 @@ class ThermalFootPtService:
     def preprocess_image_bytes(self, image_bytes: bytes) -> tuple[torch.Tensor, np.ndarray]:
         try:
             image = Image.open(BytesIO(image_bytes)).convert("RGB")
-        except UnidentifiedImageError as exc:
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            # OSError: truncated or corrupt file (e.g. an interrupted phone upload).
             raise ValueError("Uploaded file is not a valid image.") from exc
 
         image = image.resize((INPUT_SIZE, INPUT_SIZE), Image.Resampling.BICUBIC)

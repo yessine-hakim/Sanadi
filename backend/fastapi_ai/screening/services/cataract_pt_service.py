@@ -139,7 +139,8 @@ class CataractPtService:
         """Preprocess image bytes: resize, normalize, return tensor and RGB array."""
         try:
             image = Image.open(BytesIO(image_bytes)).convert("RGB")
-        except UnidentifiedImageError as exc:
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            # OSError: truncated or corrupt file (e.g. an interrupted phone upload).
             raise ValueError("Uploaded file is not a valid image.") from exc
 
         # Resize to model input size

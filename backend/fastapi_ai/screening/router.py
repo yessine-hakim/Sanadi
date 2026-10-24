@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from core.consent import assert_consent
@@ -18,6 +20,7 @@ from screening.schemas import (
 from screening.services.tongue_pt_service import TonguePtService
 from screening.services.cataract_pt_service import CataractPtService
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/screening", tags=["screening"])
 _tongue_service = TonguePtService()
 _cataract_service = CataractPtService()
@@ -82,6 +85,7 @@ def infer_tongue_diabetes(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        log.exception("Screening inference failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Tongue inference failed unexpectedly.",
@@ -161,6 +165,7 @@ def tongue_gradcam(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        log.exception("Screening inference failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Grad-CAM generation failed unexpectedly.",
@@ -222,6 +227,7 @@ def infer_cataract_severity(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        log.exception("Screening inference failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Cataract inference failed unexpectedly.",
@@ -303,6 +309,7 @@ def cataract_gradcam(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        log.exception("Screening inference failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Grad-CAM generation failed unexpectedly.",
