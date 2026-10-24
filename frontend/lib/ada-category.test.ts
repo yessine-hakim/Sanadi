@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cardState,
   categoryTheme,
   describeEvidence,
+  evidenceHeadingKey,
+  showsEvidenceBand,
+  showsHba1cOldNote,
   needsFastingContext,
   needsProfileResave,
   olderThanMonths,
@@ -125,5 +129,37 @@ describe('needsProfileResave', () => {
   it('is false for a viewer who cannot edit the profile', () => {
     expect(needsProfileResave({ undated_profile_values: true }, false)).toBe(false)
     expect(needsProfileResave({ undated_profile_values: false }, false)).toBe(false)
+  })
+})
+
+describe('cardState', () => {
+  it.each([
+    [true, 'boom', true, 'loading'],
+    [false, 'boom', true, 'error'],
+    [false, null, false, 'empty'],
+    [false, null, true, 'ready'],
+  ] as const)('loading=%s error=%s content=%s is %s', (loading, error, hasContent, expected) => {
+    expect(cardState(loading, error, hasContent)).toBe(expected)
+  })
+})
+
+describe('known diabetes presentation', () => {
+  it('hides the band and uses the latest-values heading only for known_diabetes', () => {
+    expect(showsEvidenceBand('known_diabetes')).toBe(false)
+    expect(evidenceHeadingKey('known_diabetes')).toBe('latestValues')
+    for (const c of ['insufficient', 'normal', 'prediabetes', 'diabetes_unconfirmed', 'diabetes_confirmed'] as const) {
+      expect(showsEvidenceBand(c)).toBe(true)
+      expect(evidenceHeadingKey(c)).toBe('evidence')
+    }
+  })
+})
+
+describe('showsHba1cOldNote', () => {
+  const now = new Date('2026-10-24T12:00:00Z')
+  it('flags only an HbA1c older than 3 months that is not an ignored profile value', () => {
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-06-01' }, false, now)).toBe(true)
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-06-01' }, true, now)).toBe(false)
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-09-01' }, false, now)).toBe(false)
+    expect(showsHba1cOldNote({ kind: 'fpg', on: '2026-06-01' }, false, now)).toBe(false)
   })
 })
