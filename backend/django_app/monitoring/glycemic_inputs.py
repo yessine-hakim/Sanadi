@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from users.models import GlucoseContext, PatientProfile
 
-from .glycemic import Kind, Source, Test
+from .glycemic import WINDOW_DAYS, Kind, Source, Test
 from .labs import _tokens, canonicalize
 from .models import GlucoseReading, PatientLabResult
 
@@ -28,8 +28,9 @@ def is_fasting_name(test_name: str) -> bool:
 
 
 OGTT_WORDS = {"ogtt", "hgpo", "75g"}
-TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg"}
-TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures")}
+OGTT_PAIRS = {("75", "g")}
+TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg", "2hr"}
+TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures"), ("2", "hour"), ("2", "hours"), ("2", "hr")}
 TWO_HOUR_TRIPLES = {("2", "0", "h")}  # "2,0 h"
 # never a bare "0": "0,5 h" (the 30-minute point) tokenizes as 0, 5, h
 BASELINE_WORDS = {"t0", "0min"}
@@ -40,9 +41,9 @@ def glucose_kind(test_name: str) -> Kind | None:
     """The ADA test a lab glucose name stands for; None for a random glucose or an OGTT point ADA does not use."""
     t = _tokens(test_name)
     words = set(t)
-    if not words & OGTT_WORDS:
-        return Kind.FPG if is_fasting_name(test_name) else None
     pairs = set(zip(t, t[1:]))
+    if not words & OGTT_WORDS and not OGTT_PAIRS & pairs:
+        return Kind.FPG if is_fasting_name(test_name) else None
     if words & TWO_HOUR_WORDS or TWO_HOUR_PAIRS & pairs or TWO_HOUR_TRIPLES & set(zip(t, t[1:], t[2:])):
         return Kind.OGTT2H
     # the OGTT baseline is a fasting sample; T30, T60, 1 h or 90 min are not ADA criteria
@@ -51,7 +52,7 @@ def glucose_kind(test_name: str) -> Kind | None:
 
 def _lab_tests(patient_id: int) -> list[Test]:
     tests = []
-    for lab in PatientLabResult.objects.filter(patient_id=patient_id):
+    for lab in PatientLabResult.objects.filter(patient_id=patient_id).select_related("source_document"):
         canonical = canonicalize(lab.test_name, lab.numeric_value, lab.unit)
         if canonical is None:
             continue
@@ -66,7 +67,14 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if kind is None:
             continue  # a random glucose, an unused OGTT point, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
-        tests.append(Test(kind, value, on, Source.LAB))
+        # The pipeline stores an undated report's upload time as observed_at and flags the row; rows written before
+        # the flag existed are recognised by observed_at equal to their document's upload time.
+        dated = (
+            lab.observed_at is not None
+            and not (lab.raw_payload or {}).get("date_inferred")
+            and lab.observed_at != lab.source_document.created_at
+        )
+        tests.append(Test(kind, value, on, Source.LAB, dated))
     return tests
 
 
@@ -90,6 +98,21 @@ def gather_tests(patient_id: int, today: date) -> tuple[list[Test], bool]:
     profile = PatientProfile.objects.filter(user_id=patient_id).first()
     tests = _lab_tests(patient_id) + (_profile_tests(profile) if profile else [])
     return [t for t in tests if t.on <= today], bool(profile and profile.diabetes_diagnosed)
+
+
+def latest_lab_test(patient_id: int, kind: Kind) -> Test | None:
+    """The newest lab result of this kind inside the classifier's window. Undated rows count: for planning, any lab value beats none."""
+    today = timezone.localdate()
+    found = [
+        t for t in _lab_tests(patient_id)
+        if t.kind == kind and today - timedelta(days=WINDOW_DAYS) <= t.on <= today
+    ]
+    return max(found, key=lambda t: (t.on, t.dated), default=None)
+
+
+def latest_lab_value(patient_id: int, kind: Kind) -> float | None:
+    test = latest_lab_test(patient_id, kind)
+    return test.value if test else None
 
 
 def meter_nudge(patient_id: int, today: date) -> bool:

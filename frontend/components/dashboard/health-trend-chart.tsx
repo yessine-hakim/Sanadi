@@ -1,8 +1,8 @@
 'use client'
 
 import {
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -10,46 +10,43 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts'
+import type { TierCounts } from '@/lib/dashboard-api'
 
-type TrendPoint = {
-  date: string
-  riskScore: number
-  confidence: number
-}
+type TrendPoint = { date: string } & TierCounts
 
-export default function HealthTrendChart({ data }: { data: TrendPoint[] }) {
+export type TierSeries = { key: keyof TierCounts; label: string; color: string }
+
+/** Patients per risk tier over time, stacked so the total is the patients assessed so far. */
+export default function HealthTrendChart({ data, series }: { data: TrendPoint[]; series: TierSeries[] }) {
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <LineChart data={data}>
+      <AreaChart data={data}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="date" stroke="var(--muted-foreground)" />
-        <YAxis stroke="var(--muted-foreground)" />
+        <YAxis stroke="var(--muted-foreground)" allowDecimals={false} />
         <Tooltip
           contentStyle={{
             backgroundColor: 'var(--card)',
             border: '1px solid var(--border)',
             borderRadius: '8px',
           }}
-          cursor={{ fill: 'rgba(0, 0, 0, 0.05)' }}
         />
         <Legend />
-        <Line
-          type="monotone"
-          dataKey="riskScore"
-          stroke="var(--health-warning)"
-          strokeWidth={2}
-          name="Risk Score"
-          dot={{ fill: 'var(--health-warning)' }}
-        />
-        <Line
-          type="monotone"
-          dataKey="confidence"
-          stroke="var(--health-info)"
-          strokeWidth={2}
-          name="Confidence"
-          dot={{ fill: 'var(--health-info)' }}
-        />
-      </LineChart>
+        {series.map((s) => (
+          <Area
+            key={s.key}
+            type="monotone"
+            dataKey={s.key}
+            stackId="tiers"
+            stroke={s.color}
+            fill={s.color}
+            fillOpacity={0.6}
+            name={s.label}
+            // one day of data gives the area no width: draw the point itself
+            dot={data.length === 1 ? { r: 5, fill: s.color, stroke: s.color } : false}
+          />
+        ))}
+      </AreaChart>
     </ResponsiveContainer>
   )
 }

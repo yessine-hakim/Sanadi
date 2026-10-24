@@ -283,11 +283,11 @@ def _build_alert_content(
     # ── Title ──────────────────────────────────────────────────────────────
     if previous_tier is None:
         if new_tier == "CRITICAL":
-            title = "Diabetes risk classified as CRITICAL"
+            title = "Urgent: risk level CRITICAL"
         elif new_tier == "HIGH":
-            title = "Diabetes risk classified as HIGH"
+            title = "Risk level changed to HIGH"
         else:
-            title = f"Initial risk assessment: {new_tier}"
+            title = f"Risk level changed to {new_tier}"
     elif new_rank > prev_rank:
         title = f"Risk escalated from {previous_tier.upper()} to {new_tier} - new signals confirmed risk"
     elif new_rank < prev_rank:

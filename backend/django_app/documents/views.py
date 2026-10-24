@@ -92,6 +92,13 @@ class MeView(APIView):
         u = request.user
         data = request.data
 
+        # validate before anything is saved: a 400 must leave the user row untouched too
+        if getattr(u, "role", None) == "patient" and data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
+            return Response(
+                {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Handle profile picture upload
         if "profile_picture" in request.FILES:
             try:
@@ -132,11 +139,6 @@ class MeView(APIView):
                 "hba1c_level", "blood_glucose_level", "diabetes_type", "allergies",
                 "blood_glucose_context", "diabetes_diagnosed",
             ]
-            if data.get("blood_glucose_context") not in (None, "", *GlucoseContext.values):
-                return Response(
-                    {"detail": {"blood_glucose_context": [f"Must be one of: {', '.join(GlucoseContext.values)}."]}},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             profile_nullable = {
                 "date_of_birth", "gender", "height_cm", "weight_kg",
                 "hypertension", "heart_disease", "smoking_status",
@@ -165,7 +167,14 @@ class MeView(APIView):
                 }
             except DjangoValidationError as exc:
                 return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
-            if changed & set(glycemic_values):
+            # The one exception to "stamp only on change": a legacy profile (values but no date) re-saved with the
+            # same values gets dated, otherwise its "save them again" prompt could never clear.
+            dates_legacy = (
+                profile.glycemic_values_updated_at is None
+                and any(f in data for f in glycemic_values)
+                and (profile.hba1c_level is not None or profile.blood_glucose_level is not None)
+            )
+            if changed & set(glycemic_values) or dates_legacy:
                 profile.glycemic_values_updated_at = timezone.now()
                 profile_changes.append("glycemic_values_updated_at")
             if profile_changes:
@@ -173,7 +182,7 @@ class MeView(APIView):
                     profile.save(update_fields=profile_changes)
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-                if changed:
+                if changed or dates_legacy:
                     try:  # the profile is already saved: a status error must not turn the request into a 500
                         refresh_glycemic_status(int(u.pk))
                     except Exception:

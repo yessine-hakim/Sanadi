@@ -103,6 +103,7 @@ export type AdaEvidence = {
   on: string
   source: 'profile' | 'lab'
   band: Band
+  dated: boolean
 }
 
 export type AdaNextStepKey =
@@ -133,6 +134,8 @@ export type RiskStratification = {
     screening: { suggested: boolean; reasons: ('age_35_plus' | 'bmi_25_plus_with_risk_factor')[] }
     diagnosed: boolean
     near_cutoff: boolean
+    undated: boolean
+    undated_profile_values: boolean
     next_step_key: AdaNextStepKey
   } | null
   ai: { signals: AiScreeningSignal[] }

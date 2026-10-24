@@ -213,6 +213,7 @@ function ModalityCard({ m }: { m: ScreeningModalitySummary }) {
               )
             })}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Image model output, not a diagnosis.</p>
         </div>
       </CardContent>
     </Card>

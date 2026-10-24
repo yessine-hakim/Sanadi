@@ -58,6 +58,10 @@ class NameRuleTests(SimpleTestCase):
             ("HGPO 0,5 h", None), ("OGTT 0.5h", None), ("HGPO 2,0 h", Kind.OGTT2H),
             ("HGPO T60", None), ("OGTT 1h", None), ("HGPO T30", None), ("OGTT 90", None), ("OGTT 75g", None),
             ("Glucose a jeun", Kind.FPG), ("Glucose 2h", None), ("Glycemie", None),
+            ("OGTT 2 hours", Kind.OGTT2H), ("OGTT 2hr", Kind.OGTT2H), ("OGTT 2-hour", Kind.OGTT2H),
+            ("Glucose 2h 75 g", Kind.OGTT2H), ("Glucose 75 g", None),
+            ("OGTT 2 hr", Kind.OGTT2H), ("OGTT 2-hr", Kind.OGTT2H),
+            ("OGTT 1 hour", None), ("OGTT 12 hours", None), ("OGTT 1-hour", None),
         ]
         for name, kind in cases:
             self.assertEqual(glucose_kind(name), kind, name)
@@ -145,6 +149,55 @@ class GatherTestsTests(InputsBase):
         tests, _ = gather_tests(self.patient.pk, timezone.localdate())
         self.assertEqual([t.value for t in tests], [7.0])
 
+    def test_lab_row_without_observed_at_is_marked_undated(self):
+        def undated(day):
+            row = PatientLabResult.objects.create(
+                patient=self.patient, source_document=self.doc, test_name="HbA1c", value="6.6", numeric_value=6.6, unit="%"
+            )
+            PatientLabResult.objects.filter(pk=row.pk).update(created_at=at(day))  # the same report uploaded on another day
+
+        undated(date(2026, 10, 1))
+        undated(date(2026, 10, 8))
+        self.lab("HbA1c", 6.0, "%", day=date(2026, 10, 15))
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual(
+            sorted((t.on, t.dated) for t in tests),
+            [(date(2026, 10, 1), False), (date(2026, 10, 8), False), (date(2026, 10, 15), True)],
+        )
+        undated_only = [t for t in tests if not t.dated]
+        self.assertEqual(classify(undated_only, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
+
+    def _pipeline_lab(self, doc, value, day=None):
+        """A lab row written the way documents/services/pipeline.py does: an undated report gets doc.created_at."""
+        observed = at(day, 0) if day else doc.created_at
+        return PatientLabResult.objects.create(
+            patient=self.patient, source_document=doc, test_name="HbA1c", value=str(value), numeric_value=value,
+            unit="%", observed_at=observed,
+        )
+
+    def _report(self, uploaded: date):
+        doc = MedicalDocument.objects.create(
+            patient=self.patient, original_filename="l.pdf", mime_type="application/pdf", storage_path="l"
+        )
+        MedicalDocument.objects.filter(pk=doc.pk).update(created_at=at(uploaded))
+        doc.refresh_from_db()
+        return doc
+
+    def test_pipeline_fallback_date_is_undated_so_a_reupload_cannot_confirm(self):
+        for uploaded in (date(2026, 10, 1), date(2026, 10, 8)):
+            self._pipeline_lab(self._report(uploaded), 6.6)  # observed_at == document.created_at
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual([t.dated for t in tests], [False, False])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_UNCONFIRMED)
+
+    def test_a_parsed_report_date_stays_dated_and_two_of_them_confirm(self):
+        doc = self._report(date(2026, 10, 20))
+        self._pipeline_lab(doc, 6.6, day=date(2026, 9, 1))
+        self._pipeline_lab(doc, 6.7, day=date(2026, 10, 1))
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual([t.dated for t in tests], [True, True])
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.DIABETES_CONFIRMED)
+
     def test_unconvertible_lab_is_skipped(self):
         self.lab("Glucose a jeun", 130, "furlongs")
         self.assertEqual(gather_tests(self.patient.pk, TODAY)[0], [])
@@ -224,9 +277,11 @@ class MeterNudgeTests(InputsBase):
 
 
 class ScreeningLineTests(InputsBase):
-    def born(self, age):
-        today = timezone.localdate()
-        return today.replace(year=today.year - age) - timedelta(days=1)
+    def born(self, age, days_younger=0):
+        """Date of birth of someone who turns `age` today (or `days_younger` days later); safe on Feb 29."""
+        today = timezone.now().date()  # the model's age property counts from now().date()
+        day = today.replace(day=28) if (today.month, today.day) == (2, 29) else today
+        return day.replace(year=today.year - age) + timedelta(days=days_younger)
 
     def test_screening_line(self):
         self.assertEqual(screening_line(self.patient.pk), {"suggested": False, "reasons": []})
@@ -251,3 +306,19 @@ class ScreeningLineTests(InputsBase):
             screening_line(self.patient.pk),
             {"suggested": True, "reasons": ["age_35_plus", "bmi_25_plus_with_risk_factor"]},
         )
+
+    def test_age_boundary_is_exactly_35(self):
+        profile = self.profile(date_of_birth=self.born(35))
+        self.assertEqual(screening_line(self.patient.pk), {"suggested": True, "reasons": ["age_35_plus"]})
+        PatientProfile.objects.filter(pk=profile.pk).update(date_of_birth=self.born(35, days_younger=1))
+        self.assertEqual(screening_line(self.patient.pk), {"suggested": False, "reasons": []})
+
+    def test_bmi_boundary_is_exactly_25_and_needs_a_risk_factor(self):
+        profile = self.profile(date_of_birth=self.born(30), height_cm=Decimal("200.0"), weight_kg=Decimal("100.0"))
+        self.assertEqual(screening_line(self.patient.pk), {"suggested": False, "reasons": []})  # BMI 25.0, no risk factor
+        PatientProfile.objects.filter(pk=profile.pk).update(hypertension=True)
+        self.assertEqual(
+            screening_line(self.patient.pk), {"suggested": True, "reasons": ["bmi_25_plus_with_risk_factor"]}
+        )
+        PatientProfile.objects.filter(pk=profile.pk).update(weight_kg=Decimal("99.9"))  # BMI 24.98
+        self.assertEqual(screening_line(self.patient.pk), {"suggested": False, "reasons": []})

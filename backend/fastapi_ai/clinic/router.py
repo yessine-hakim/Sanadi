@@ -232,7 +232,7 @@ def infer_dfu_segmentation(
         area_mm2=float(metrics["ulcer_area_mm2"]),
     )
 
-    # Fusion-friendly score: mirrors sanadi_predictor.DFUSegmentationPredictor.
+    # Fusion-friendly score for the urgency tier.
     # Any detected ulcer (>=0.1% area) starts at 0.5 and scales up with coverage.
     # Sub-threshold detections fall to 0 so the asymmetric filter drops them.
     if ratio >= 0.001:

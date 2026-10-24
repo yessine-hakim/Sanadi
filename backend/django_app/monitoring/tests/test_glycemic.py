@@ -8,8 +8,8 @@ from monitoring.glycemic import Category, Kind, Source
 TODAY = date(2026, 10, 24)
 
 
-def t(kind, value, days_ago=0, source=Source.LAB):
-    return g.Test(kind, value, TODAY - timedelta(days=days_ago), source)
+def t(kind, value, days_ago=0, source=Source.LAB, dated=True):
+    return g.Test(kind, value, TODAY - timedelta(days=days_ago), source, dated)
 
 
 class BandTests(SimpleTestCase):
@@ -62,6 +62,31 @@ class ClassifyTests(SimpleTestCase):
                 self.assertEqual(r.category, category)
                 self.assertEqual(r.discordant, discordant)
 
+    def test_undated_lab_results_never_confirm(self):
+        r = self.run_it([t(Kind.HBA1C, 6.6, dated=False), t(Kind.HBA1C, 6.6, 3, dated=False)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertEqual(len(r.counted), 2)  # they still count for the category
+
+    def test_one_dated_and_one_undated_lab_do_not_confirm(self):
+        r = self.run_it([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130, 3, dated=False)])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+
+    def test_two_dated_labs_still_confirm(self):
+        r = self.run_it([t(Kind.HBA1C, 6.6), t(Kind.FPG, 130, 3), t(Kind.OGTT2H, 120, 1, dated=False)])
+        self.assertEqual(r.category, Category.DIABETES_CONFIRMED)
+
+    def test_a_dated_and_an_undated_result_on_one_date_both_count_in_any_order(self):
+        dated, undated = t(Kind.HBA1C, 5.4), t(Kind.HBA1C, 6.9, dated=False)
+        for tests in ([dated, undated], [undated, dated]):
+            r = self.run_it(tests)
+            self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+            self.assertEqual(set(r.counted), {dated, undated})
+
+    def test_highest_value_wins_within_the_undated_group_too(self):
+        low, high = t(Kind.HBA1C, 6.4, dated=False), t(Kind.HBA1C, 6.6, dated=False)
+        for tests in ([low, high], [high, low]):
+            self.assertEqual(self.run_it(tests).counted, (high,))
+
     def test_profile_never_confirms(self):
         r = self.run_it([t(Kind.HBA1C, 6.6, source=Source.PROFILE), t(Kind.FPG, 130, source=Source.PROFILE)])
         self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
@@ -90,6 +115,20 @@ class ClassifyTests(SimpleTestCase):
     def test_older_profile_value_superseded_by_newer_lab(self):
         profile = t(Kind.HBA1C, 7.2, 20, Source.PROFILE)
         r = self.run_it([profile, t(Kind.HBA1C, 5.4, 10)])
+        self.assertEqual(r.category, Category.NORMAL)
+        self.assertEqual(r.ignored_profile, (profile,))
+
+    def test_undated_lab_never_supersedes_a_profile_value(self):
+        profile = t(Kind.HBA1C, 7.0, 4, Source.PROFILE)
+        undated = t(Kind.HBA1C, 5.4, 2, dated=False)
+        r = self.run_it([profile, undated])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertEqual(r.ignored_profile, ())
+        self.assertCountEqual(r.counted, (profile, undated))
+
+    def test_dated_lab_on_or_after_the_profile_date_still_ignores_it(self):
+        profile = t(Kind.HBA1C, 7.0, 4, Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 5.4, 4)])
         self.assertEqual(r.category, Category.NORMAL)
         self.assertEqual(r.ignored_profile, (profile,))
 

@@ -60,13 +60,70 @@ class RefreshTests(ServiceBase):
         self.assertEqual(
             set(status),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed",
-             "near_cutoff"},
+             "near_cutoff", "undated", "undated_profile_values"},
         )
         self.assertEqual(status["category"], "prediabetes")
         self.assertEqual(
             status["counted"],
-            [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab", "band": "prediabetes"}],
+            [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab", "band": "prediabetes",
+              "dated": True}],
         )
+
+    def test_undated_is_true_only_when_a_counted_result_has_no_test_date(self):
+        self.lab("HbA1c", 6.6, "%", when=timezone.make_aware(datetime(2026, 10, 1, 8)))
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated"])
+        PatientLabResult.objects.create(
+            patient=self.patient, source_document=self.doc, test_name="HbA1c", value="6.7", numeric_value=6.7, unit="%"
+        )
+        status = current_status(self.patient.pk, timezone.localdate())
+        self.assertTrue(status["undated"])
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+
+    def test_flag_true_when_profile_values_have_no_timestamp(self):
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])  # no profile row
+        profile = PatientProfile.objects.create(user=self.patient, hba1c_level=6.0)
+        self.assertTrue(current_status(self.patient.pk, TODAY)["undated_profile_values"])
+        profile.hba1c_level = None
+        profile.blood_glucose_level = 130
+        profile.blood_glucose_context = "random"
+        profile.save()
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])  # random glucose never counts
+        profile.blood_glucose_context = "fasting"
+        profile.save()
+        self.assertTrue(current_status(self.patient.pk, TODAY)["undated_profile_values"])
+
+    def test_flag_false_after_values_are_resaved(self):
+        PatientProfile.objects.create(
+            user=self.patient, hba1c_level=6.0, glycemic_values_updated_at=timezone.make_aware(datetime(2026, 10, 1, 8))
+        )
+        self.assertFalse(current_status(self.patient.pk, TODAY)["undated_profile_values"])
+
+    def test_pipeline_fallback_reuploads_read_as_unconfirmed_and_undated(self):
+        for uploaded in (datetime(2026, 10, 1, 8), datetime(2026, 10, 8, 8)):
+            doc = MedicalDocument.objects.create(
+                patient=self.patient, original_filename="l.pdf", mime_type="application/pdf", storage_path="l"
+            )
+            MedicalDocument.objects.filter(pk=doc.pk).update(created_at=timezone.make_aware(uploaded))
+            doc.refresh_from_db()
+            PatientLabResult.objects.create(
+                patient=self.patient, source_document=doc, test_name="HbA1c", value="6.6", numeric_value=6.6,
+                unit="%", observed_at=doc.created_at,
+            )
+        status = current_status(self.patient.pk, TODAY)
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+        self.assertTrue(status["undated"])
+
+    def test_dated_normal_and_undated_diabetes_on_one_date_is_unconfirmed_and_undated(self):
+        when = timezone.make_aware(datetime(2026, 10, 1, 8))
+        self.lab("HbA1c", 5.4, "%", when=when)
+        row = PatientLabResult.objects.create(
+            patient=self.patient, source_document=self.doc, test_name="HbA1c", value="6.9", numeric_value=6.9, unit="%"
+        )
+        PatientLabResult.objects.filter(pk=row.pk).update(created_at=when)  # undated, so it falls back to the same day
+        status = current_status(self.patient.pk, TODAY)
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+        self.assertTrue(status["undated"])
+        self.assertEqual(sorted(e["dated"] for e in status["counted"]), [False, True])
 
     def test_ignored_profile_entries_carry_their_band(self):
         PatientProfile.objects.create(

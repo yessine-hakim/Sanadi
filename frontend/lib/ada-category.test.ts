@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cardState,
   categoryTheme,
   describeEvidence,
+  evidenceHeadingKey,
+  showsEvidenceBand,
+  showsHba1cOldNote,
   needsFastingContext,
+  needsProfileResave,
   olderThanMonths,
   showsHba1cCaveat,
   showsScreeningLine,
+  showsUndatedNote,
   tierStep,
   type AdaCategory,
 } from './ada-category'
+import en from '../messages/en.json'
+import fr from '../messages/fr.json'
+import ar from '../messages/ar.json'
 
 describe('categoryTheme', () => {
   const cases: [AdaCategory, string][] = [
@@ -30,13 +39,26 @@ describe('describeEvidence', () => {
   it('names the test and uses the band the server computed', () => {
     // the server's rules are the only copy of the ADA cut-offs: no local table recomputes it from the value
     expect(describeEvidence({ kind: 'hba1c', band: 'prediabetes' })).toEqual({
-      kindKey: 'ada.kind.hba1c',
+      kindKey: 'kind.hba1c',
       band: 'prediabetes',
     })
-    expect(describeEvidence({ kind: 'fpg', band: 'normal' }).kindKey).toBe('ada.kind.fpg')
+    expect(describeEvidence({ kind: 'fpg', band: 'normal' }).kindKey).toBe('kind.fpg')
+  })
+  // the card translates kindKey inside `monitoring.ada`; a key that resolves nowhere renders a missing-message fallback
+  it.each([
+    ['en', en],
+    ['fr', fr],
+    ['ar', ar],
+  ])('has a %s message for every evidence kind', (_locale, messages) => {
+    for (const kind of ['hba1c', 'fpg', 'ogtt2h']) {
+      const text = describeEvidence({ kind }).kindKey
+        .split('.')
+        .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages.monitoring.ada)
+      expect(typeof text).toBe('string')
+    }
   })
   it('has no band when the server sent none', () => {
-    expect(describeEvidence({ kind: 'mystery' })).toEqual({ kindKey: 'ada.kind.mystery', band: null })
+    expect(describeEvidence({ kind: 'mystery' })).toEqual({ kindKey: 'kind.mystery', band: null })
   })
 })
 
@@ -95,5 +117,65 @@ describe('tierStep', () => {
   })
   it('treats an unknown tier as the lowest step', () => {
     expect(tierStep('whatever')).toBe(0)
+  })
+})
+
+describe('showsUndatedNote', () => {
+  const categories: AdaCategory[] = [
+    'insufficient',
+    'normal',
+    'prediabetes',
+    'diabetes_unconfirmed',
+    'diabetes_confirmed',
+    'known_diabetes',
+  ]
+  it.each(categories)('with undated results in %s', (category) => {
+    expect(showsUndatedNote({ category, undated: true })).toBe(category === 'diabetes_unconfirmed')
+  })
+  it.each(categories)('without undated results in %s', (category) => {
+    expect(showsUndatedNote({ category, undated: false })).toBe(false)
+  })
+})
+
+describe('needsProfileResave', () => {
+  it('follows the server flag for someone who can edit the profile', () => {
+    expect(needsProfileResave({ undated_profile_values: true }, true)).toBe(true)
+    expect(needsProfileResave({ undated_profile_values: false }, true)).toBe(false)
+  })
+  it('is false for a viewer who cannot edit the profile', () => {
+    expect(needsProfileResave({ undated_profile_values: true }, false)).toBe(false)
+    expect(needsProfileResave({ undated_profile_values: false }, false)).toBe(false)
+  })
+})
+
+describe('cardState', () => {
+  it.each([
+    [true, 'boom', true, 'loading'],
+    [false, 'boom', true, 'error'],
+    [false, null, false, 'empty'],
+    [false, null, true, 'ready'],
+  ] as const)('loading=%s error=%s content=%s is %s', (loading, error, hasContent, expected) => {
+    expect(cardState(loading, error, hasContent)).toBe(expected)
+  })
+})
+
+describe('known diabetes presentation', () => {
+  it('hides the band and uses the latest-values heading only for known_diabetes', () => {
+    expect(showsEvidenceBand('known_diabetes')).toBe(false)
+    expect(evidenceHeadingKey('known_diabetes')).toBe('latestValues')
+    for (const c of ['insufficient', 'normal', 'prediabetes', 'diabetes_unconfirmed', 'diabetes_confirmed'] as const) {
+      expect(showsEvidenceBand(c)).toBe(true)
+      expect(evidenceHeadingKey(c)).toBe('evidence')
+    }
+  })
+})
+
+describe('showsHba1cOldNote', () => {
+  const now = new Date('2026-10-24T12:00:00Z')
+  it('flags only an HbA1c older than 3 months that is not an ignored profile value', () => {
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-06-01' }, false, now)).toBe(true)
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-06-01' }, true, now)).toBe(false)
+    expect(showsHba1cOldNote({ kind: 'hba1c', on: '2026-09-01' }, false, now)).toBe(false)
+    expect(showsHba1cOldNote({ kind: 'fpg', on: '2026-06-01' }, false, now)).toBe(false)
   })
 })

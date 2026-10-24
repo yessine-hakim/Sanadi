@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -8,6 +8,7 @@ from django.test import TestCase
 
 from documents.models import MedicalDocument
 from documents.services.pipeline import extract_document
+from monitoring.glycemic_service import current_status
 from monitoring.models import GlycemicStatus, PatientLabResult
 
 User = get_user_model()
@@ -243,3 +244,84 @@ class PipelineLabResultPersistenceTests(TestCase):
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.processing_status, MedicalDocument.ProcessingStatus.COMPLETED)
         self.assertEqual(PatientLabResult.objects.filter(source_document=self.doc).count(), 1)
+
+    def _upload_hba1c(self, uploaded: datetime, printed_date: str | None, value: str = "6.6") -> MedicalDocument:
+        """Run the real pipeline for a new document uploaded at `uploaded`, with the HbA1c report mocked."""
+        doc = MedicalDocument.objects.create(
+            patient=self.patient, uploaded_by=self.patient, original_filename="l.pdf", mime_type="application/pdf",
+            storage_path="l", processing_status=MedicalDocument.ProcessingStatus.PENDING,
+        )
+        MedicalDocument.objects.filter(pk=doc.pk).update(created_at=uploaded)
+        doc.refresh_from_db()
+        extracted = {"document_type": "lab_report", "labs": [{"name": "HbA1c", "value": value, "unit": "%"}]}
+        if printed_date:
+            extracted["date"] = printed_date
+        response = Mock()
+        response.json.return_value = {
+            "raw_ocr_text": f"HbA1c {value} %", "extracted_json": extracted,
+            "extracted_json_rules": {"document_type": "lab_report"}, "field_evidence": {}, "status": "ok",
+        }
+        response.raise_for_status.return_value = None
+        with patch("documents.services.pipeline.read_medical_file"), patch(
+            "documents.services.pipeline.httpx.Client"
+        ) as client_class:
+            client = Mock()
+            client.__enter__ = Mock(return_value=client)
+            client.__exit__ = Mock(return_value=None)
+            client.post.return_value = response
+            client_class.return_value = client
+            extract_document(doc)
+        return doc
+
+    def test_undated_report_uploaded_repeatedly_is_flagged_and_never_confirms(self) -> None:
+        for day, hour in ((1, 8), (1, 9), (8, 8), (8, 9)):  # twice the same day, then twice a week later
+            self._upload_hba1c(datetime(2026, 10, day, hour, tzinfo=timezone.utc), None)
+        rows = list(PatientLabResult.objects.filter(patient=self.patient))
+        self.assertEqual(len(rows), 2)  # same-day uploads update in place
+        self.assertTrue(all(r.raw_payload.get("date_inferred") is True for r in rows))
+        status = current_status(self.patient.pk, date(2026, 10, 24))
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+        self.assertTrue(status["undated"])
+
+    def test_reprocessing_never_clears_the_inferred_flag(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 1, 8, tzinfo=timezone.utc), None)
+        self._upload_hba1c(datetime(2026, 10, 1, 9, tzinfo=timezone.utc), None, value="6.8")
+        (row,) = PatientLabResult.objects.filter(patient=self.patient)
+        self.assertEqual(row.value, "6.8")
+        self.assertTrue(row.raw_payload["date_inferred"])
+
+    def test_reports_with_a_printed_date_are_not_flagged_and_still_confirm(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), "2026-09-01")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), "2026-10-01")
+        rows = list(PatientLabResult.objects.filter(patient=self.patient))
+        self.assertEqual(len(rows), 2)
+        self.assertFalse(any("date_inferred" in r.raw_payload for r in rows))
+        status = current_status(self.patient.pk, date(2026, 10, 24))
+        self.assertEqual(status["category"], "diabetes_confirmed")
+        self.assertFalse(status["undated"])
+
+    def test_same_day_undated_upload_never_overwrites_a_dated_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 9, 2, 8, tzinfo=timezone.utc), "2026-09-01", value="7.2")
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), "2026-10-20", value="6.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), None, value="7.0")
+        rows = {r.value: r for r in PatientLabResult.objects.filter(patient=self.patient)}
+        self.assertEqual(set(rows), {"7.2", "6.0", "7.0"})
+        self.assertNotIn("date_inferred", rows["6.0"].raw_payload)
+        self.assertTrue(rows["7.0"].raw_payload["date_inferred"])
+        status = current_status(self.patient.pk, date(2026, 10, 24))
+        self.assertEqual(status["category"], "diabetes_unconfirmed")
+
+    def test_same_day_dated_upload_never_overwrites_an_undated_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), None, value="7.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), "2026-10-20", value="6.0")
+        rows = {r.value: r for r in PatientLabResult.objects.filter(patient=self.patient)}
+        self.assertEqual(set(rows), {"7.0", "6.0"})
+        self.assertTrue(rows["7.0"].raw_payload["date_inferred"])
+        self.assertNotIn("date_inferred", rows["6.0"].raw_payload)
+
+    def test_same_day_duplicate_undated_upload_still_updates_the_flagged_row(self) -> None:
+        self._upload_hba1c(datetime(2026, 10, 20, 8, tzinfo=timezone.utc), None, value="7.0")
+        self._upload_hba1c(datetime(2026, 10, 20, 9, tzinfo=timezone.utc), None, value="7.4")
+        (row,) = PatientLabResult.objects.filter(patient=self.patient)
+        self.assertEqual(row.value, "7.4")
+        self.assertTrue(row.raw_payload["date_inferred"])

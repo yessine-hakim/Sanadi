@@ -37,6 +37,17 @@ def test_tabular_model_stays_removed():
     assert find_retired_terms(tracked, REPO) == []
 
 
+def test_dead_fusion_package_and_lightgbm_stay_removed():
+    try:
+        tracked = subprocess.run(
+            ["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True, encoding="utf-8"
+        ).stdout.splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("needs a git checkout (git ls-files)")
+    assert [t for t in tracked if "monitoring/fusion_v11/" in t] == []
+    assert "lightgbm" not in (REPO / "backend/fastapi_ai/pyproject.toml").read_text(encoding="utf-8")
+
+
 def test_scan_flags_a_planted_term(tmp_path):
     (tmp_path / "backend" / "fastapi_ai").mkdir(parents=True)
     (tmp_path / "backend" / "fastapi_ai" / "bad.py").write_text("x = TabularPredictor()\n")

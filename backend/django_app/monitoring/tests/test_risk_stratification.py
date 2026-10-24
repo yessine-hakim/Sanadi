@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -79,7 +80,7 @@ class AdaBlockTests(RiskStratificationBase):
         self.assertEqual(
             set(body["ada"]),
             {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening",
-             "diagnosed", "near_cutoff", "next_step_key"},
+             "diagnosed", "near_cutoff", "undated", "undated_profile_values", "next_step_key"},
         )
 
     def test_ada_block_for_each_category(self):
@@ -178,6 +179,41 @@ class CurrentBlockTests(RiskStratificationBase):
         self.assertEqual(_get(doctor, patient_id=stranger.pk).status_code, 403)
         empty = _get(_verified_doctor()).json()  # unlinked doctor, no patient asked for: nothing in scope
         self.assertEqual((empty["current"], empty["ada"], empty["ai"]), (None, None, {"signals": []}))
+
+
+class ScopeAndRobustnessTests(RiskStratificationBase):
+    def test_previous_and_trend_never_mix_patients(self):
+        doctor = _verified_doctor()
+        other = make_patient()
+        link_doctor(self.patient, doctor)
+        link_doctor(other, doctor)
+        RiskAssessment.objects.create(
+            patient=other, tier="critical", score=0.9, confidence=0.9, assessed_at=timezone.now() - timedelta(hours=1)
+        )
+        self.assess("low", ago_days=3)
+        self.assess("low")  # newest overall; the second newest row in scope belongs to `other`
+        body = _get(doctor).json()
+        self.assertEqual(body["current"]["patient_id"], self.patient.pk)
+        self.assertEqual(body["previous"]["tier"], "low")
+        self.assertEqual(body["trend"], "stable")
+
+    def test_first_assessment_of_a_patient_has_no_previous_even_if_others_exist(self):
+        doctor = _verified_doctor()
+        other = make_patient()
+        link_doctor(self.patient, doctor)
+        link_doctor(other, doctor)
+        RiskAssessment.objects.create(
+            patient=other, tier="critical", score=0.9, confidence=0.9, assessed_at=timezone.now() - timedelta(days=1)
+        )
+        self.assess("low")
+        body = _get(doctor).json()
+        self.assertEqual((body["previous"], body["trend"]), (None, "first"))
+
+    def test_unknown_ada_category_falls_back_to_add_tests(self):
+        with patch("monitoring.views.current_status", return_value={"category": "brand_new", "near_cutoff": False}):
+            res = _get(self.patient)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["ada"]["next_step_key"], "add_tests")
 
 
 class AiBlockTests(RiskStratificationBase):

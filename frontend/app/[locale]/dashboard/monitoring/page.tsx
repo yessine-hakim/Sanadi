@@ -346,7 +346,7 @@ export default function MonitoringPage() {
         </Card>
       ) : (
         <>
-          <AdaCategoryCard data={riskStrat} loading={riskStratLoading} error={riskStratError} />
+          <AdaCategoryCard data={riskStrat} loading={riskStratLoading} error={riskStratError} canEdit={user?.role === 'patient'} />
           <AiScreeningCard data={riskStrat} loading={riskStratLoading} error={riskStratError} />
         </>
       )}

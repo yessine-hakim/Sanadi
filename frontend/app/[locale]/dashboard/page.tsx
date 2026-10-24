@@ -12,6 +12,7 @@ import RoleGuard from '@/components/auth/role-guard'
 import { useAuth } from '@/components/auth-context'
 import { getDashboardOverview, type DashboardOverview } from '@/lib/dashboard-api'
 import { toRelativeMediaUrl } from '@/lib/auth'
+import type { TierSeries } from '@/components/dashboard/health-trend-chart'
 
 const HealthTrendChart = dynamic(() => import('@/components/dashboard/health-trend-chart'), {
   loading: () => (
@@ -38,10 +39,11 @@ export default function Dashboard() {
     return () => { cancelled = true }
   }, [loading, user?.role, t])
 
-  const trendData = useMemo(
-    () => (overview?.trend ?? []).map((p) => ({ date: p.date, riskScore: Math.round(p.risk_score * 100), confidence: Math.round(p.confidence * 100) })),
-    [overview],
-  )
+  const tierSeries: TierSeries[] = [
+    { key: 'low', label: t('tierLow'), color: 'var(--health-success)' },
+    { key: 'high', label: t('tierHigh'), color: 'var(--health-warning)' },
+    { key: 'critical', label: t('tierCritical'), color: 'var(--health-danger)' },
+  ]
 
   const recentPatients = useMemo(
     () => (overview?.recent_patients ?? []).map((p) => ({
@@ -61,7 +63,7 @@ export default function Dashboard() {
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('activePatients')}</CardTitle>
@@ -96,25 +98,27 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t('riskScoreAvg')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{Math.round(overview?.stats.avg_risk_score ?? 0)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('moderateRisk')}</p>
-            </CardContent>
-          </Card>
+          {tierSeries.map((s) => (
+            <Card key={s.key}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">{s.label}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" style={{ color: s.color }}>{overview?.stats.tier_counts?.[s.key] ?? 0}</div>
+                <p className="text-xs text-muted-foreground mt-1">{t('patientsInTier')}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>{t('healthProgression')}</CardTitle>
-              <CardDescription>{t('riskScoresLast30')}</CardDescription>
+              <CardDescription>{t('tiersOverTime')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <HealthTrendChart data={trendData} />
+              <HealthTrendChart data={overview?.trend ?? []} series={tierSeries} />
             </CardContent>
           </Card>
 

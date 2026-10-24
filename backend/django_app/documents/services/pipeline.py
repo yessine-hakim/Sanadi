@@ -146,17 +146,18 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
         return
 
     observed_at = _resolve_observed_at(doc, extracted_json)
+    date_inferred = observed_at is doc.created_at  # no printed date: the upload time stands in for it
     
     # 2. Fetch existing labs for this patient to update vs create
     existing_labs = PatientLabResult.objects.filter(patient=doc.patient)
-    lab_map: dict[tuple[str, str, str], PatientLabResult] = {}
+    lab_map: dict[tuple[str, str, str, bool], PatientLabResult] = {}
     for el in existing_labs:
-        # Key by name, date (as date string), and unit
+        # Key by name, date, unit and whether the date was inferred: dated and undated results never update each other
         obs_date = django_timezone.localtime(el.observed_at).date().isoformat() if el.observed_at else "no-date"
-        key = (el.normalized_name, obs_date, (el.unit or "").lower())
+        key = (el.normalized_name, obs_date, (el.unit or "").lower(), bool((el.raw_payload or {}).get("date_inferred")))
         lab_map[key] = el
 
-    seen_in_current_batch: set[tuple[str, str, str]] = set()
+    seen_in_current_batch: set[tuple[str, str, str, bool]] = set()
 
     for lab in labs:
         if not isinstance(lab, dict):
@@ -173,8 +174,8 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
         unit = lab.get("unit") if isinstance(lab.get("unit"), str) and lab.get("unit").strip() else None
         normalized_name = _normalize_lab_name(test_name)
         obs_date_str = django_timezone.localtime(observed_at).date().isoformat()
-        dedupe_key = (normalized_name, obs_date_str, (unit or "").lower())
-        
+        dedupe_key = (normalized_name, obs_date_str, (unit or "").lower(), date_inferred)
+
         if dedupe_key in seen_in_current_batch:
             continue
         seen_in_current_batch.add(dedupe_key)
@@ -188,7 +189,8 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
             if lab.get("reference_range"):
                 lab_obj.reference_range = lab["reference_range"]
             lab_obj.is_out_of_range = lab.get("is_out_of_range")
-            lab_obj.raw_payload = lab
+            # an inferred date stays flagged; an update never turns a really parsed date into an inferred one
+            lab_obj.raw_payload = {**lab, "date_inferred": True} if (lab_obj.raw_payload or {}).get("date_inferred") else lab
             lab_obj.save()
         else:
             PatientLabResult.objects.create(
@@ -202,7 +204,7 @@ def _persist_patient_lab_results(doc: MedicalDocument, extracted_json: dict) -> 
                 reference_range=lab.get("reference_range"),
                 is_out_of_range=lab.get("is_out_of_range"),
                 observed_at=observed_at,
-                raw_payload=lab,
+                raw_payload={**lab, "date_inferred": True} if date_inferred else lab,
             )
 
     try:

@@ -24,11 +24,12 @@ export function categoryTheme(category: AdaCategory): { tone: Tone; labelKey: st
 }
 
 // The band comes from the server (monitoring/glycemic.py), the one copy of the ADA cut-offs.
+// kindKey is relative to the `monitoring.ada` namespace, as the card translates it there.
 export function describeEvidence(item: { kind: string; band?: Band }): {
   kindKey: string
   band: Band | null
 } {
-  return { kindKey: `ada.kind.${item.kind}`, band: item.band ?? null }
+  return { kindKey: `kind.${item.kind}`, band: item.band ?? null }
 }
 
 /** ADA's caveat that HbA1c misleads in some conditions, shown when the results disagree and one is an HbA1c. */
@@ -36,11 +37,43 @@ export function showsHba1cCaveat(ada: { discordant: boolean; counted: { kind: st
   return ada.discordant && ada.counted.some((item) => item.kind === 'hba1c')
 }
 
+/** Undated results matter only while a diabetes-range result still lacks confirmation: they cannot confirm it. */
+export function showsUndatedNote(ada: { category: AdaCategory; undated: boolean }): boolean {
+  return ada.undated && ada.category === 'diabetes_unconfirmed'
+}
+
+/** Profile HbA1c/glucose saved before values were dated are ignored until the patient saves them again. */
+export function needsProfileResave(ada: { undated_profile_values: boolean }, canEdit: boolean): boolean {
+  return canEdit && ada.undated_profile_values
+}
+
 const SCREENING_CATEGORIES: AdaCategory[] = ['insufficient', 'normal', 'prediabetes']
 
 /** "Ask about screening" makes sense only before any diabetes-range result or diagnosis. */
 export function showsScreeningLine(ada: { category: AdaCategory; screening: { suggested: boolean } }): boolean {
   return ada.screening.suggested && SCREENING_CATEGORIES.includes(ada.category)
+}
+
+export type CardState = 'loading' | 'error' | 'empty' | 'ready'
+
+/** Which body a monitoring card shows: loading wins over an error, an error over an empty card. */
+export function cardState(loading: boolean, error: string | null, hasContent: boolean): CardState {
+  return loading ? 'loading' : error ? 'error' : hasContent ? 'ready' : 'empty'
+}
+
+/** Known diabetes is a diagnosis, not a test result: its values are listed without a normal/prediabetes band. */
+export function showsEvidenceBand(category: AdaCategory): boolean {
+  return category !== 'known_diabetes'
+}
+
+/** Heading key (relative to `monitoring.ada`) above the counted results. */
+export function evidenceHeadingKey(category: AdaCategory): 'latestValues' | 'evidence' {
+  return category === 'known_diabetes' ? 'latestValues' : 'evidence'
+}
+
+/** An HbA1c older than 3 months is flagged, unless it is an ignored (undated) profile value. */
+export function showsHba1cOldNote(item: { kind: string; on: string }, ignored: boolean, now: Date = new Date()): boolean {
+  return item.kind === 'hba1c' && !ignored && olderThanMonths(item.on, 3, now)
 }
 
 export const GLUCOSE_CONTEXTS = ['fasting', 'two_hour_ogtt', 'random', 'unknown'] as const
