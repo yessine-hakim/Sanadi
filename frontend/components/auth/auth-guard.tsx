@@ -1,6 +1,8 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
+import { useRouter } from '@/i18n/navigation'
+import { missingConsent } from '@/lib/consent'
 import { Spinner } from '@/components/ui/spinner'
 import { useAuth } from '@/components/auth-context'
 
@@ -10,6 +12,13 @@ type AuthGuardProps = {
 
 export default function AuthGuard({ children }: AuthGuardProps) {
   const { user, loading } = useAuth()
+  const router = useRouter()
+  const gated = !loading && missingConsent(user)
+
+  // The locale-aware router adds the locale prefix.
+  useEffect(() => {
+    if (gated) router.replace('/consent')
+  }, [gated, router])
 
   if (loading) {
     return (
@@ -19,7 +28,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
     )
   }
 
-  if (!user) {
+  if (!user || gated) {
     // Redirection is handled by AuthProvider's useEffect, 
     // but we return null here to avoid rendering children.
     return null

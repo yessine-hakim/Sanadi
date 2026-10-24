@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, usePathname } from '@/i18n/navigation'
+import { CONSENT_REFUSED_EVENT } from '@/lib/consent'
 import { fetchCurrentSessionUser, AuthUser, getApiUrls } from '@/lib/auth'
 
 interface AuthContextType {
@@ -38,6 +39,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshUser()
+  }, [])
+
+  // An API call refused for missing consent: re-read the user so AuthGuard sends them to /consent.
+  useEffect(() => {
+    window.addEventListener(CONSENT_REFUSED_EVENT, refreshUser)
+    return () => window.removeEventListener(CONSENT_REFUSED_EVENT, refreshUser)
   }, [])
 
   // Basic route protection

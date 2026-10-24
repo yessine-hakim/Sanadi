@@ -25,6 +25,7 @@ export type AuthUser = {
   blood_glucose_level?: number | null
   profile_picture?: string | null
   email?: string
+  consent?: { required_ok: boolean; camera: boolean; voice: boolean; version: string } | null
 }
 
 function resolveClientApiBaseUrl(envValue: string | undefined, _port: number, fallback: string) {
@@ -124,6 +125,7 @@ export async function fetchCurrentSessionUser(): Promise<AuthUser | null> {
       blood_glucose_level: data.blood_glucose_level,
       profile_picture: toRelativeMediaUrl(data.profile_picture),
       email: data.email,
+      consent: data.consent ?? null,
     }
   } catch {
     return null

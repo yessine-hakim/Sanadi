@@ -866,5 +866,22 @@
     "defaultTitle": "Accès restreint",
     "defaultDesc": "Vous n'avez pas la permission de voir cette page.",
     "backToDashboard": "Retour au tableau de bord"
+  },
+  "consent": {
+    "patientTitle": "Votre consentement au traitement par IA",
+    "patientIntro": "Sanadi utilise l'IA pour analyser les données de santé que vous partagez : votre profil et vos mesures de glycémie, les documents médicaux que vous importez, les photos de repas et vos messages lors des séances de thérapie. Les résultats vous aident, vous et votre équipe soignante. Ils ne constituent pas un diagnostic.",
+    "patientPoint1": "Vos données sont conservées par Sanadi et partagées uniquement avec les médecins et les soignants que vous liez.",
+    "patientPoint2": "Les services d'IA traitent vos données uniquement pour produire des résultats pour vous.",
+    "patientPoint3": "Vous pouvez retirer votre consentement à tout moment dans les Paramètres. Les fonctions d'IA s'arrêtent alors.",
+    "cameraLabel": "Autoriser la détection des émotions par caméra pendant les séances de thérapie",
+    "voiceLabel": "Autoriser l'enregistrement vocal et la transcription pendant les séances de thérapie",
+    "agree": "J'accepte",
+    "proTitle": "Conditions professionnelles",
+    "proPoint1": "Les résultats de l'IA dans Sanadi sont une aide à la décision, pas un diagnostic. Le jugement clinique vous appartient.",
+    "proPoint2": "Les données patients que vous consultez sont confidentielles et ne peuvent servir qu'à leur prise en charge.",
+    "proPoint3": "Vos accès aux données des patients sont consignés dans le journal d'audit.",
+    "acknowledge": "J'ai pris connaissance",
+    "version": "Version {version}",
+    "error": "Impossible d'enregistrer votre choix. Veuillez réessayer."
   }
 }

@@ -866,5 +866,22 @@
     "defaultTitle": "Access restricted",
     "defaultDesc": "You don't have permission to view this page.",
     "backToDashboard": "Back to dashboard"
+  },
+  "consent": {
+    "patientTitle": "Your consent to AI processing",
+    "patientIntro": "Sanadi uses AI to analyse the health data you share: your profile and glucose readings, the medical documents you upload, meal photos, and your messages in therapy sessions. The results help you and your care team. They are not a diagnosis.",
+    "patientPoint1": "Your data is stored by Sanadi and shared only with the doctors and caregivers you link.",
+    "patientPoint2": "AI services process your data only to produce results for you.",
+    "patientPoint3": "You can withdraw consent at any time in Settings. AI features then stop.",
+    "cameraLabel": "Allow camera-based emotion detection in therapy sessions",
+    "voiceLabel": "Allow voice recording and transcription in therapy sessions",
+    "agree": "I agree",
+    "proTitle": "Professional terms",
+    "proPoint1": "AI output in Sanadi is decision support, not a diagnosis. Clinical judgement stays with you.",
+    "proPoint2": "Patient data you see is confidential and may be used only for their care.",
+    "proPoint3": "Your access to patient data is recorded in the audit log.",
+    "acknowledge": "I acknowledge",
+    "version": "Version {version}",
+    "error": "Could not save your choice. Please try again."
   }
 }
