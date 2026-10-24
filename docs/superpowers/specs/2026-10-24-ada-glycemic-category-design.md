@@ -70,7 +70,7 @@ Next step by category (plain language, no medical advice beyond what ADA states)
 | Diabetes range, needs confirmation | Repeat the test above the cut-off (a different test or a repeat) soon, and see your clinician. If the tests disagree, say so. |
 | Diabetes (confirmed) | See your clinician for diagnosis and care planning. |
 
-For results near the threshold ADA advises repeating in 3 to 6 months; the card uses that wording when a single value is within 5% of its cut-off. This is the builder's choice of wording only.
+For results near the threshold ADA advises repeating in 3 to 6 months; the card uses that wording when a single value sits in the top of the prediabetes band: HbA1c 6.2-6.4, FPG 120-125, OGTT2H 190-199. This is the builder's choice of wording only.
 
 ### Already-diagnosed patients (author's call, not yet confirmed by the owner)
 

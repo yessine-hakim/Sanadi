@@ -58,6 +58,9 @@ class NameRuleTests(SimpleTestCase):
             ("HGPO 0,5 h", None), ("OGTT 0.5h", None), ("HGPO 2,0 h", Kind.OGTT2H),
             ("HGPO T60", None), ("OGTT 1h", None), ("HGPO T30", None), ("OGTT 90", None), ("OGTT 75g", None),
             ("Glucose a jeun", Kind.FPG), ("Glucose 2h", None), ("Glycemie", None),
+            ("OGTT 2 hours", Kind.OGTT2H), ("OGTT 2hr", Kind.OGTT2H), ("OGTT 2-hour", Kind.OGTT2H),
+            ("Glucose 2h 75 g", Kind.OGTT2H), ("Glucose 75 g", None), ("Glucose 2h", None),
+            ("OGTT 1 hour", None), ("OGTT 12 hours", None), ("OGTT 1-hour", None),
         ]
         for name, kind in cases:
             self.assertEqual(glucose_kind(name), kind, name)

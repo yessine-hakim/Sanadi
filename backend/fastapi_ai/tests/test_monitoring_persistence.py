@@ -48,3 +48,11 @@ def test_fallback_alert_has_no_percentage_of_diabetes(tier, previous):
     for text in (title, message):
         assert "%" not in text
         assert "P(diabetes)" not in text
+
+
+@pytest.mark.parametrize(
+    "tier,title",
+    [("CRITICAL", "Urgent: risk level CRITICAL"), ("HIGH", "Risk level changed to HIGH"), ("LOW", "Risk level changed to LOW")],
+)
+def test_first_alert_title_is_neutral_urgency_wording(tier, title):
+    assert _build_alert_content(tier, None, {"category": "normal", "features": {}})[0] == title

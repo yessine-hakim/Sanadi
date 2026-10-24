@@ -28,8 +28,9 @@ def is_fasting_name(test_name: str) -> bool:
 
 
 OGTT_WORDS = {"ogtt", "hgpo", "75g"}
-TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg"}
-TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures")}
+OGTT_PAIRS = {("75", "g")}
+TWO_HOUR_WORDS = {"2h", "120", "t120", "120min", "2hpg", "2hr"}
+TWO_HOUR_PAIRS = {("2", "h"), ("2", "heures"), ("2", "hour"), ("2", "hours"), ("2", "hr")}
 TWO_HOUR_TRIPLES = {("2", "0", "h")}  # "2,0 h"
 # never a bare "0": "0,5 h" (the 30-minute point) tokenizes as 0, 5, h
 BASELINE_WORDS = {"t0", "0min"}
@@ -40,9 +41,9 @@ def glucose_kind(test_name: str) -> Kind | None:
     """The ADA test a lab glucose name stands for; None for a random glucose or an OGTT point ADA does not use."""
     t = _tokens(test_name)
     words = set(t)
-    if not words & OGTT_WORDS:
-        return Kind.FPG if is_fasting_name(test_name) else None
     pairs = set(zip(t, t[1:]))
+    if not words & OGTT_WORDS and not OGTT_PAIRS & pairs:
+        return Kind.FPG if is_fasting_name(test_name) else None
     if words & TWO_HOUR_WORDS or TWO_HOUR_PAIRS & pairs or TWO_HOUR_TRIPLES & set(zip(t, t[1:], t[2:])):
         return Kind.OGTT2H
     # the OGTT baseline is a fasting sample; T30, T60, 1 h or 90 min are not ADA criteria
