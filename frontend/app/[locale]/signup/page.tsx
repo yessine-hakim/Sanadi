@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { getApiUrls } from '@/lib/auth'
+import { GLUCOSE_CONTEXTS, needsFastingContext } from '@/lib/ada-category'
 import { useTheme } from '@/app/providers'
 import { cn } from '@/lib/utils'
 import LanguageSwitcher from '@/components/layout/language-switcher'
@@ -45,6 +46,8 @@ export default function SignupPage() {
     smoking_status: '',
     hba1c_level: '',
     blood_glucose_level: '',
+    blood_glucose_context: 'unknown',
+    diabetes_diagnosed: false,
     diabetes_type: '',
   })
 
@@ -99,6 +102,8 @@ export default function SignupPage() {
           smoking_status: form.smoking_status || null,
           hba1c_level: form.hba1c_level ? parseFloat(form.hba1c_level) : null,
           blood_glucose_level: form.blood_glucose_level ? parseInt(form.blood_glucose_level, 10) : null,
+          blood_glucose_context: form.blood_glucose_context,
+          diabetes_diagnosed: form.diabetes_diagnosed,
           ...(form.diabetes_type ? { diabetes_type: form.diabetes_type } : {}),
         }),
       }
@@ -411,6 +416,23 @@ export default function SignupPage() {
                       <Label htmlFor="glucose" className="text-sm font-medium">{t('bloodGlucose')}</Label>
                       <Input id="glucose" type="number" min="50" max="500" placeholder="100" className="h-11 bg-background/60" value={form.blood_glucose_level} onChange={(e) => updateField('blood_glucose_level', e.target.value)} />
                     </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="glucose_context" className="text-sm font-medium">{tc('glucoseContext.label')}</Label>
+                    <select id="glucose_context" className="flex h-11 w-full rounded-md border bg-background/60 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={form.blood_glucose_context} onChange={(e) => updateField('blood_glucose_context', e.target.value)}>
+                      {GLUCOSE_CONTEXTS.map((c) => (
+                        <option key={c} value={c}>{tc(`glucoseContext.${c}`)}</option>
+                      ))}
+                    </select>
+                    {needsFastingContext({ blood_glucose_level: form.blood_glucose_level ? Number(form.blood_glucose_level) : null, blood_glucose_context: form.blood_glucose_context }) ? (
+                      <p className="text-xs text-muted-foreground">{tc('glucoseContext.hint')}</p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5">
+                    <Checkbox id="diabetes_diagnosed" checked={form.diabetes_diagnosed} onCheckedChange={(v) => updateField('diabetes_diagnosed', v as boolean)} />
+                    <Label htmlFor="diabetes_diagnosed" className="cursor-pointer text-sm font-medium">{tc('glucoseContext.diagnosed')}</Label>
                   </div>
 
                   <div className="space-y-2">

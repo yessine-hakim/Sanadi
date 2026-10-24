@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useAuth } from '@/components/auth-context'
 import { updateUserProfile, uploadProfilePicture } from '@/lib/auth'
+import { GLUCOSE_CONTEXTS, needsFastingContext } from '@/lib/ada-category'
+import { Checkbox } from '@/components/ui/checkbox'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, Camera, Heart, Activity, Mail, Calendar, Syringe } from 'lucide-react'
@@ -22,6 +24,7 @@ const DIABETES_TYPE_OPTIONS = ['Type 1', 'Type 2', 'Gestational', 'Prediabetes']
 
 export default function ProfilePage() {
   const t = useTranslations('profile')
+  const tc = useTranslations('common')
   const { user, refreshUser } = useAuth()
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
@@ -37,6 +40,8 @@ export default function ProfilePage() {
     heart_disease: false,
     hba1c_level: '',
     blood_glucose_level: '',
+    blood_glucose_context: 'unknown',
+    diabetes_diagnosed: false,
     diabetes_type: 'Type 2',
   })
 
@@ -55,6 +60,8 @@ export default function ProfilePage() {
         heart_disease: !!user.heart_disease,
         hba1c_level: user.hba1c_level?.toString() || '',
         blood_glucose_level: user.blood_glucose_level?.toString() || '',
+        blood_glucose_context: user.blood_glucose_context || 'unknown',
+        diabetes_diagnosed: !!user.diabetes_diagnosed,
         diabetes_type:
           user.role === 'patient'
             ? (user.diabetes_type && DIABETES_TYPE_OPTIONS.includes(user.diabetes_type as (typeof DIABETES_TYPE_OPTIONS)[number])
@@ -369,6 +376,39 @@ export default function ProfilePage() {
                           value={formData.blood_glucose_level}
                           onChange={(e) => setFormData({ ...formData, blood_glucose_level: e.target.value })}
                         />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="glucose_context_p">{tc('glucoseContext.label')}</Label>
+                        <Select
+                          value={formData.blood_glucose_context}
+                          onValueChange={(v) => setFormData({ ...formData, blood_glucose_context: v })}
+                        >
+                          <SelectTrigger id="glucose_context_p">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {GLUCOSE_CONTEXTS.map((c) => (
+                              <SelectItem key={c} value={c}>{tc(`glucoseContext.${c}`)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {needsFastingContext({
+                          blood_glucose_level: formData.blood_glucose_level ? Number(formData.blood_glucose_level) : null,
+                          blood_glucose_context: formData.blood_glucose_context,
+                        }) ? (
+                          <p className="text-xs text-muted-foreground">{tc('glucoseContext.hint')}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-2.5 self-end rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5">
+                        <Checkbox
+                          id="diabetes_diagnosed_p"
+                          checked={formData.diabetes_diagnosed}
+                          onCheckedChange={(v) => setFormData({ ...formData, diabetes_diagnosed: v === true })}
+                        />
+                        <Label htmlFor="diabetes_diagnosed_p" className="cursor-pointer text-sm font-medium">{tc('glucoseContext.diagnosed')}</Label>
                       </div>
                     </div>
 

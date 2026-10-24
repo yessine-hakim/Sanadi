@@ -1,0 +1,59 @@
+export type AdaCategory =
+  | 'insufficient'
+  | 'normal'
+  | 'prediabetes'
+  | 'diabetes_unconfirmed'
+  | 'diabetes_confirmed'
+  | 'known_diabetes'
+
+export type Tone = 'success' | 'warning' | 'danger' | 'muted'
+export type Band = 'normal' | 'prediabetes' | 'diabetes'
+
+const TONE: Record<AdaCategory, Tone> = {
+  insufficient: 'muted',
+  normal: 'success',
+  prediabetes: 'warning',
+  diabetes_unconfirmed: 'danger',
+  diabetes_confirmed: 'danger',
+  known_diabetes: 'danger',
+}
+
+// Message keys are relative to the `monitoring` namespace.
+export function categoryTheme(category: AdaCategory): { tone: Tone; labelKey: string } {
+  return { tone: TONE[category], labelKey: `ada.category.${category}` }
+}
+
+// ADA cut-offs: [lowest prediabetes value, lowest diabetes value].
+const CUTOFFS: Record<string, [number, number]> = {
+  hba1c: [5.7, 6.5],
+  fpg: [100, 126],
+  ogtt2h: [140, 200],
+}
+
+export function describeEvidence(item: { kind: string; value: number }): {
+  kindKey: string
+  band: Band | null
+} {
+  const kindKey = `ada.kind.${item.kind}`
+  const cut = CUTOFFS[item.kind]
+  if (!cut) return { kindKey, band: null }
+  return { kindKey, band: item.value >= cut[1] ? 'diabetes' : item.value >= cut[0] ? 'prediabetes' : 'normal' }
+}
+
+export const GLUCOSE_CONTEXTS = ['fasting', 'two_hour_ogtt', 'random', 'unknown'] as const
+
+export function needsFastingContext(profile: {
+  blood_glucose_level?: number | null
+  blood_glucose_context?: string | null
+}): boolean {
+  return profile.blood_glucose_level != null && profile.blood_glucose_context === 'unknown'
+}
+
+/** True when a YYYY-MM-DD date is more than `months` calendar months before `now`. */
+export function olderThanMonths(on: string, months: number, now: Date = new Date()): boolean {
+  const d = new Date(`${on}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return false
+  const limit = new Date(now)
+  limit.setUTCMonth(limit.getUTCMonth() - months)
+  return d < limit
+}

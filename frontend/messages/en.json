@@ -30,7 +30,16 @@
     "actions": "Actions",
     "today": "Today",
     "tomorrow": "Tomorrow",
-    "inDays": "In {count} days"
+    "inDays": "In {count} days",
+    "glucoseContext": {
+      "label": "Glucose reading type",
+      "fasting": "Fasting",
+      "two_hour_ogtt": "2 hours after a glucose drink (OGTT)",
+      "random": "Random (not fasting)",
+      "unknown": "I am not sure",
+      "hint": "Say whether this was a fasting reading so it can be counted.",
+      "diagnosed": "A clinician has diagnosed me with diabetes"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -394,6 +403,67 @@
         "above": "Above general target",
         "below": "Below general target"
       }
+    },
+    "ada": {
+      "title": "Diabetes category (ADA criteria)",
+      "subtitle": "Based on your HbA1c, fasting glucose and 2-hour glucose test results.",
+      "empty": "No category yet. Add an HbA1c or fasting glucose to your profile, or upload a lab report.",
+      "evidence": "Results counted",
+      "latestValues": "Latest values (for monitoring)",
+      "ignoredProfile": "Set aside because a lab result of the same date or later exists:",
+      "discordant": "Your results disagree. Repeat the test that is above the cut-off to confirm.",
+      "nextStep": "Next step",
+      "meterNudge": "Your fasting meter readings are high. Get a laboratory fasting glucose test.",
+      "screeningLine": "Consider asking your clinician about a diabetes blood test, because:",
+      "screeningReason": {
+        "age_35_plus": "you are 35 or older",
+        "bmi_25_plus_with_risk_factor": "your BMI is 25 or higher and you have a risk factor"
+      },
+      "hba1cOld": "This HbA1c is more than 3 months old; a new test may be needed.",
+      "disclaimer": "Screening aid, not a diagnosis: a clinician confirms the result.",
+      "override": "Clinical override active",
+      "category": {
+        "insufficient": "Not enough results",
+        "normal": "Normal",
+        "prediabetes": "Prediabetes range",
+        "diabetes_unconfirmed": "Diabetes range, not yet confirmed",
+        "diabetes_confirmed": "Diabetes range, confirmed by two tests",
+        "known_diabetes": "Known diabetes"
+      },
+      "kind": {
+        "hba1c": "HbA1c",
+        "fpg": "Fasting plasma glucose",
+        "ogtt2h": "2-hour glucose (OGTT)"
+      },
+      "source": {
+        "profile": "entered by you",
+        "lab": "lab report"
+      },
+      "band": {
+        "normal": "normal range",
+        "prediabetes": "prediabetes range",
+        "diabetes": "diabetes range"
+      },
+      "trend": {
+        "first": "First assessment",
+        "worsening": "Worsening",
+        "improving": "Improving",
+        "stable": "Stable"
+      },
+      "nextSteps": {
+        "add_tests": "Add an HbA1c, fasting glucose or 2-hour glucose result to get a category.",
+        "retest_3_years": "Results are normal. Repeat testing at least every 3 years.",
+        "retest_yearly": "Repeat testing every year and discuss prevention with your clinician.",
+        "repeat_and_see_clinician": "Repeat the test above the cut-off and see your clinician.",
+        "see_clinician": "See your clinician to review the results and plan care.",
+        "known_diabetes": "Keep monitoring your values and follow your care plan."
+      }
+    },
+    "aiScreening": {
+      "title": "AI image screening",
+      "subtitle": "Each screening is shown on its own.",
+      "empty": "No AI image screening yet.",
+      "note": "These image screenings do not change your ADA category."
     }
   },
   "screening": {

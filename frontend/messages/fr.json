@@ -30,7 +30,16 @@
     "actions": "Actions",
     "today": "Aujourd'hui",
     "tomorrow": "Demain",
-    "inDays": "Dans {count} jours"
+    "inDays": "Dans {count} jours",
+    "glucoseContext": {
+      "label": "Type de mesure de glycémie",
+      "fasting": "À jeun",
+      "two_hour_ogtt": "2 heures après une charge en glucose (HGPO)",
+      "random": "Au hasard (non à jeun)",
+      "unknown": "Je ne sais pas",
+      "hint": "Indiquez s’il s’agit d’une mesure à jeun pour qu’elle soit prise en compte.",
+      "diagnosed": "Un médecin m’a diagnostiqué un diabète"
+    }
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -394,6 +403,67 @@
         "above": "Au-dessus de la cible générale",
         "below": "En dessous de la cible générale"
       }
+    },
+    "ada": {
+      "title": "Catégorie de diabète (critères ADA)",
+      "subtitle": "Selon vos résultats d’HbA1c, de glycémie à jeun et de glycémie à 2 heures.",
+      "empty": "Pas encore de catégorie. Ajoutez une HbA1c ou une glycémie à jeun à votre profil, ou téléversez un bilan de laboratoire.",
+      "evidence": "Résultats pris en compte",
+      "latestValues": "Dernières valeurs (pour le suivi)",
+      "ignoredProfile": "Mises de côté car un résultat de laboratoire de la même date ou plus récent existe :",
+      "discordant": "Vos résultats ne concordent pas. Répétez l’examen dont la valeur dépasse le seuil pour confirmer.",
+      "nextStep": "Prochaine étape",
+      "meterNudge": "Vos mesures à jeun au lecteur sont élevées. Faites doser la glycémie à jeun en laboratoire.",
+      "screeningLine": "Pensez à demander à votre médecin une prise de sang de dépistage du diabète, car :",
+      "screeningReason": {
+        "age_35_plus": "vous avez 35 ans ou plus",
+        "bmi_25_plus_with_risk_factor": "votre IMC est de 25 ou plus et vous avez un facteur de risque"
+      },
+      "hba1cOld": "Cette HbA1c date de plus de 3 mois ; un nouvel examen peut être nécessaire.",
+      "disclaimer": "Outil de dépistage, pas un diagnostic : un médecin confirme le résultat.",
+      "override": "Décision clinique en vigueur",
+      "category": {
+        "insufficient": "Résultats insuffisants",
+        "normal": "Normal",
+        "prediabetes": "Zone de prédiabète",
+        "diabetes_unconfirmed": "Zone de diabète, non encore confirmée",
+        "diabetes_confirmed": "Zone de diabète, confirmée par deux examens",
+        "known_diabetes": "Diabète connu"
+      },
+      "kind": {
+        "hba1c": "HbA1c",
+        "fpg": "Glycémie à jeun",
+        "ogtt2h": "Glycémie à 2 heures (HGPO)"
+      },
+      "source": {
+        "profile": "saisi par vous",
+        "lab": "bilan de laboratoire"
+      },
+      "band": {
+        "normal": "zone normale",
+        "prediabetes": "zone de prédiabète",
+        "diabetes": "zone de diabète"
+      },
+      "trend": {
+        "first": "Première évaluation",
+        "worsening": "En aggravation",
+        "improving": "En amélioration",
+        "stable": "Stable"
+      },
+      "nextSteps": {
+        "add_tests": "Ajoutez un résultat d’HbA1c, de glycémie à jeun ou de glycémie à 2 heures pour obtenir une catégorie.",
+        "retest_3_years": "Les résultats sont normaux. Refaites un dépistage au moins tous les 3 ans.",
+        "retest_yearly": "Refaites un dépistage chaque année et parlez de prévention avec votre médecin.",
+        "repeat_and_see_clinician": "Répétez l’examen dont la valeur dépasse le seuil et consultez votre médecin.",
+        "see_clinician": "Consultez votre médecin pour analyser les résultats et planifier la prise en charge.",
+        "known_diabetes": "Continuez à suivre vos valeurs et respectez votre plan de soins."
+      }
+    },
+    "aiScreening": {
+      "title": "Dépistage par imagerie IA",
+      "subtitle": "Chaque dépistage est présenté séparément.",
+      "empty": "Aucun dépistage par imagerie IA pour le moment.",
+      "note": "Ces dépistages par imagerie ne modifient pas votre catégorie ADA."
     }
   },
   "screening": {

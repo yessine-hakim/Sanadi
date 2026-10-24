@@ -316,7 +316,8 @@ export function DiseaseProgressionTracker({
               {TIER_LABEL[last.tier] ?? last.tier.toUpperCase()}
             </Badge>
             Score {(last.score * 100).toFixed(1)}% · Confidence {(last.confidence * 100).toFixed(0)}% ·{' '}
-            {last.n_models_used} {last.n_models_used === 1 ? 'signal' : 'signals'} · {last.relative_time}
+            {last.n_models_used > 0 ? `${last.n_models_used} ${last.n_models_used === 1 ? 'signal' : 'signals'} · ` : ''}
+            {last.relative_time}
           </p>
         </div>
       </CardContent>
