@@ -269,7 +269,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run fusion v11 WITHOUT persisting (for debugging) */
+        /** Derive the tier WITHOUT persisting (for debugging) */
         get: operations["preview_tier_for_patient_monitoring_internal_preview_tier__patient_id__get"];
         put?: never;
         post?: never;
@@ -288,7 +288,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run fusion v11 + persist RiskAssessment + HealthAlert (internal) */
+        /** Derive the tier from the ADA category + persist RiskAssessment + HealthAlert (internal) */
         post: operations["refresh_tier_for_patient_monitoring_internal_refresh_tier__patient_id__post"];
         delete?: never;
         options?: never;
