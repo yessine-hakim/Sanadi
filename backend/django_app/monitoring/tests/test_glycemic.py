@@ -118,6 +118,20 @@ class ClassifyTests(SimpleTestCase):
         self.assertEqual(r.category, Category.NORMAL)
         self.assertEqual(r.ignored_profile, (profile,))
 
+    def test_undated_lab_never_supersedes_a_profile_value(self):
+        profile = t(Kind.HBA1C, 7.0, 4, Source.PROFILE)
+        undated = t(Kind.HBA1C, 5.4, 2, dated=False)
+        r = self.run_it([profile, undated])
+        self.assertEqual(r.category, Category.DIABETES_UNCONFIRMED)
+        self.assertEqual(r.ignored_profile, ())
+        self.assertCountEqual(r.counted, (profile, undated))
+
+    def test_dated_lab_on_or_after_the_profile_date_still_ignores_it(self):
+        profile = t(Kind.HBA1C, 7.0, 4, Source.PROFILE)
+        r = self.run_it([profile, t(Kind.HBA1C, 5.4, 4)])
+        self.assertEqual(r.category, Category.NORMAL)
+        self.assertEqual(r.ignored_profile, (profile,))
+
     def test_same_date_highest_value_wins_in_any_order(self):
         for source in (Source.LAB, Source.PROFILE):
             low, high = t(Kind.HBA1C, 6.4, source=source), t(Kind.HBA1C, 6.6, source=source)

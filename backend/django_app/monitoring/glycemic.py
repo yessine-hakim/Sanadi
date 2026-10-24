@@ -80,9 +80,9 @@ def classify(tests: Sequence[Test], *, diagnosed: bool, today: date) -> Result:
     recent = [x for x in tests if x.on >= cutoff]
     lab_latest: dict[Kind, date] = {}
     for x in recent:
-        if x.source == Source.LAB:
+        if x.source == Source.LAB and x.dated:  # an undated result carries only the upload date
             lab_latest[x.kind] = max(x.on, lab_latest.get(x.kind, x.on))
-    # A profile value is superseded only by a lab result of the same kind dated on or after it.
+    # A profile value is superseded only by a dated lab result of the same kind on or after it.
     ignored = tuple(x for x in recent if x.source == Source.PROFILE and lab_latest.get(x.kind, date.min) >= x.on)
     # The highest value wins when a kind has several on the same date, so input order never matters. Dated and undated
     # results are separate groups: an undated upload date must not hide a dated result, nor the other way round.
