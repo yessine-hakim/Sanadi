@@ -258,8 +258,6 @@ def transcribe(audio: bytes, *, filename: str, language: str | None, user_id: in
         kwargs["language"] = language
     resp = _with_retry(_client().audio.transcriptions.create, **kwargs)
     usage = getattr(resp, "usage", None)
-    # shortcut: whisper bills per minute and reports no tokens, so those calls meter as 0 and never reach the
-    # daily token cap; upgrade to a duration-based cap when speech spend matters.
     _meter(user_id=user_id, feature=feature, tier="transcribe", deployment=deployment,
            prompt_tokens=getattr(usage, "input_tokens", 0) or 0, completion_tokens=getattr(usage, "output_tokens", 0) or 0)
     return (resp.text or "").strip()

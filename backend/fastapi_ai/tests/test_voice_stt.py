@@ -1,4 +1,4 @@
-"""Voice input: speech-to-text goes through the Azure gateway; errors map to the gateway's statuses."""
+"""Voice input: speech-to-text goes through the LLM gateway (Gemini 3.5 Transcribe behind the proxy); errors map to the gateway's statuses."""
 
 import pytest
 from fastapi import FastAPI
@@ -14,18 +14,34 @@ from psychology.router import router
 
 @pytest.mark.parametrize(
     "hint, expected",
-    [(None, None), ("", None), ("darija", "ar"), ("mixed", None), ("FR", "fr"), ("ar", "ar"), ("xx", None)],
+    [(None, None), ("", None), ("darija", None), ("mixed", None), ("FR", "fr"), ("ar", "ar"), ("xx", None)],
 )
-def test_whisper_language_hint(hint, expected):
-    assert voice_service._whisper_language(hint) == expected
+def test_stt_language_hint(hint, expected):
+    assert voice_service._stt_language(hint) == expected
 
 
 def test_transcribe_audio_bytes_goes_through_the_gateway(monkeypatch):
     calls = []
     monkeypatch.setattr(llm, "transcribe", lambda audio, **kw: calls.append((audio, kw)) or "salam")
     text, lang = voice_service.transcribe_audio_bytes(b"x", filename="a.webm", language_hint="darija", user_id=7)
-    assert (text, lang) == ("salam", "ar")
-    assert calls == [(b"x", {"filename": "a.webm", "language": "ar", "user_id": 7, "feature": "psychology.voice_stt"})]
+    assert (text, lang) == ("salam", "darija")
+    assert calls == [(b"x", {"filename": "a.webm", "language": None, "user_id": 7, "feature": "psychology.voice_stt"})]
+
+
+@pytest.mark.parametrize(
+    "sent, forwarded",
+    [
+        ("dictation.mp4", "dictation.m4a"),
+        ("clip.MP4", "clip.m4a"),
+        ("recording.webm", "recording.webm"),
+        ("mp4-notes.webm", "mp4-notes.webm"),
+    ],
+)
+def test_mp4_uploads_are_sent_as_m4a(monkeypatch, sent, forwarded):
+    seen = {}
+    monkeypatch.setattr(llm, "transcribe", lambda audio, **kw: seen.update(kw) or "ok")
+    voice_service.transcribe_audio_bytes(b"x", filename=sent)
+    assert seen["filename"] == forwarded
 
 
 @pytest.fixture
