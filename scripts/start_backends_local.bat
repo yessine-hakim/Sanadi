@@ -22,7 +22,7 @@ if not "%SYNC_ERR%"=="0" goto :fail
 
 set "PY=%ROOT%\backend\.venv\Scripts\python.exe"
 
-docker compose up -d --wait db litellm
+docker compose up -d --wait db litellm redis
 if errorlevel 1 goto :fail
 
 echo [2/3] Running Django migrations...
@@ -30,14 +30,17 @@ echo [2/3] Running Django migrations...
 "%PY%" backend\django_app\manage.py migrate
 if errorlevel 1 goto :fail
 
-echo [3/3] Starting Django and FastAPI in separate windows...
+echo [3/3] Starting Django, FastAPI, Celery worker and beat in separate windows...
 start "Sanadi Django" /D "%ROOT%" "%PY%" backend\django_app\manage.py runserver 0.0.0.0:8000
 start "Sanadi FastAPI" /D "%ROOT%" "%PY%" -m uvicorn --app-dir backend/fastapi_ai main:app --host 0.0.0.0 --port 8001 --reload
+start "Sanadi Celery worker" /D "%ROOT%\backend\django_app" "%PY%" -m celery -A core worker --pool=solo --loglevel=info
+start "Sanadi Celery beat" /D "%ROOT%\backend\django_app" "%PY%" -m celery -A core beat --loglevel=info
 
 echo Backends started:
 echo - Django: http://localhost:8000
 echo - FastAPI: http://localhost:8001
 echo - FastAPI Docs: http://localhost:8001/docs
+echo - Celery worker and beat (Redis broker)
 exit /b 0
 
 :fail

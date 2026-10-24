@@ -25,3 +25,6 @@ backend/litellm.env
 backend/.env.demo
 backend/jwt-private.env
 backend/jwt-private.env.demo
+
+# Celery beat schedule (local)
+backend/django_app/celerybeat-schedule*
