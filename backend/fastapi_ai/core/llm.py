@@ -159,7 +159,7 @@ def _build_request(
 def _result(resp: Any, deployment: str) -> ChatResult:
     usage = resp.usage
     choice = resp.choices[0]
-    if choice.message.content is None:
+    if not choice.message.content:
         logger.warning("Model returned no content (finish_reason=%s)", getattr(choice, "finish_reason", None))
     return ChatResult(
         text=choice.message.content or "",

@@ -54,7 +54,7 @@ def _extract_json(raw: str) -> dict:
     return json.loads(raw[start : end + 1])
 
 
-def _call(prompt: str, *, user_id: int | None, max_tokens: int = 4000) -> dict:
+def _call(prompt: str, *, user_id: int | None, max_tokens: int = 12000) -> dict:
     resp = llm.chat(
         "large",
         [{"role": "user", "content": prompt}],
@@ -313,7 +313,7 @@ def generate_weekly_wellness_plan(req: WeeklyWellnessPlanRequest) -> dict:
     target_days = [req.day_index] if req.day_index is not None else list(range(7))
 
     # Stage 1 — exercise schedule (full week or single day)
-    exercise_data = _call(_exercise_prompt(req, target_days), user_id=user_id, max_tokens=4000)
+    exercise_data = _call(_exercise_prompt(req, target_days), user_id=user_id, max_tokens=12000)
 
     # Stage 2 — meals split into chunks of ≤4 days to stay within token limits
     chunk_size  = 4
@@ -324,7 +324,7 @@ def generate_weekly_wellness_plan(req: WeeklyWellnessPlanRequest) -> dict:
         chunk_data = _call(
             _meal_prompt(req, ex_days, chunk_days),
             user_id=user_id,
-            max_tokens=5000,
+            max_tokens=12000,
         )
         meal_chunks.append(chunk_data)
 
