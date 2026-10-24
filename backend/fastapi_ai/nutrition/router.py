@@ -6,6 +6,7 @@ import threading
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException
 from core.llm import AIQuotaExceeded, AIUnavailable
+from core.consent import assert_consent
 from core.patient_access import claim_user_id
 from core.rbac import require_roles
 from core.uploads import read_upload
@@ -43,6 +44,7 @@ def analyse_meal(
     """
     Analyzes a food photo and returns a personalized diabetes nutrition report.
     """
+    assert_consent(claims)
     # 1. Validate Profile
     try:
         profil_dict = json.loads(profil)

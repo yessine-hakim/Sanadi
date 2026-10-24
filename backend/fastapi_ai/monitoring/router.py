@@ -14,6 +14,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from core.consent import assert_patient_consent
 from core.internal_auth import require_internal_key
 from monitoring.services.fusion_service import get_fusion_service
 
@@ -27,6 +28,7 @@ router = APIRouter(prefix="/monitoring", tags=["monitoring"], dependencies=[Depe
     summary="Run fusion v11 + persist RiskAssessment + HealthAlert (internal)",
 )
 def refresh_tier_for_patient(patient_id: int) -> dict:
+    assert_patient_consent(patient_id)
     if patient_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

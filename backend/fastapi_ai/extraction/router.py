@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status
+import asyncio
 import logging
 
 from core.config import settings
+from core.consent import assert_consent
 from core.patient_access import claim_user_id
 from core.rbac import require_roles
 from extraction.schemas import ExtractionResponse, HealthResponse
@@ -19,6 +21,7 @@ async def extract_medical_data(
     file: UploadFile = File(...),
     claims: dict = Depends(require_roles("patient", "doctor", "service")),
 ) -> ExtractionResponse:
+    await asyncio.to_thread(assert_consent, claims)
     max_bytes = settings.upload_max_mb * 1024 * 1024
     content = await file.read(max_bytes + 1)
     if len(content) > max_bytes:

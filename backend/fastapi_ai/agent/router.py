@@ -7,12 +7,14 @@ core.internal_auth). Do not expose this prefix through the public reverse proxy
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from agent.compose import ComposeInvalid, compose
 from agent.schemas import ComposeRequest, ComposeResponse
+from core.consent import assert_patient_consent
 from core.internal_auth import require_internal_key
 
 logger = logging.getLogger(__name__)
@@ -22,6 +24,7 @@ router = APIRouter(dependencies=[Depends(require_internal_key)])
 @router.post("/compose", response_model=ComposeResponse)
 async def compose_messages(req: ComposeRequest) -> ComposeResponse:
     """Word the signals Django chose, per role. AIUnavailable/AIQuotaExceeded become 503/429 app-wide."""
+    await asyncio.to_thread(assert_patient_consent, req.patient_id)
     try:
         return await compose(req)
     except ComposeInvalid as exc:

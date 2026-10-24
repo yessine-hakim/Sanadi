@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
+from core.consent import assert_consent
 from core.rbac import require_roles
 from core.uploads import read_upload
 from monitoring.services.triggers import (
@@ -54,6 +55,7 @@ def infer_tongue_diabetes(
     claims: dict = Depends(require_roles("patient")),
 ) -> TongueInferenceResponse:
     patient_id = _patient_id_from_claims(claims)
+    assert_consent(claims)
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -133,6 +135,7 @@ def tongue_gradcam(
     claims: dict = Depends(require_roles("patient")),
 ) -> TongueGradcamResponse:
     patient_id = _patient_id_from_claims(claims)
+    assert_consent(claims)
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -192,6 +195,7 @@ def infer_cataract_severity(
     claims: dict = Depends(require_roles("patient")),
 ) -> CataractInferenceResponse:
     patient_id = _patient_id_from_claims(claims)
+    assert_consent(claims)
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -273,6 +277,7 @@ def cataract_gradcam(
     claims: dict = Depends(require_roles("patient")),
 ) -> CataractGradcamResponse:
     patient_id = _patient_id_from_claims(claims)
+    assert_consent(claims)
     if not image.content_type or not image.content_type.startswith("image/"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

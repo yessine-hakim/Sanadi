@@ -9,6 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from core.config import settings
 from core.internal_auth import require_internal_key
 from core.llm import AIQuotaExceeded, AIUnavailable
+from core.consent import assert_consent
 from core.patient_access import assert_patient_access, claim_user_id
 from core.rbac import require_roles
 from core.security import decode_access_token
@@ -44,6 +45,7 @@ def start_session(
     claims: dict = Depends(require_roles("patient", "doctor", "caregiver")),
 ) -> SessionStartResponse:
     assert_patient_access(claims, payload.patient_id)
+    assert_consent(claims, payload.patient_id)
     return service.start_session(payload.patient_id, payload.preferred_language)
 
 
@@ -53,6 +55,7 @@ def message(
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> MessageResponse:
     assert_patient_access(claims, payload.patient_id)
+    assert_consent(claims, payload.patient_id)
     try:
         return service.handle_message(payload)
     except KeyError as exc:
@@ -65,6 +68,7 @@ async def emotion_frame(
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> EmotionFrameResponse:
     await asyncio.to_thread(assert_patient_access, claims, payload.patient_id)  # sync psycopg for doctors
+    await asyncio.to_thread(assert_consent, claims, payload.patient_id, ("camera",))
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(service.detect_emotion_frame, payload.patient_id, payload.frame_base64),
@@ -103,6 +107,11 @@ async def emotion_stream(websocket: WebSocket, patient_id: int) -> None:
         await asyncio.to_thread(assert_patient_access, claims, patient_id)
     except HTTPException:
         await websocket.close(code=1008, reason="Patient stream access denied")
+        return
+    try:
+        await asyncio.to_thread(assert_consent, claims, patient_id, ("camera",))
+    except HTTPException:
+        await websocket.close(code=4403, reason="Consent required")
         return
     await websocket.accept()
     try:
@@ -210,6 +219,7 @@ def end_session(
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> SessionEndResponse:
     assert_patient_access(claims, payload.patient_id)
+    assert_consent(claims, payload.patient_id)
     try:
         return service.end_session(payload.session_id, payload.patient_id, background_tasks=background_tasks)
     except KeyError as exc:
@@ -236,6 +246,7 @@ async def voice_transcribe(
     claims: dict = Depends(require_roles("patient", "doctor")),
 ) -> VoiceTranscribeResponse:
     """Speech-to-text via the LLM gateway for Sanadi voice mode (multipart `audio`)."""
+    await asyncio.to_thread(assert_consent, claims, None, ("voice",))
     data = await audio.read()
     max_b = settings.psychology_voice_max_upload_bytes
     if len(data) > max_b:

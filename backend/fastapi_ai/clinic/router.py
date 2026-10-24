@@ -12,6 +12,7 @@ import json
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
+from core.consent import assert_consent
 from core.patient_access import assert_patient_access
 from core.rbac import require_roles
 from core.uploads import read_upload
@@ -111,6 +112,7 @@ def priority_review(
     claims: dict = Depends(require_roles("doctor")),
 ) -> dict:
     assert_patient_access(claims, payload.patient_id)
+    assert_consent(claims, payload.patient_id)
     return {"patient_id": payload.patient_id, "priority": "high" if payload.include_imaging else "moderate"}
 
 
@@ -165,6 +167,7 @@ def infer_dfu_segmentation(
 ) -> DFUSegmentationInferenceResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -320,6 +323,7 @@ def dfu_segmentation_xai(
 ) -> DFUSegmentationXAIResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id must be positive.")
     if not image.content_type or not image.content_type.startswith("image/"):
@@ -366,6 +370,7 @@ def infer_thermal_foot_diabetes(
 ) -> ThermalFootInferenceResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -471,6 +476,7 @@ def thermal_foot_gradcam(
 ) -> ThermalFootGradcamResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -535,6 +541,7 @@ def infer_retinopathy(
 ) -> RetinopathyInferenceResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id must be a positive integer.")
     if not image.content_type or not image.content_type.startswith("image/"):
@@ -629,6 +636,7 @@ def retinopathy_gradcam(
 ) -> RetinopathyGradcamResponse:
     doctor_id = _user_id_from_claims(claims)
     assert_patient_access(claims, patient_id)
+    assert_consent(claims, patient_id)
     if patient_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id must be a positive integer.")
     if not image.content_type or not image.content_type.startswith("image/"):

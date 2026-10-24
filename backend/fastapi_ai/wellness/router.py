@@ -7,6 +7,7 @@ from functools import partial
 from fastapi import APIRouter, Depends, HTTPException
 
 from core import llm
+from core.consent import assert_patient_consent
 from core.internal_auth import require_internal_key
 from core.llm import AIQuotaExceeded, AIUnavailable
 from .weekly_wellness_pipeline import generate_weekly_wellness_plan
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/wellness", tags=["wellness"])
 
 @router.post("/weekly-plan/generate", dependencies=[Depends(require_internal_key)])
 async def generate_plan(req: WeeklyWellnessPlanRequest) -> dict:
+    await asyncio.to_thread(assert_patient_consent, req.patient_id)
     try:
         loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(None, partial(generate_weekly_wellness_plan, req))
