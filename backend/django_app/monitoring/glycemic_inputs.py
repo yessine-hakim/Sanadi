@@ -18,8 +18,13 @@ SCREENING_AGE = 35
 SCREENING_BMI = 25
 
 
+FASTING_WORDS = {"fasting", "fpg", "fbg", "jeun"}
+NOT_FASTING_WORDS = {"non", "not", "random", "postprandial", "pp", "post"}
+
+
 def is_fasting_name(test_name: str) -> bool:
-    return bool(set(_tokens(test_name)) & {"fasting", "fpg", "fbg", "jeun"})
+    words = set(_tokens(test_name))
+    return bool(words & FASTING_WORDS) and not words & NOT_FASTING_WORDS
 
 
 def is_ogtt_name(test_name: str) -> bool:

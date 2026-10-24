@@ -1,13 +1,13 @@
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from coordination.tests.factories import make_patient
 from documents.models import MedicalDocument
 from monitoring.glycemic import Category, Kind, Source, Test, band, classify
-from monitoring.glycemic_inputs import gather_tests, meter_nudge, screening_line
+from monitoring.glycemic_inputs import gather_tests, is_fasting_name, meter_nudge, screening_line
 from monitoring.models import GlucoseReading, PatientLabResult
 from users.models import PatientProfile
 
@@ -38,6 +38,17 @@ class InputsBase(TestCase):
 
     def profile(self, **fields):
         return PatientProfile.objects.create(user=self.patient, **fields)
+
+
+class NameRuleTests(SimpleTestCase):
+    def test_fasting_names(self):
+        for name in ("Glycemie a jeun", "Fasting glucose", "FPG", "Glycémie À JEUN"):
+            self.assertTrue(is_fasting_name(name), name)
+        for name in (
+            "Glucose, non-fasting", "Glycemie non a jeun", "Glucose not fasting", "Random glucose fasting",
+            "Glucose postprandial", "Glycemie PP jeun", "Glucose post fasting",
+        ):
+            self.assertFalse(is_fasting_name(name), name)
 
 
 class GatherTestsTests(InputsBase):
