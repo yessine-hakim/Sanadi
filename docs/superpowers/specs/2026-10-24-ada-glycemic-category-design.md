@@ -18,7 +18,7 @@ The patient-facing headline becomes the ADA category, decided by deterministic r
 ## Goals
 
 1. The headline is one of five categories: **Insufficient data**, **Normal**, **Prediabetes**, **Diabetes range, needs confirmation**, **Diabetes (confirmed by two results)**.
-2. The card shows the evidence behind the category (each test, value, date, source, which ADA band it falls in) and a plain sentence on why, so a patient or clinician can check it against the standard.
+2. The risk screen has two cards: an **ADA card** (the category above, rules only) and an **AI screening card** (the image models: tongue, retinopathy, foot thermal and ulcer, cataract; no tabular model, no diabetes probability). The ADA card shows the evidence behind the category (each test, value, date, source, which ADA band it falls in) and a plain sentence on why, so a patient or clinician can check it against the standard.
 3. The next step is worded in ADA terms (below).
 4. A separate screening line says whether ADA suggests testing and when to retest (Table 2.5).
 5. Every cut-off is covered by boundary tests, so the classification cannot drift from the standard unnoticed.
@@ -27,7 +27,7 @@ The patient-facing headline becomes the ADA category, decided by deterministic r
 ## Non-goals
 
 - No diagnosis. The card is a screening aid and says a clinician confirms the result.
-- No retraining or replacement of the LightGBM model, no new ML.
+- No new ML. The LightGBM tabular model is retired: it is no longer called anywhere. Removing its model files, loader and tests is a separate cleanup step the builder schedules.
 - No gestational diabetes, type 1 staging, monogenic or pancreatic-disease rules.
 - No symptom questionnaire. Random glucose is therefore never treated as diagnostic on its own.
 - No change to how the image models (retinopathy, foot, ulcer, cataract) score; only how their results reach the tier (below).
@@ -71,6 +71,10 @@ Next step by category (plain language, no medical advice beyond what ADA states)
 | Diabetes (confirmed) | See your clinician for diagnosis and care planning. |
 
 For results near the threshold ADA advises repeating in 3 to 6 months; the card uses that wording when a single value is within 5% of its cut-off. This is the builder's choice of wording only.
+
+### Already-diagnosed patients (author's call, not yet confirmed by the owner)
+
+`diabetes_type` defaults to Type 2 for every profile, so it cannot tell diagnosed from undiagnosed. Add a boolean `diabetes_diagnosed` on the profile (default false, set in signup and the profile page as "A clinician has diagnosed me with diabetes"). When true, the ADA card shows **Known diabetes** (with the type from `diabetes_type`) and shows the latest HbA1c and glucose as monitoring values; it skips the confirmation wording. The tier mapping for known diabetes is high. When false, the rules above apply unchanged.
 
 ### Screening line (Table 2.5)
 
