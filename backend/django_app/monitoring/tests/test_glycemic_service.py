@@ -1,0 +1,92 @@
+from datetime import date, datetime
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from coordination.tests.factories import make_patient
+from documents.models import MedicalDocument
+from monitoring.glycemic_service import current_status, refresh_glycemic_status
+from monitoring.models import GlucoseReading, GlycemicStatus, PatientLabResult
+from users.models import PatientProfile
+
+TRIGGER = "monitoring.glycemic_service.trigger_fusion_refresh"
+TODAY = date(2026, 10, 24)
+
+
+def _client(user):
+    client = APIClient()
+    client.force_authenticate(user)
+    return client
+
+
+class ServiceBase(TestCase):
+    def setUp(self):
+        self.patient = make_patient()
+        self.doc = MedicalDocument.objects.create(
+            patient=self.patient, original_filename="l.pdf", mime_type="application/pdf", storage_path="l"
+        )
+
+    def lab(self, name, value, unit, when=None):
+        return PatientLabResult.objects.create(
+            patient=self.patient, source_document=self.doc, test_name=name, value=str(value),
+            numeric_value=value, unit=unit, observed_at=when or timezone.now(),
+        )
+
+
+class RefreshTests(ServiceBase):
+    def test_refresh_creates_then_updates_row(self):
+        with patch(TRIGGER) as trigger:
+            row = refresh_glycemic_status(self.patient.pk)
+            self.assertEqual((row.category, row.tier), ("insufficient", "low"))
+            self.lab("HbA1c", 6.6, "%")
+            row = refresh_glycemic_status(self.patient.pk)
+        self.assertEqual(GlycemicStatus.objects.filter(patient=self.patient).count(), 1)
+        self.assertEqual((row.category, row.tier), ("diabetes_unconfirmed", "high"))
+        self.assertEqual(row.evidence["counted"][0]["kind"], "hba1c")
+        self.assertEqual(trigger.call_count, 2)
+        trigger.assert_called_with(self.patient.pk)
+
+    def test_refresh_failure_never_raises(self):
+        with patch("monitoring.risk_refresh.httpx.post", side_effect=ConnectionError("down")):
+            row = refresh_glycemic_status(self.patient.pk)
+        self.assertEqual(row.category, "insufficient")
+
+    def test_current_status_shape(self):
+        self.lab("HbA1c", 6.0, "%", when=timezone.make_aware(datetime(2026, 10, 1, 8)))
+        status = current_status(self.patient.pk, TODAY)
+        self.assertEqual(
+            set(status),
+            {"category", "tier", "discordant", "counted", "ignored_profile", "meter_nudge", "screening", "diagnosed"},
+        )
+        self.assertEqual(status["category"], "prediabetes")
+        self.assertEqual(
+            status["counted"], [{"kind": "hba1c", "value": 6.0, "on": "2026-10-01", "source": "lab"}]
+        )
+        self.assertFalse(status["meter_nudge"])
+
+    def test_glucose_log_write_does_not_change_status(self):
+        with patch(TRIGGER) as trigger:
+            refresh_glycemic_status(self.patient.pk)
+            trigger.reset_mock()
+            before = GlycemicStatus.objects.get(patient=self.patient)
+            res = _client(self.patient).post(
+                "/api/v1/glucose", {"mg_dl": 180, "context": "fasting"}, format="json"
+            )
+        self.assertEqual(res.status_code, 201)
+        trigger.assert_not_called()
+        after = GlycemicStatus.objects.get(patient=self.patient)
+        self.assertEqual((after.category, after.computed_at), (before.category, before.computed_at))
+        self.assertEqual(GlucoseReading.objects.count(), 1)
+
+
+class ProfilePatchHookTests(ServiceBase):
+    def test_profile_patch_triggers_refresh_when_glycemic_field_changes_only(self):
+        PatientProfile.objects.create(user=self.patient)
+        client = _client(self.patient)
+        with patch("documents.views.refresh_glycemic_status") as refresh:
+            self.assertEqual(client.patch("/api/v1/users/me", {"allergies": "nuts"}, format="json").status_code, 200)
+            refresh.assert_not_called()
+            self.assertEqual(client.patch("/api/v1/users/me", {"hba1c_level": 6.8}, format="json").status_code, 200)
+            refresh.assert_called_once_with(self.patient.pk)

@@ -44,7 +44,7 @@ class ConsentApiTests(TestCase):
     def test_first_ai_grant_triggers_tier_refresh(self):
         patient = make_patient()
         c = _client(patient)
-        with patch("consent.views._trigger_fusion_refresh") as refresh:
+        with patch("consent.views.trigger_fusion_refresh") as refresh:
             with self.captureOnCommitCallbacks(execute=True):
                 c.post("/api/v1/consent", {"grants": {"ai_processing": True}}, format="json")
             refresh.assert_called_once_with(patient.pk)

@@ -55,7 +55,7 @@ class GlycemicProfileTests(TestCase):
             "username": "newpat", "email": "p@example.com", "password": _PASSWORD, "role": "patient",
             "blood_glucose_level": 130, "blood_glucose_context": "random", "diabetes_diagnosed": True,
         }
-        with patch("core.auth_views.httpx.post") as post:
+        with patch("monitoring.risk_refresh.httpx.post") as post:
             post.return_value.status_code = 200
             response = APIClient().post("/api/auth/register/", payload, format="json")
         self.assertEqual(response.status_code, 201)

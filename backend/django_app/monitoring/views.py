@@ -19,6 +19,7 @@ from users.access import parse_int, resolve_patient_scope as _resolve_patient_sc
 from users.models import PatientCaregiverLink, User, UserRole
 from users.doctor_scope import patient_ids_for_doctor
 from monitoring.glucose import SEVERE_LOW, summarize
+from monitoring.glycemic_service import update_glycemic_status
 from monitoring.models import DiseaseProgression, GlucoseReading, HealthAlert, MonitoringLog, PatientLabResult, RiskAssessment, PatientMedication
 from screening.models import ScreeningResult
 from documents.services.storage import create_download_payload
@@ -757,6 +758,7 @@ class RefreshRiskView(APIView):
             )
 
         patient_id = int(user.pk)
+        update_glycemic_status(patient_id)  # FastAPI reads the stored status, so it must be fresh before the ping
         ai_url = getattr(settings, "AI_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/")
         url = f"{ai_url}/monitoring/internal/refresh-tier/{patient_id}"
 

@@ -214,3 +214,13 @@ class GlucoseReading(models.Model):
 
     def __str__(self) -> str:
         return f"{self.mg_dl} mg/dL for patient {self.patient_id} at {self.measured_at}"
+
+
+class GlycemicStatus(models.Model):
+    """The patient's ADA glycemic category, stored on refresh events for FastAPI's risk fusion to read."""
+
+    patient = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="glycemic_status")
+    category = models.CharField(max_length=32)  # "diabetes_unconfirmed" is 20 characters
+    tier = models.CharField(max_length=8)
+    evidence = models.JSONField(default=dict)
+    computed_at = models.DateTimeField()

@@ -19,6 +19,7 @@ from .models import MedicalDocument
 from .serializers import MedicalDocumentSerializer, MedicalDocumentListSerializer
 from users.access import can_access_patient_documents, parse_patient_pk, patient_exists
 from core.ai_tasks import enqueue_after_commit
+from monitoring.glycemic_service import refresh_glycemic_status
 from .services.pipeline import UploadRejected, store_upload
 from .tasks import process_upload
 from .services.storage import create_download_payload
@@ -162,6 +163,8 @@ class MeView(APIView):
                     profile.save(update_fields=profile_changes)
                 except (DjangoValidationError, IntegrityError, ValueError, TypeError) as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+                if {"hba1c_level", "blood_glucose_level", "blood_glucose_context", "diabetes_diagnosed"} & set(profile_changes):
+                    refresh_glycemic_status(int(u.pk))
 
         return self.get(request)
 

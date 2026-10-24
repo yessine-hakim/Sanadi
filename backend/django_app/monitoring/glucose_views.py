@@ -1,4 +1,3 @@
-import logging
 from datetime import timedelta
 from uuid import uuid4
 
@@ -31,9 +30,7 @@ from .glucose import SEVERE_LOW, daily, summarize
 from .glucose_csv import CsvImportError, CsvTooLarge, parse_glucose_csv
 from .labs import build_trends
 from .models import GlucoseReading, PatientLabResult
-from .sync import sync_profile
 
-logger = logging.getLogger(__name__)
 
 LIST_CAP = 500
 WINDOWS = (7, 14, 30)
@@ -53,14 +50,6 @@ def single_patient(request):
     if len(ids) > 1:
         return None, Response({"detail": "patient_id is required"}, status=status.HTTP_400_BAD_REQUEST)
     return ids[0], None
-
-
-def _sync_after_fasting_change(patient_id: int, deleted_mg_dl: int | None = None) -> None:
-    """The reading is already saved, so a sync error must not turn the request into a 500; log the class only."""
-    try:
-        sync_profile(patient_id, hba1c=False, deleted_mg_dl=deleted_mg_dl)  # the patient may have typed their own HbA1c
-    except Exception as exc:
-        logger.warning("glucose profile sync failed: %s", type(exc).__name__)
 
 
 def _payload(row: GlucoseReading) -> dict:
@@ -132,8 +121,6 @@ class GlucoseView(APIView):
                 )
         except IntegrityError:  # the unique (patient, measured_at, mg_dl) row exists
             return Response({"detail": "This reading is already recorded."}, status=status.HTTP_409_CONFLICT)
-        if row.context == GlucoseReading.Context.FASTING:
-            _sync_after_fasting_change(request.user.id)
         if row.mg_dl < SEVERE_LOW and row.measured_at >= timezone.now() - GLUCOSE_LOW_WINDOW:
             enqueue_after_commit(evaluate_task, request.user.id, "event")  # the 5-minute sweep is the backstop
         return Response(_payload(row), status=status.HTTP_201_CREATED)
@@ -147,10 +134,7 @@ class GlucoseDetailView(APIView):
         if getattr(request.user, "role", None) != UserRole.PATIENT:
             return Response(_PATIENT_ONLY, status=status.HTTP_403_FORBIDDEN)
         row = get_object_or_404(GlucoseReading, pk=pk, patient=request.user)
-        was_fasting = row.context == GlucoseReading.Context.FASTING
         row.delete()
-        if was_fasting:
-            _sync_after_fasting_change(request.user.id, deleted_mg_dl=row.mg_dl)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -197,12 +181,9 @@ class GlucoseImportView(APIView):
             )
             inserted = GlucoseReading.objects.filter(patient=request.user, import_batch=batch)
             imported = inserted.count()  # exactly the rows this import added, even with a concurrent writer
-            has_fasting = inserted.filter(context=GlucoseReading.Context.FASTING).exists()
             recent_low = inserted.filter(
                 mg_dl__lt=SEVERE_LOW, measured_at__gte=timezone.now() - GLUCOSE_LOW_WINDOW
             ).exists()
-        if has_fasting:
-            _sync_after_fasting_change(request.user.id)
         if recent_low:  # once per import, however many lows it holds
             enqueue_after_commit(evaluate_task, request.user.id, "event")
         return Response(

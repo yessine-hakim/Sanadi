@@ -18,7 +18,7 @@ class RegisterTests(TestCase):
     def _register(self, **overrides):
         payload = {"username": "newpat", "email": "p@example.com", "password": _PASSWORD, "role": "patient"}
         payload.update(overrides)
-        with patch("core.auth_views.httpx.post") as post:
+        with patch("monitoring.risk_refresh.httpx.post") as post:
             post.return_value.status_code = 200
             response = self.client.post("/api/auth/register/", payload, content_type="application/json")
         return response, post

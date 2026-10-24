@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.auth_views import _trigger_fusion_refresh
+from monitoring.risk_refresh import trigger_fusion_refresh
 
 from . import policy
 from .api_schemas import ConsentStateSerializer, ConsentUpdateSerializer
@@ -45,5 +45,5 @@ class ConsentView(APIView):
             return Response({"detail": "invalid_consent", "kinds": e.kinds}, status=status.HTTP_400_BAD_REQUEST)
         # Signup now precedes consent, so its tier ping is refused; the first AI grant gives a new patient a tier.
         if user.role == "patient" and not had_ai and policy.has(user.pk, policy.Kind.AI_PROCESSING):
-            transaction.on_commit(lambda: _trigger_fusion_refresh(int(user.pk)))
+            transaction.on_commit(lambda: trigger_fusion_refresh(int(user.pk)))
         return Response(_state(request.user))
