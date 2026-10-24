@@ -47,7 +47,7 @@ def missing_required(user):
 
 
 def required_ok(user):
-    return not missing_required(user)
+    return user.is_superuser or not missing_required(user)  # role defaults to "patient", so admins need the bypass
 
 
 def apply_grants(user, grants):

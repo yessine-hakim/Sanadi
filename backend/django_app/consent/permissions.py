@@ -11,12 +11,10 @@ class ConsentRequired(APIException):
 
 
 class HasAIConsent(BasePermission):
-    """Patients must have granted AI processing before any write that sends their data to the AI service."""
+    """The actor's required consent (patient: AI processing; doctor, caregiver: terms) before any AI write."""
 
     def has_permission(self, request, view):
         user = request.user
-        if request.method in SAFE_METHODS or getattr(user, "role", None) != "patient":
+        if request.method in SAFE_METHODS or policy.required_ok(user):
             return True
-        if policy.has(user.pk, "ai_processing"):
-            return True
-        raise ConsentRequired()
+        raise ConsentRequired({"detail": "consent_required", "missing": policy.missing_required(user)})

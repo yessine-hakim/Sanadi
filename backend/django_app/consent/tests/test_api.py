@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -38,6 +40,19 @@ class ConsentApiTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.data["detail"], "invalid_consent")
         self.assertEqual(r.data["kinds"], ["camera"])
+
+    def test_first_ai_grant_triggers_tier_refresh(self):
+        patient = make_patient()
+        c = _client(patient)
+        with patch("consent.views._trigger_fusion_refresh") as refresh:
+            with self.captureOnCommitCallbacks(execute=True):
+                c.post("/api/v1/consent", {"grants": {"ai_processing": True}}, format="json")
+            refresh.assert_called_once_with(patient.pk)
+            refresh.reset_mock()
+            with self.captureOnCommitCallbacks(execute=True):
+                c.post("/api/v1/consent", {"grants": {"ai_processing": True}}, format="json")
+                c.post("/api/v1/consent", {"grants": {"camera": True}}, format="json")
+            refresh.assert_not_called()
 
     def test_post_wrong_kind_for_role_is_400(self):
         r = _client(make_doctor()).post("/api/v1/consent", {"grants": {"camera": True}}, format="json")

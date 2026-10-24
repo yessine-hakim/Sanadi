@@ -42,6 +42,10 @@ class PolicyTests(TestCase):
         row(cg, TERMS)
         self.assertTrue(all(policy.required_ok(u) for u in (patient, doctor, cg)))
 
+    def test_superuser_is_not_gated(self):
+        # createsuperuser leaves role at its "patient" default.
+        self.assertTrue(policy.required_ok(make_patient(is_superuser=True)))
+
     def test_apply_grants_writes_only_changes(self):
         p = make_patient()
         policy.apply_grants(p, {AI: True, CAM: True})

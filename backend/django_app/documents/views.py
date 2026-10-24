@@ -198,6 +198,10 @@ class DocumentListCreateView(APIView):
             return Response({"detail": "Patient not found"}, status=status.HTTP_404_NOT_FOUND)
         if not can_access_patient_documents(request.user, patient_id):
             return Response({"detail": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
+        if not consent_policy.has(patient_id, "ai_processing"):  # a doctor uploading for an unconsented patient
+            return Response(
+                {"detail": "consent_required", "missing": ["ai_processing"]}, status=status.HTTP_403_FORBIDDEN
+            )
 
         doc = None
         try:
