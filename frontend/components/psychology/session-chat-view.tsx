@@ -120,31 +120,33 @@ export function SessionChatView({
       <footer className="relative z-[80] shrink-0 border-t border-border/30 bg-[color:var(--sanadi-shell-bg)] px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex w-full max-w-2xl flex-wrap items-end justify-center gap-2">
           <div className="flex gap-1 rounded-2xl border border-border/50 bg-muted/25 p-1">
-            <Button
-              type="button"
-              size="icon"
-              variant={micListening ? 'secondary' : 'ghost'}
-              className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
-              aria-label={micListening ? 'Stop microphone' : 'Start microphone'}
-              disabled={!voiceOk}
-              title={voiceOk ? undefined : t('enableInSettings')}
-              onClick={() => onToggleMic()}
-            >
-              <Mic className="h-5 w-5" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant={cameraOn ? 'secondary' : 'ghost'}
-              className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
-              aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
-              aria-pressed={cameraOn}
-              disabled={!cameraOk}
-              title={cameraOk ? undefined : t('enableInSettings')}
-              onClick={onToggleCamera}
-            >
-              {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}
-            </Button>
+            <span title={voiceOk ? undefined : t('enableInSettings')}>
+              <Button
+                type="button"
+                size="icon"
+                variant={micListening ? 'secondary' : 'ghost'}
+                className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
+                aria-label={micListening ? 'Stop microphone' : 'Start microphone'}
+                disabled={!voiceOk}
+                onClick={() => onToggleMic()}
+              >
+                <Mic className="h-5 w-5" aria-hidden />
+              </Button>
+            </span>
+            <span title={cameraOk ? undefined : t('enableInSettings')}>
+              <Button
+                type="button"
+                size="icon"
+                variant={cameraOn ? 'secondary' : 'ghost'}
+                className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
+                aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+                aria-pressed={cameraOn}
+                disabled={!cameraOk}
+                onClick={onToggleCamera}
+              >
+                {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}
+              </Button>
+            </span>
           </div>
           <textarea
             value={input}
@@ -160,18 +162,19 @@ export function SessionChatView({
             }}
           />
           <div className="flex gap-1 rounded-2xl border border-border/50 bg-muted/25 p-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
-              aria-label="Turn on voice mode"
-              disabled={loading || startingSession || !voiceOk}
-              title={voiceOk ? undefined : t('enableInSettings')}
-              onClick={onVoiceMode}
-            >
-              <Headphones className="h-5 w-5" aria-hidden />
-            </Button>
+            <span title={voiceOk ? undefined : t('enableInSettings')}>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-11 w-11 shrink-0 rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl"
+                aria-label="Turn on voice mode"
+                disabled={loading || startingSession || !voiceOk}
+                onClick={onVoiceMode}
+              >
+                <Headphones className="h-5 w-5" aria-hidden />
+              </Button>
+            </span>
             <Button
               type="button"
               size="icon"

@@ -242,6 +242,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <PrivacyConsentCard />
+
       {/* ── System Info ────────────────────────────────────────────── */}
       <Card>
         <CardHeader>

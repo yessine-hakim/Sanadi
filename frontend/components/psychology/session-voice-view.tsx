@@ -61,7 +61,9 @@ export function SessionVoiceView({
   onExitVoiceMode: () => void
 }) {
   const t = useTranslations('psychology')
-  const cameraOk = !!useAuth().user?.consent?.camera
+  const { user } = useAuth()
+  const cameraOk = !!user?.consent?.camera
+  const voiceOk = !!user?.consent?.voice
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -116,28 +118,34 @@ export function SessionVoiceView({
         {chatError ? (
           <p className="mx-auto mb-3 max-w-lg text-center text-xs text-destructive">{chatError}</p>
         ) : null}
+        {!(cameraOk && voiceOk) && (
+          <p className="mx-auto mb-3 max-w-lg text-center text-xs text-muted-foreground">{t('enableInSettings')}</p>
+        )}
         <div className="mx-auto flex w-full max-w-lg items-stretch gap-2">
-          <Button
-            type="button"
-            size="icon"
-            variant={cameraOn ? 'secondary' : 'outline'}
-            className="h-12 w-12 shrink-0 rounded-2xl"
-            aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
-            aria-pressed={cameraOn}
-            disabled={!cameraOk}
-            title={cameraOk ? undefined : t('enableInSettings')}
-            onClick={onToggleCamera}
-          >
-            {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}
-          </Button>
-          <Button
-            type="button"
-            className="min-h-12 flex-1 rounded-2xl px-4 text-sm font-semibold sm:text-base"
-            disabled={loading || startingSession}
-            onClick={() => (voiceRecording ? onDoneSpeaking() : onSpeak())}
-          >
-            {voiceRecording ? t('doneSpeaking') : t('tapToSpeak')}
-          </Button>
+          <span title={cameraOk ? undefined : t('enableInSettings')}>
+            <Button
+              type="button"
+              size="icon"
+              variant={cameraOn ? 'secondary' : 'outline'}
+              className="h-12 w-12 shrink-0 rounded-2xl"
+              aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+              aria-pressed={cameraOn}
+              disabled={!cameraOk}
+              onClick={onToggleCamera}
+            >
+              {cameraOn ? <CameraOff className="h-5 w-5" aria-hidden /> : <Video className="h-5 w-5" aria-hidden />}
+            </Button>
+          </span>
+          <span className="flex flex-1" title={voiceOk ? undefined : t('enableInSettings')}>
+            <Button
+              type="button"
+              className="min-h-12 flex-1 rounded-2xl px-4 text-sm font-semibold sm:text-base"
+              disabled={loading || startingSession || !voiceOk}
+              onClick={() => (voiceRecording ? onDoneSpeaking() : onSpeak())}
+            >
+              {voiceRecording ? t('doneSpeaking') : t('tapToSpeak')}
+            </Button>
+          </span>
           <Button
             type="button"
             variant="outline"
