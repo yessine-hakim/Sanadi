@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from coordination.tests.factories import make_patient
 from documents.models import MedicalDocument
-from monitoring.glycemic import Kind, Source, Test
+from monitoring.glycemic import Category, Kind, Source, Test, band, classify
 from monitoring.glycemic_inputs import gather_tests, meter_nudge, screening_line
 from monitoring.models import GlucoseReading, PatientLabResult
 from users.models import PatientProfile
@@ -47,12 +47,32 @@ class GatherTestsTests(InputsBase):
     def test_lab_hba1c_in_mmol_mol_is_converted(self):
         self.lab("HbA1c", 48, "mmol/mol")
         tests, _ = gather_tests(self.patient.pk, TODAY)
-        self.assertEqual(tests, [Test(Kind.HBA1C, 6.5, date(2026, 10, 1), Source.LAB)])
+        self.assertEqual(tests, [Test(Kind.HBA1C, 6.54, date(2026, 10, 1), Source.LAB)])
 
-    def test_lab_glucose_is_rounded_to_whole_mg_dl(self):
-        self.lab("Glucose a jeun", 6.99, "mmol/L")  # 125.93 mg/dL reports as 126
-        tests, _ = gather_tests(self.patient.pk, TODAY)
-        self.assertEqual(tests, [Test(Kind.FPG, 126.0, date(2026, 10, 1), Source.LAB)])
+    def test_hba1c_mmol_mol_band_edges(self):
+        cases = [(38, "normal"), (39, "prediabetes"), (47, "prediabetes"), (48, "diabetes")]
+        for i, (mmol, expected) in enumerate(cases):
+            with self.subTest(mmol=mmol):
+                PatientLabResult.objects.all().delete()
+                self.lab("HbA1c", mmol, "mmol/mol", day=date(2026, 10, 1 + i))
+                tests, _ = gather_tests(self.patient.pk, TODAY)
+                self.assertEqual(band(tests[0]), expected)
+
+    def test_dual_unit_report_is_not_diabetes_range(self):
+        self.lab("HbA1c", 6.4, "%")
+        self.lab("HbA1c", 47, "mmol/mol")  # the same reading printed as "6,4 % (47 mmol/mol)"
+        tests, diagnosed = gather_tests(self.patient.pk, TODAY)
+        self.assertEqual(classify(tests, diagnosed=diagnosed, today=TODAY).category, Category.PREDIABETES)
+
+    def test_lab_glucose_is_not_rounded_up_across_a_band_edge(self):
+        cases = [(5.55, "normal"), (5.6, "prediabetes"), (6.99, "prediabetes"), (7.0, "diabetes")]
+        for mmol, expected in cases:
+            with self.subTest(mmol=mmol):
+                PatientLabResult.objects.all().delete()
+                self.lab("Glucose a jeun", mmol, "mmol/L")
+                tests, _ = gather_tests(self.patient.pk, TODAY)
+                self.assertEqual(band(tests[0]), expected)
+        self.assertEqual(tests[0].value, 126.11)  # 7.0 mmol/L, kept to 2 decimals
 
     def test_lab_glucose_counts_only_when_name_marks_fasting(self):
         self.lab("Glucose a jeun", 130, "mg/dL")

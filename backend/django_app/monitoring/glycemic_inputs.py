@@ -33,12 +33,15 @@ def _lab_tests(patient_id: int) -> list[Test]:
         if canonical is None:
             continue
         analyte, value = canonical
+        # 2 decimals only clears float noise: coarser rounding pushes 47 mmol/mol (6.45 %) or 6.99 mmol/L
+        # (125.93 mg/dL) up into the diabetes band
+        value = round(value, 2)
         if analyte == "hba1c":
-            kind, value = Kind.HBA1C, round(value, 1)  # reported precision, so 48 mmol/mol is 6.5
+            kind = Kind.HBA1C
         elif analyte == "glucose" and is_fasting_name(lab.test_name):
-            kind, value = Kind.FPG, float(round(value))
+            kind = Kind.FPG
         elif analyte == "glucose" and is_ogtt_name(lab.test_name):
-            kind, value = Kind.OGTT2H, float(round(value))
+            kind = Kind.OGTT2H
         else:
             continue  # a random glucose, or an analyte the classifier does not use
         on = timezone.localtime(lab.observed_at or lab.created_at).date()
