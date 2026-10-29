@@ -44,7 +44,6 @@ def _appointment_api_dict(appt: Appointment) -> dict:
         "ends_at": appt.ends_at.isoformat(),
         "status": appt.status,
         "reminder_sent": appt.reminder_sent,
-        "booking_slot_id": appt.booking_slot_id,
     }
 
 

@@ -1,11 +1,4 @@
-from .appointments import (
-    BookableSlotsView,
-    BookAppointmentView,
-    CancelAppointmentView,
-    MyAppointmentSlotDetailView,
-    MyAppointmentSlotsBulkView,
-    MyAppointmentSlotsView,
-)
+from .appointments import CancelAppointmentView
 from .availability import (
     AvailableTimeSlotsView,
     DirectBookAppointmentView,
@@ -29,17 +22,12 @@ __all__ = [
     "AvailableCaregiversView",
     "AvailableDoctorsView",
     "AvailableTimeSlotsView",
-    "BookAppointmentView",
-    "BookableSlotsView",
     "BookingDoctorsForPatientView",
     "CancelAppointmentView",
     "CareCircleAppointmentsView",
     "CareCircleUpdatesView",
     "DirectBookAppointmentView",
     "DoctorAvailabilityPublicView",
-    "MyAppointmentSlotDetailView",
-    "MyAppointmentSlotsBulkView",
-    "MyAppointmentSlotsView",
     "MyAvailabilityView",
     "MyCaregiverDetailView",
     "MyCaregiverView",

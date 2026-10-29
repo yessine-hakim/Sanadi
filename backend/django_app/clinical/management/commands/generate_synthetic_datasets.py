@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from carecircle.models import Appointment, AppointmentSlot, FamilyUpdate
+from carecircle.models import Appointment, FamilyUpdate
 from clinical.models import ClinicalCaseReview, CrisisEscalation, ImagingAnalysis
 from documents.models import MedicalDocument
 from users.models import PatientCaregiverLink, PatientDoctorLink
@@ -206,12 +206,10 @@ class Command(BaseCommand):
 
             slot_starts = now + timedelta(days=idx + 2)
             slot_ends = now + timedelta(days=idx + 2, minutes=30)
-            synthetic_slot = AppointmentSlot.objects.create(doctor=doctor, starts_at=slot_starts, ends_at=slot_ends)
             Appointment.objects.create(
                 patient=patient,
                 doctor=doctor,
                 caregiver=caregiver,
-                booking_slot=synthetic_slot,
                 title="Synthetic follow-up consultation",
                 starts_at=slot_starts,
                 ends_at=slot_ends,

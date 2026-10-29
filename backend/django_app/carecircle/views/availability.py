@@ -237,7 +237,7 @@ class AvailableTimeSlotsView(APIView):
 
 
 class DirectBookAppointmentView(APIView):
-    """Patient or caregiver: book directly from a computed available slot (no pre-created AppointmentSlot needed)."""
+    """Patient or caregiver: book directly from a computed available slot."""
 
     permission_classes = [IsAuthenticated]
 
