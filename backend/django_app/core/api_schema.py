@@ -21,6 +21,8 @@ ALLOWED_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/consent"),
         ("GET", "/api/v1/clinical/cases"),
         ("PATCH", "/api/v1/clinical/cases/{id}"),
+        ("GET", "/api/v1/care-circle/doctor-appointments"),
+        ("PATCH", "/api/v1/care-circle/doctor-appointments/{id}"),
         ("GET", "/api/v1/glucose"),
         ("POST", "/api/v1/glucose"),
         ("DELETE", "/api/v1/glucose/{id}"),

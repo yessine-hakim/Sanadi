@@ -47,6 +47,87 @@
                 }
             }
         },
+        "/api/v1/care-circle/doctor-appointments": {
+            "get": {
+                "operationId": "care_circle_doctor_appointments_retrieve",
+                "description": "Visits booked with this doctor from 30 days ago onwards, oldest first.",
+                "tags": [
+                    "care-circle"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AppointmentList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/care-circle/doctor-appointments/{id}": {
+            "patch": {
+                "operationId": "care_circle_doctor_appointments_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "care-circle"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DoctorAppointmentUpdateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DoctorAppointmentUpdateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DoctorAppointmentUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Appointment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/clinical/cases": {
             "get": {
                 "operationId": "clinical_cases_retrieve",
@@ -891,6 +972,95 @@
                 "type": "string",
                 "description": "* `view` - View\n* `change` - Change\n* `delete` - Delete\n* `download` - Download"
             },
+            "Appointment": {
+                "type": "object",
+                "description": "Documents one appointment; the views build plain dicts.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "patient_id": {
+                        "type": "integer"
+                    },
+                    "patient_name": {
+                        "type": "string"
+                    },
+                    "doctor_name": {
+                        "type": "string"
+                    },
+                    "caregiver_name": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/AppointmentStatusEnum"
+                    },
+                    "reminder_sent": {
+                        "type": "boolean"
+                    },
+                    "cancelled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "cancelled_by_name": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "cancelled_at",
+                    "cancelled_by_name",
+                    "caregiver_name",
+                    "doctor_name",
+                    "ends_at",
+                    "id",
+                    "patient_id",
+                    "patient_name",
+                    "reminder_sent",
+                    "starts_at",
+                    "status",
+                    "title"
+                ]
+            },
+            "AppointmentList": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Appointment"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total"
+                ]
+            },
+            "AppointmentStatusEnum": {
+                "enum": [
+                    "scheduled",
+                    "completed",
+                    "cancelled",
+                    "no_show"
+                ],
+                "type": "string",
+                "description": "* `scheduled` - Scheduled\n* `completed` - Completed\n* `cancelled` - Cancelled\n* `no_show` - No-show"
+            },
             "ClinicalCase": {
                 "type": "object",
                 "description": "Documents one case; the views build plain dicts.",
@@ -1125,6 +1295,26 @@
                 ],
                 "type": "string",
                 "description": "* `up` - up\n* `down` - down\n* `flat` - flat"
+            },
+            "DoctorAppointmentUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/DoctorAppointmentUpdateStatusEnum"
+                    }
+                },
+                "required": [
+                    "status"
+                ]
+            },
+            "DoctorAppointmentUpdateStatusEnum": {
+                "enum": [
+                    "completed",
+                    "no_show",
+                    "cancelled"
+                ],
+                "type": "string",
+                "description": "* `completed` - completed\n* `no_show` - no_show\n* `cancelled` - cancelled"
             },
             "DocumentListResponse": {
                 "type": "object",

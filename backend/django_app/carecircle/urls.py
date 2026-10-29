@@ -9,6 +9,8 @@ from .views import (
     CareCircleAppointmentsView,
     CareCircleUpdatesView,
     DirectBookAppointmentView,
+    DoctorAppointmentDetailView,
+    DoctorAppointmentListView,
     DoctorAvailabilityPublicView,
     MyAvailabilityView,
     MyCaregiverDetailView,
@@ -25,6 +27,8 @@ urlpatterns = [
     path("care-circle/appointments", CareCircleAppointmentsView.as_view(), name="care-circle-appointments"),
     path("care-circle/appointments/<int:pk>/cancel", CancelAppointmentView.as_view(), name="care-circle-appointment-cancel"),
 
+    path("care-circle/doctor-appointments", DoctorAppointmentListView.as_view(), name="care-circle-doctor-appointments"),
+    path("care-circle/doctor-appointments/<int:pk>", DoctorAppointmentDetailView.as_view(), name="care-circle-doctor-appointment-detail"),
     path("care-circle/booking/doctors", BookingDoctorsForPatientView.as_view(), name="care-circle-booking-doctors"),
 
     # ── Doctor: weekly availability ───────────────────────────────────────────

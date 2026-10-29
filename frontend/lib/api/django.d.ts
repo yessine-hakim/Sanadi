@@ -21,6 +21,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/care-circle/doctor-appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Visits booked with this doctor from 30 days ago onwards, oldest first. */
+        get: operations["care_circle_doctor_appointments_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/care-circle/doctor-appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["care_circle_doctor_appointments_partial_update"];
+        trace?: never;
+    };
     "/api/v1/clinical/cases": {
         parameters: {
             query?: never;
@@ -326,6 +359,36 @@ export interface components {
          * @enum {string}
          */
         ActionEnum: "view" | "change" | "delete" | "download";
+        /** @description Documents one appointment; the views build plain dicts. */
+        Appointment: {
+            id: number;
+            patient_id: number;
+            patient_name: string;
+            doctor_name: string;
+            caregiver_name: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            status: components["schemas"]["AppointmentStatusEnum"];
+            reminder_sent: boolean;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            cancelled_by_name: string | null;
+        };
+        AppointmentList: {
+            items: components["schemas"]["Appointment"][];
+            total: number;
+        };
+        /**
+         * @description * `scheduled` - Scheduled
+         *     * `completed` - Completed
+         *     * `cancelled` - Cancelled
+         *     * `no_show` - No-show
+         * @enum {string}
+         */
+        AppointmentStatusEnum: "scheduled" | "completed" | "cancelled" | "no_show";
         /** @description Documents one case; the views build plain dicts. */
         ClinicalCase: {
             id: number;
@@ -413,6 +476,16 @@ export interface components {
          * @enum {string}
          */
         DirectionEnum: "up" | "down" | "flat";
+        DoctorAppointmentUpdateRequest: {
+            status: components["schemas"]["DoctorAppointmentUpdateStatusEnum"];
+        };
+        /**
+         * @description * `completed` - completed
+         *     * `no_show` - no_show
+         *     * `cancelled` - cancelled
+         * @enum {string}
+         */
+        DoctorAppointmentUpdateStatusEnum: "completed" | "no_show" | "cancelled";
         DocumentListResponse: {
             items: components["schemas"]["MedicalDocumentList"][];
             total: number;
@@ -766,6 +839,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessEventList"];
+                };
+            };
+        };
+    };
+    care_circle_doctor_appointments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentList"];
+                };
+            };
+        };
+    };
+    care_circle_doctor_appointments_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorAppointmentUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DoctorAppointmentUpdateRequest"];
+                "multipart/form-data": components["schemas"]["DoctorAppointmentUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
                 };
             };
         };

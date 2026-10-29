@@ -5,6 +5,7 @@ from .availability import (
     DoctorAvailabilityPublicView,
     MyAvailabilityView,
 )
+from .doctor import DoctorAppointmentDetailView, DoctorAppointmentListView
 from .team import (
     AvailableCaregiversView,
     AvailableDoctorsView,
@@ -27,6 +28,8 @@ __all__ = [
     "CareCircleAppointmentsView",
     "CareCircleUpdatesView",
     "DirectBookAppointmentView",
+    "DoctorAppointmentDetailView",
+    "DoctorAppointmentListView",
     "DoctorAvailabilityPublicView",
     "MyAvailabilityView",
     "MyCaregiverDetailView",
