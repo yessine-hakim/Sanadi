@@ -67,6 +67,25 @@ class FeedTests(CareCircleTestCase):
         agent = next(u for u in self.get(self.patient, "updates").data["items"] if u["source"] == "agent")
         self.assertEqual(agent["from_name"], "Care agent")
 
+    def test_caregiver_posts_note(self):
+        r = self.post(self.caregiver, "updates", {"patient_id": self.patient.pk, "summary": "  Walked 30 minutes  "})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual((r.data["source"], r.data["from_name"], r.data["summary"]), ("human", self.caregiver.username, "Walked 30 minutes"))
+        self.assertEqual(r.data["patient_id"], self.patient.pk)
+        self.assertIn("Walked 30 minutes", {u["summary"] for u in self.get(self.patient, "updates").data["items"]})
+
+    def test_post_update_validation(self):
+        pid = self.patient.pk
+        for body in ({"patient_id": pid, "summary": "   "}, {"patient_id": pid, "summary": "x" * 1001}, {"summary": "hello"}):
+            self.assertEqual(self.post(self.caregiver, "updates", body).status_code, 400)
+        self.assertEqual(self.post(self.caregiver, "updates", {"patient_id": pid, "summary": "x" * 1000}).status_code, 201)
+
+    def test_post_update_permissions(self):
+        body = {"patient_id": self.patient.pk, "summary": "hello"}
+        self.assertEqual(self.post(self.patient, "updates", body).status_code, 403)
+        self.assertEqual(self.post(self.doctor, "updates", body).status_code, 403)
+        self.assertEqual(self.post(self.other_caregiver, "updates", body).status_code, 403)
+
     def test_appointments_feed(self):
         r = self.get(self.patient, "appointments")
         self.assertEqual(r.data["total"], 1)

@@ -244,3 +244,8 @@ export const listDoctorAppointments = () => unwrap(djangoApi.GET('/api/v1/care-c
 
 export const updateDoctorAppointment = (id: number, status: DoctorAppointmentUpdate['status']) =>
   unwrap(djangoApi.PATCH('/api/v1/care-circle/doctor-appointments/{id}', { params: { path: { id } }, body: { status } }))
+
+// ── Family updates (typed from the OpenAPI schema) ────────────────────────────
+
+export const postCareCircleUpdate = (patientId: number, summary: string): Promise<CareCircleUpdate> =>
+  unwrap(djangoApi.POST('/api/v1/care-circle/updates', { body: { patient_id: patientId, summary } }))

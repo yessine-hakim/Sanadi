@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 from django.db.models import Q
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from users.access import can_access_patient_documents
 from users.access import resolve_patient_scope as _resolve_patient_scope
 from users.models import UserRole
 
+from ..api_schemas import FamilyUpdateCreateSerializer, FamilyUpdateSerializer
 from ..models import Appointment, FamilyUpdate
-from .common import _appointment_api_dict, _user_display
+from .common import _appointment_api_dict, _update_api_dict
 
 
 class CareCircleUpdatesView(APIView):
@@ -38,23 +41,22 @@ class CareCircleUpdatesView(APIView):
                 | (Q(source=FamilyUpdate.Source.AGENT) & Q(caregiver_id=request.user.pk))
             )
         updates = updates_qs.order_by("-created_at")[:100]
-        payload = [
-            {
-                "id": update.id,
-                "patient_id": int(update.patient_id),
-                "patient_name": _user_display(update.patient),
-                "from_name": (
-                    "Care agent"
-                    if update.source == FamilyUpdate.Source.AGENT
-                    else (_user_display(update.caregiver) if update.caregiver else "System")
-                ),
-                "summary": update.summary,
-                "created_at": update.created_at.isoformat(),
-                "source": update.source,
-            }
-            for update in updates
-        ]
+        payload = [_update_api_dict(update) for update in updates]
         return Response({"items": payload, "total": len(payload)})
+
+    @extend_schema(request=FamilyUpdateCreateSerializer, responses={201: FamilyUpdateSerializer})
+    def post(self, request):
+        if getattr(request.user, "role", None) != UserRole.CAREGIVER:
+            return Response({"detail": "Only caregivers can post updates."}, status=status.HTTP_403_FORBIDDEN)
+        ser = FamilyUpdateCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        patient_id = ser.validated_data["patient_id"]
+        if not can_access_patient_documents(request.user, patient_id):
+            return Response({"detail": "You are not linked to this patient."}, status=status.HTTP_403_FORBIDDEN)
+        update = FamilyUpdate.objects.create(
+            patient_id=patient_id, caregiver=request.user, summary=ser.validated_data["summary"],
+        )
+        return Response(_update_api_dict(update), status=status.HTTP_201_CREATED)
 
 
 class CareCircleAppointmentsView(APIView):

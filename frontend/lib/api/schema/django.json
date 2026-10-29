@@ -157,6 +157,51 @@
                 }
             }
         },
+        "/api/v1/care-circle/updates": {
+            "post": {
+                "operationId": "care_circle_updates_create",
+                "tags": [
+                    "care-circle"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FamilyUpdateCreateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FamilyUpdateCreateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FamilyUpdateCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FamilyUpdate"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/clinical/cases": {
             "get": {
                 "operationId": "clinical_cases_retrieve",
@@ -1380,6 +1425,68 @@
                     "patient_id"
                 ]
             },
+            "FamilyUpdate": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "patient_id": {
+                        "type": "integer"
+                    },
+                    "patient_name": {
+                        "type": "string"
+                    },
+                    "from_name": {
+                        "type": "string"
+                    },
+                    "summary": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "source": {
+                        "$ref": "#/components/schemas/FamilyUpdateSourceEnum"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "from_name",
+                    "id",
+                    "patient_id",
+                    "patient_name",
+                    "source",
+                    "summary"
+                ]
+            },
+            "FamilyUpdateCreateRequest": {
+                "type": "object",
+                "properties": {
+                    "patient_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "summary": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "patient_id",
+                    "summary"
+                ]
+            },
+            "FamilyUpdateSourceEnum": {
+                "enum": [
+                    "human",
+                    "agent"
+                ],
+                "type": "string",
+                "description": "* `human` - Human\n* `agent` - Agent"
+            },
             "GenerateWellnessPlanRequest": {
                 "type": "object",
                 "properties": {
@@ -1562,7 +1669,7 @@
                         "$ref": "#/components/schemas/ContextEnum"
                     },
                     "source": {
-                        "$ref": "#/components/schemas/SourceEnum"
+                        "$ref": "#/components/schemas/GlucoseReadingSourceEnum"
                     },
                     "note": {
                         "type": "string"
@@ -1576,6 +1683,15 @@
                     "note",
                     "source"
                 ]
+            },
+            "GlucoseReadingSourceEnum": {
+                "enum": [
+                    "manual",
+                    "csv",
+                    "demo"
+                ],
+                "type": "string",
+                "description": "* `manual` - Manual\n* `csv` - CSV import\n* `demo` - Demo"
             },
             "GlucoseSummary": {
                 "type": "object",
@@ -2089,15 +2205,6 @@
                 "required": [
                     "day_index"
                 ]
-            },
-            "SourceEnum": {
-                "enum": [
-                    "manual",
-                    "csv",
-                    "demo"
-                ],
-                "type": "string",
-                "description": "* `manual` - Manual\n* `csv` - CSV import\n* `demo` - Demo"
             },
             "TargetStatusEnum": {
                 "enum": [

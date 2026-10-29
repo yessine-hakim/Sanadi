@@ -71,6 +71,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/care-circle/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["care_circle_updates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinical/cases": {
         parameters: {
             query?: never;
@@ -512,6 +528,26 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        FamilyUpdate: {
+            id: number;
+            patient_id: number;
+            patient_name: string;
+            from_name: string;
+            summary: string;
+            /** Format: date-time */
+            created_at: string;
+            source: components["schemas"]["FamilyUpdateSourceEnum"];
+        };
+        FamilyUpdateCreateRequest: {
+            patient_id: number;
+            summary: string;
+        };
+        /**
+         * @description * `human` - Human
+         *     * `agent` - Agent
+         * @enum {string}
+         */
+        FamilyUpdateSourceEnum: "human" | "agent";
         GenerateWellnessPlanRequest: {
             cuisine?: string;
             fitness_level?: string;
@@ -562,9 +598,16 @@ export interface components {
             /** Format: date-time */
             measured_at: string;
             context: components["schemas"]["ContextEnum"];
-            source: components["schemas"]["SourceEnum"];
+            source: components["schemas"]["GlucoseReadingSourceEnum"];
             note: string;
         };
+        /**
+         * @description * `manual` - Manual
+         *     * `csv` - CSV import
+         *     * `demo` - Demo
+         * @enum {string}
+         */
+        GlucoseReadingSourceEnum: "manual" | "csv" | "demo";
         GlucoseSummary: {
             count: number;
             /** Format: double */
@@ -733,13 +776,6 @@ export interface components {
         RegenerateDayRequest: {
             day_index: number;
         };
-        /**
-         * @description * `manual` - Manual
-         *     * `csv` - CSV import
-         *     * `demo` - Demo
-         * @enum {string}
-         */
-        SourceEnum: "manual" | "csv" | "demo";
         /**
          * @description * `within` - within
          *     * `above` - above
@@ -923,6 +959,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    care_circle_updates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FamilyUpdateCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FamilyUpdateCreateRequest"];
+                "multipart/form-data": components["schemas"]["FamilyUpdateCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyUpdate"];
+                };
             };
         };
     };

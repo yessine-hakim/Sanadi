@@ -15,6 +15,7 @@ import { AccessLogCard } from '@/components/care-circle/access-log-card'
 import { MedicalDocumentsSection } from '@/components/care-circle/medical-documents-section'
 import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picker'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/components/auth-context'
 import { errorDetail } from '@/lib/error-detail'
 import {
@@ -28,6 +29,7 @@ import {
   listMyCaregivers,
   listMyDoctors,
   listPendingInvitations,
+  postCareCircleUpdate,
   removeCaregiver,
   respondInvitation,
   unlinkDoctor,
@@ -432,6 +434,8 @@ function CareCircleContent() {
   const [cancellingId, setCancellingId] = useState<number | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [pickerKey, setPickerKey] = useState(0)
+  const [note, setNote] = useState('')
+  const [posting, setPosting] = useState(false)
 
   const role = user?.role
   const caregiverNeedsPatientId = role === 'caregiver'
@@ -447,18 +451,17 @@ function CareCircleContent() {
       setAppointments([])
       return
     }
-    const showUpdates = role === 'caregiver'
     let cancelled = false
     setLoading(true)
     setError(null)
     void Promise.all([
       listCareCircleAppointments(patientId),
-      showUpdates ? listCareCircleUpdates(patientId) : Promise.resolve({ items: [] as CareCircleUpdate[] }),
+      listCareCircleUpdates(patientId),
     ])
       .then(([apptsPayload, updatesPayload]) => {
         if (cancelled) return
         setAppointments(apptsPayload.items)
-        setUpdates(showUpdates ? updatesPayload.items : [])
+        setUpdates(updatesPayload.items)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load care circle data')
@@ -467,7 +470,7 @@ function CareCircleContent() {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [patientId, role, appointmentsRefresh])
+  }, [patientId, appointmentsRefresh])
 
   async function handleCancelVisit(appointmentId: number) {
     setError(null)
@@ -479,6 +482,20 @@ function CareCircleContent() {
       setError(err instanceof Error ? err.message : 'Could not cancel appointment')
     } finally {
       setCancellingId(null)
+    }
+  }
+
+  async function handlePostNote() {
+    setError(null)
+    setPosting(true)
+    try {
+      const created = await postCareCircleUpdate(Number(patientId), note)
+      setUpdates((prev) => [created, ...prev])
+      setNote('')
+    } catch (err: unknown) {
+      setError(errorDetail(err))
+    } finally {
+      setPosting(false)
     }
   }
 
@@ -589,53 +606,80 @@ function CareCircleContent() {
                 : 'grid grid-cols-1 gap-6'
             }
           >
-            {role === 'caregiver' && (
-              <Card className="flex flex-col border-border/80 shadow-sm lg:col-span-7">
-                <CardHeader className="border-b border-border/60 bg-muted/20 pb-4">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Bell className="h-4 w-4" />
-                    </span>
-                    {t('updatesMessages')}
-                  </CardTitle>
-                  <CardDescription>{t('updatesDesc')}</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-0">
-                  {loading && (
-                    <p className="p-5 text-sm text-muted-foreground">{t('loadingUpdates')}</p>
-                  )}
-                  {!loading && updates.length === 0 && (
-                    <p className="p-5 text-sm text-muted-foreground">{t('noUpdates')}</p>
-                  )}
-                  {!loading && updates.length > 0 && (
-                    <ScrollArea className="h-[min(420px,50vh)] sm:h-[min(480px,55vh)]">
-                      <ul className="divide-y divide-border/80 p-2">
-                        {updates.map((update) => (
-                          <li
-                            key={update.id}
-                            className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4 sm:py-4"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <p className="font-medium leading-snug">{update.from_name}</p>
-                              {update.source === 'agent' && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-500/25 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
-                                  <Bot className="h-3 w-3" />
-                                  AI
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{update.summary}</p>
-                            <p className="mt-2 text-xs text-muted-foreground tabular-nums">
-                              {new Date(update.created_at).toLocaleString()}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    </ScrollArea>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+            <Card
+              className={
+                role === 'caregiver'
+                  ? 'flex flex-col border-border/80 shadow-sm lg:col-span-7'
+                  : 'flex flex-col border-border/80 shadow-sm'
+              }
+            >
+              <CardHeader className="border-b border-border/60 bg-muted/20 pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Bell className="h-4 w-4" />
+                  </span>
+                  {t('updatesMessages')}
+                </CardTitle>
+                <CardDescription>{t('updatesDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-1 flex-col p-0">
+                {role === 'caregiver' && (
+                  <form
+                    className="space-y-2 border-b border-border/60 p-4"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void handlePostNote()
+                    }}
+                  >
+                    <Textarea
+                      value={note}
+                      maxLength={1000}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder={t('updateNotePlaceholder')}
+                      aria-label={t('updateNotePlaceholder')}
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-muted-foreground tabular-nums">{note.length}/1000</span>
+                      <Button type="submit" size="sm" disabled={posting || !note.trim()}>
+                        {t('postUpdate')}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+                {loading && (
+                  <p className="p-5 text-sm text-muted-foreground">{t('loadingUpdates')}</p>
+                )}
+                {!loading && updates.length === 0 && (
+                  <p className="p-5 text-sm text-muted-foreground">{t('noUpdates')}</p>
+                )}
+                {!loading && updates.length > 0 && (
+                  <ScrollArea className="h-[min(420px,50vh)] sm:h-[min(480px,55vh)]">
+                    <ul className="divide-y divide-border/80 p-2">
+                      {updates.map((update) => (
+                        <li
+                          key={update.id}
+                          className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4 sm:py-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="font-medium leading-snug">{update.from_name}</p>
+                            {update.source === 'agent' && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-500/25 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                                <Bot className="h-3 w-3" />
+                                AI
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{update.summary}</p>
+                          <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                            {new Date(update.created_at).toLocaleString()}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </ScrollArea>
+                )}
+              </CardContent>
+            </Card>
 
             <Card
               className={

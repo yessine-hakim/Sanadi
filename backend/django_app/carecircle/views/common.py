@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.models import PatientDoctorLink, User, UserRole
 
-from ..models import Appointment
+from ..models import Appointment, FamilyUpdate
 
 
 def _user_display(u: User | None) -> str:
@@ -46,6 +46,22 @@ def _appointment_api_dict(appt: Appointment) -> dict:
         "reminder_sent": appt.reminder_sent,
         "cancelled_at": appt.cancelled_at.isoformat() if appt.cancelled_at else None,
         "cancelled_by_name": _user_display(appt.cancelled_by) if appt.cancelled_by_id else None,
+    }
+
+
+def _update_api_dict(update: FamilyUpdate) -> dict:
+    return {
+        "id": update.id,
+        "patient_id": int(update.patient_id),
+        "patient_name": _user_display(update.patient),
+        "from_name": (
+            "Care agent"
+            if update.source == FamilyUpdate.Source.AGENT
+            else (_user_display(update.caregiver) if update.caregiver else "System")
+        ),
+        "summary": update.summary,
+        "created_at": update.created_at.isoformat(),
+        "source": update.source,
     }
 
 

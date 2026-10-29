@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Appointment
+from .models import Appointment, FamilyUpdate
 
 
 class AppointmentSerializer(serializers.Serializer):
@@ -27,3 +27,18 @@ class AppointmentListSerializer(serializers.Serializer):
 
 class DoctorAppointmentUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["completed", "no_show", "cancelled"])
+
+
+class FamilyUpdateSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    patient_id = serializers.IntegerField()
+    patient_name = serializers.CharField()
+    from_name = serializers.CharField()
+    summary = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    source = serializers.ChoiceField(choices=FamilyUpdate.Source.choices)
+
+
+class FamilyUpdateCreateSerializer(serializers.Serializer):
+    patient_id = serializers.IntegerField(min_value=1)
+    summary = serializers.CharField(max_length=1000, trim_whitespace=True)
