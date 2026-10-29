@@ -117,9 +117,6 @@ export default function DoctorSchedulePage() {
       description={t('unavailableDesc')}
     >
       <div className="space-y-6 p-4 sm:p-6">
-
-        <DoctorAgenda />
-
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl flex items-center gap-2">
             <CalendarClock className="h-7 w-7 text-primary shrink-0" />
@@ -127,6 +124,8 @@ export default function DoctorSchedulePage() {
           </h1>
           <p className="text-muted-foreground mt-1.5">{t('availabilityDesc')}</p>
         </div>
+
+        <DoctorAgenda />
 
         {error && (
           <p className="text-sm text-destructive rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2" role="alert">

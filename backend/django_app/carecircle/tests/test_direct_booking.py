@@ -74,3 +74,17 @@ class DirectBookingTests(TransactionTestCase):
         r = self._book(self.patients[0], title="x" * 300)
         self.assertEqual(r.status_code, 201)
         self.assertEqual(len(Appointment.objects.get().title), 255)
+
+    def test_unlink_between_the_outer_check_and_the_lock_rejects_the_booking(self):
+        import carecircle.views.availability as availability
+        real_slots = availability._compute_slots_for_date
+
+        def slots_then_unlink(*args, **kwargs):
+            # Runs after the outer link check and before the doctor-row lock.
+            PatientDoctorLink.objects.filter(patient=self.patients[0], doctor=self.doctor).delete()
+            return real_slots(*args, **kwargs)
+
+        with patch.object(availability, "_compute_slots_for_date", side_effect=slots_then_unlink):
+            r = self._book(self.patients[0])
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Appointment.objects.filter(doctor=self.doctor).exists())

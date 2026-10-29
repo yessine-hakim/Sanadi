@@ -292,7 +292,10 @@ class DirectBookAppointmentView(APIView):
         with transaction.atomic():
             # Lock the doctor's row so two bookings for the same doctor cannot both pass the overlap check.
             User.objects.select_for_update().filter(pk=doctor_id).first()
-            overlap = Appointment.objects.filter(
+            # Recheck under the lock: an unlink can land between the outer check and here.
+            if not PatientDoctorLink.objects.filter(patient=booking_patient, doctor_id=doctor_id).exists():
+                return Response({"detail": "Patient is not linked to this doctor."}, status=status.HTTP_403_FORBIDDEN)
+            overlap =Appointment.objects.filter(
                 doctor_id=doctor_id,
                 status=Appointment.Status.SCHEDULED,
                 starts_at__lt=ends_at,
