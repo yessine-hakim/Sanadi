@@ -7,6 +7,7 @@ checked with users.access.can_access_patient_documents, the same rule the rest o
 """
 from __future__ import annotations
 
+from django.db import transaction
 from django.utils.timezone import now
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -16,6 +17,7 @@ from rest_framework.views import APIView
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.models import PatientCaregiverLink, PatientDoctorLink, User, UserRole
 
+from ..models import Appointment
 from ..permissions import IsCaregiver, IsPatient
 from .common import _doctor_link_rows_for_patient, _user_display
 
@@ -120,7 +122,12 @@ class MyDoctorDetailView(APIView):
         except PatientDoctorLink.DoesNotExist:
             return Response({"detail": "Link not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        link.delete()
+        moment = now()
+        with transaction.atomic():
+            link.delete()
+            Appointment.objects.filter(
+                patient=request.user, doctor_id=link.doctor_id, status=Appointment.Status.SCHEDULED, starts_at__gt=moment,
+            ).update(status=Appointment.Status.CANCELLED, cancelled_by=request.user, cancelled_at=moment)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

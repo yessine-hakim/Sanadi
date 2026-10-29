@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -40,7 +41,9 @@ class CancelAppointmentView(APIView):
                 return Response({"detail": "Only scheduled appointments can be cancelled."}, status=status.HTTP_400_BAD_REQUEST)
 
             appt.status = Appointment.Status.CANCELLED
-            appt.save(update_fields=["status"])
+            appt.cancelled_by = request.user
+            appt.cancelled_at = timezone.now()
+            appt.save(update_fields=["status", "cancelled_by", "cancelled_at"])
 
-        appt_refresh = Appointment.objects.select_related("patient", "doctor", "caregiver").get(pk=appt.pk)
+        appt_refresh = Appointment.objects.select_related("patient", "doctor", "caregiver", "cancelled_by").get(pk=appt.pk)
         return Response(_appointment_api_dict(appt_refresh))

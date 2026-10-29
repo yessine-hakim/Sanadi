@@ -58,8 +58,10 @@ export type CareCircleAppointment = {
   title: string
   starts_at: string
   ends_at: string
-  status: 'scheduled' | 'completed' | 'cancelled'
+  status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
   reminder_sent: boolean
+  cancelled_at: string | null
+  cancelled_by_name: string | null
 }
 
 // ── Link management types ─────────────────────────────────────────────────────

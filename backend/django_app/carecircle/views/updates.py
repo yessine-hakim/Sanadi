@@ -71,7 +71,7 @@ class CareCircleAppointmentsView(APIView):
 
         appointments = (
             Appointment.objects.filter(patient_id__in=patient_ids)
-            .select_related("patient", "doctor", "caregiver")
+            .select_related("patient", "doctor", "caregiver", "cancelled_by")
             .order_by("-starts_at")[:100]
         )
         payload = [_appointment_api_dict(appt) for appt in appointments]

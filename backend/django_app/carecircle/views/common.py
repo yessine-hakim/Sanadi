@@ -44,6 +44,8 @@ def _appointment_api_dict(appt: Appointment) -> dict:
         "ends_at": appt.ends_at.isoformat(),
         "status": appt.status,
         "reminder_sent": appt.reminder_sent,
+        "cancelled_at": appt.cancelled_at.isoformat() if appt.cancelled_at else None,
+        "cancelled_by_name": _user_display(appt.cancelled_by) if appt.cancelled_by_id else None,
     }
 
 

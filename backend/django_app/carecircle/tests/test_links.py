@@ -1,7 +1,12 @@
 """Characterization tests: care-team discovery, doctor links and caregiver invitations."""
 from __future__ import annotations
 
-from users.models import PatientCaregiverLink, PatientDoctorLink
+from datetime import timedelta
+
+from django.utils import timezone
+
+from carecircle.models import Appointment
+from users.models import DoctorProfile, PatientCaregiverLink, PatientDoctorLink
 
 from .helpers import CareCircleTestCase, User
 
@@ -53,6 +58,24 @@ class DoctorLinkTests(CareCircleTestCase):
         self.assertEqual(self.delete(self.patient, f"my-doctor/{link_id}").status_code, 404)
         self.assertEqual(self.delete(self.other_patient, f"my-doctor/{link_id}").status_code, 204)
         self.assertFalse(PatientDoctorLink.objects.filter(pk=link_id).exists())
+
+    def test_unlink_doctor_cancels_only_future_scheduled(self):
+        other_doc = User.objects.create_user(username="cc-doc2", password="x", role="doctor")
+        DoctorProfile.objects.create(user=other_doc, is_verified=True)
+        PatientDoctorLink.objects.create(patient=self.patient, doctor=other_doc)
+        now = timezone.now()
+
+        def visit(doctor, days, status="scheduled"):
+            start = now + timedelta(days=days)
+            return Appointment.objects.create(patient=self.patient, doctor=doctor, title="V", starts_at=start, ends_at=start + timedelta(minutes=30), status=status)
+
+        past, future, done, other = visit(self.doctor, -1), visit(self.doctor, 1), visit(self.doctor, 2, "completed"), visit(other_doc, 1)
+        link = PatientDoctorLink.objects.get(patient=self.patient, doctor=self.doctor)
+        self.assertEqual(self.delete(self.patient, f"my-doctor/{link.pk}").status_code, 204)
+        for appt in (past, future, done, other):
+            appt.refresh_from_db()
+        self.assertEqual((past.status, done.status, other.status), ("scheduled", "completed", "scheduled"))
+        self.assertEqual((future.status, future.cancelled_by, future.cancelled_at is not None), ("cancelled", self.patient, True))
 
     def test_link_requires_doctor_id(self):
         self.assertEqual(self.post(self.patient, "my-doctor", {}).status_code, 400)

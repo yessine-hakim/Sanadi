@@ -22,6 +22,17 @@ class RemovedRoutesTests(CareCircleTestCase):
         self.assertEqual((r.status_code, r.data["status"]), (200, "cancelled"))
         self.assertNotIn("booking_slot_id", r.data)
 
+    def test_cancel_records_who_and_when(self):
+        start = timezone.now() + timedelta(days=1)
+        appt = Appointment.objects.create(patient=self.patient, doctor=self.doctor, title="Visit", starts_at=start, ends_at=start + timedelta(minutes=30))
+        item = self.get(self.patient, "appointments")
+        self.assertEqual(item.data["items"][0]["cancelled_by_name"], None)
+        self.assertEqual(item.data["items"][0]["cancelled_at"], None)
+        r = self.post(self.caregiver, f"appointments/{appt.pk}/cancel")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["cancelled_by_name"], self.caregiver.username)
+        self.assertIsNotNone(r.data["cancelled_at"])
+
     def test_cancel_permissions(self):
         start = timezone.now() + timedelta(days=1)
         appt = Appointment.objects.create(patient=self.patient, doctor=self.doctor, title="Visit", starts_at=start, ends_at=start + timedelta(minutes=30))
