@@ -655,6 +655,27 @@
     "activeCount": "{count} actif(s)",
     "slots": "créneaux",
     "off": "Repos",
+    "agenda": {
+      "title": "Vos consultations",
+      "needsOutcome": "Issue à renseigner",
+      "upcoming": "À venir",
+      "recent": "Récentes",
+      "emptyNeedsOutcome": "Aucune consultation en attente d'issue.",
+      "emptyUpcoming": "Aucune consultation à venir.",
+      "emptyRecent": "Aucune consultation passée.",
+      "loadError": "Impossible de charger vos consultations.",
+      "markCompleted": "Effectuée",
+      "markNoShow": "Absent",
+      "cancelVisit": "Annuler la consultation",
+      "cancelConfirm": "Annuler la consultation avec {patient} ?",
+      "cancelledBy": "Annulée par {name}",
+      "status": {
+        "scheduled": "Planifiée",
+        "completed": "Effectuée",
+        "no_show": "Absent",
+        "cancelled": "Annulée"
+      }
+    },
     "days": {
       "0": "Lundi",
       "1": "Mardi",
@@ -926,6 +947,8 @@
     "doctorLabel": "Médecin :",
     "caregiverLabel": "Soignant :",
     "cancellingVisit": "Annulation…",
+    "apptStatus": {"scheduled": "Planifiée", "completed": "Effectuée", "no_show": "Absent", "cancelled": "Annulée"},
+    "cancelledBy": "Annulée par {name}",
     "cancelVisit": "Annuler la visite",
     "bookVisitNote": "Les visites listées ici proviennent de vos dossiers de compte.",
     "bookVisit": "Prendre rendez-vous",

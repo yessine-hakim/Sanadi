@@ -54,14 +54,16 @@ function LinkStatusBadge({ status }: { status: string }) {
 }
 
 function AppointmentStatusBadge({ status }: { status: CareCircleAppointment['status'] }) {
+  const t = useTranslations('careCircle')
   const variants: Record<string, string> = {
     scheduled: 'bg-blue-500/10 text-blue-700 border-blue-500/25 dark:text-blue-300',
     completed: 'bg-green-500/10 text-green-700 border-green-500/25 dark:text-green-300',
     cancelled: 'bg-muted text-muted-foreground border-border',
+    no_show: 'bg-amber-500/10 text-amber-700 border-amber-500/25 dark:text-amber-300',
   }
   return (
     <Badge variant="outline" className={variants[status] ?? 'bg-muted text-muted-foreground'}>
-      {status}
+      {t(`apptStatus.${status}`)}
     </Badge>
   )
 }
@@ -666,6 +668,9 @@ function CareCircleContent() {
                               hour: 'numeric',
                               minute: '2-digit',
                             })}
+                            {appointment.status === 'cancelled' && appointment.cancelled_by_name
+                              ? ` • ${t('cancelledBy', { name: appointment.cancelled_by_name })}`
+                              : null}
                           </p>
                           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                             <span className="font-medium text-foreground/80">{t('doctorLabel')}</span> {appointment.doctor_name}

@@ -655,6 +655,27 @@
     "activeCount": "{count} active",
     "slots": "slots",
     "off": "Off",
+    "agenda": {
+      "title": "Your visits",
+      "needsOutcome": "Needs an outcome",
+      "upcoming": "Upcoming",
+      "recent": "Recent",
+      "emptyNeedsOutcome": "No visits waiting for an outcome.",
+      "emptyUpcoming": "No upcoming visits.",
+      "emptyRecent": "No past visits yet.",
+      "loadError": "Could not load your visits.",
+      "markCompleted": "Completed",
+      "markNoShow": "No-show",
+      "cancelVisit": "Cancel visit",
+      "cancelConfirm": "Cancel the visit with {patient}?",
+      "cancelledBy": "Cancelled by {name}",
+      "status": {
+        "scheduled": "Scheduled",
+        "completed": "Completed",
+        "no_show": "No-show",
+        "cancelled": "Cancelled"
+      }
+    },
     "days": {
       "0": "Monday",
       "1": "Tuesday",
@@ -926,6 +947,8 @@
     "doctorLabel": "Doctor:",
     "caregiverLabel": "Caregiver:",
     "cancellingVisit": "Cancelling…",
+    "apptStatus": {"scheduled": "Scheduled", "completed": "Completed", "no_show": "No-show", "cancelled": "Cancelled"},
+    "cancelledBy": "Cancelled by {name}",
     "cancelVisit": "Cancel visit",
     "bookVisitNote": "Visits listed here come from your account records.",
     "bookVisit": "Book visit",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Save } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import RoleGuard from '@/components/auth/role-guard'
+import { DoctorAgenda } from '@/components/care-circle/doctor-agenda'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -116,6 +117,8 @@ export default function DoctorSchedulePage() {
       description={t('unavailableDesc')}
     >
       <div className="space-y-6 p-4 sm:p-6">
+
+        <DoctorAgenda />
 
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl flex items-center gap-2">

@@ -28,3 +28,7 @@ export const clinicalKeys = {
 export const consentKeys = {
   state: (userId: string) => ['consent', userId] as const,
 }
+
+export const appointmentKeys = {
+  doctor: (doctorId: string) => ['appointments', 'doctor', doctorId] as const,
+}

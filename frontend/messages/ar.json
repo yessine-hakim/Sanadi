@@ -655,6 +655,27 @@
     "activeCount": "{count} نشط",
     "slots": "مواعيد",
     "off": "إجازة",
+    "agenda": {
+      "title": "زياراتك",
+      "needsOutcome": "تحتاج إلى تسجيل النتيجة",
+      "upcoming": "القادمة",
+      "recent": "الأخيرة",
+      "emptyNeedsOutcome": "لا توجد زيارات بانتظار تسجيل النتيجة.",
+      "emptyUpcoming": "لا توجد زيارات قادمة.",
+      "emptyRecent": "لا توجد زيارات سابقة بعد.",
+      "loadError": "تعذّر تحميل زياراتك.",
+      "markCompleted": "تمّت",
+      "markNoShow": "لم يحضر",
+      "cancelVisit": "إلغاء الزيارة",
+      "cancelConfirm": "هل تريد إلغاء الزيارة مع {patient}؟",
+      "cancelledBy": "ألغاها {name}",
+      "status": {
+        "scheduled": "مجدولة",
+        "completed": "تمّت",
+        "no_show": "لم يحضر",
+        "cancelled": "ملغاة"
+      }
+    },
     "days": {
       "0": "الاثنين",
       "1": "الثلاثاء",
@@ -926,6 +947,8 @@
     "doctorLabel": "الطبيب:",
     "caregiverLabel": "مقدم الرعاية:",
     "cancellingVisit": "جارٍ الإلغاء…",
+    "apptStatus": {"scheduled": "مجدولة", "completed": "تمّت", "no_show": "لم يحضر", "cancelled": "ملغاة"},
+    "cancelledBy": "ألغاها {name}",
     "cancelVisit": "إلغاء الزيارة",
     "bookVisitNote": "الزيارات المدرجة هنا من سجلات حسابك.",
     "bookVisit": "حجز زيارة",

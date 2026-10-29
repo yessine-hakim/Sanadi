@@ -1,3 +1,6 @@
+import { djangoApi, unwrap } from '@/lib/api/client'
+import type { components } from '@/lib/api/django'
+
 const base = () => {
   const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '')
   if (configured) return configured
@@ -240,3 +243,13 @@ export async function respondInvitation(linkId: number, action: 'accept' | 'reje
     { action },
   )
 }
+
+// ── Doctor agenda (typed from the OpenAPI schema) ─────────────────────────────
+
+export type DoctorAppointment = components['schemas']['Appointment']
+export type DoctorAppointmentUpdate = components['schemas']['DoctorAppointmentUpdateRequest']
+
+export const listDoctorAppointments = () => unwrap(djangoApi.GET('/api/v1/care-circle/doctor-appointments'))
+
+export const updateDoctorAppointment = (id: number, status: DoctorAppointmentUpdate['status']) =>
+  unwrap(djangoApi.PATCH('/api/v1/care-circle/doctor-appointments/{id}', { params: { path: { id } }, body: { status } }))
