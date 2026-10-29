@@ -43,6 +43,20 @@ class DoctorAppointmentTests(CareCircleTestCase):
         self.assertEqual([i["id"] for i in r.data["items"]], [old.pk, soon.pk])
         self.assertEqual(r.data["total"], 2)
 
+    def test_list_is_capped_at_200_earliest(self):
+        base = timezone.now() + timedelta(days=1)
+        Appointment.objects.bulk_create(
+            Appointment(
+                patient=self.patient, doctor=self.doctor, title=f"V{i}",
+                starts_at=base + timedelta(minutes=i), ends_at=base + timedelta(minutes=i + 1),
+            )
+            for i in range(201)
+        )
+        r = self.get(self.doctor, "doctor-appointments")
+        self.assertEqual((len(r.data["items"]), r.data["total"]), (200, 200))
+        self.assertEqual(r.data["items"][0]["title"], "V0")
+        self.assertEqual(r.data["items"][-1]["title"], "V199")
+
     def test_list_records_scope_access(self):
         self._visit(timedelta(days=1))
         self._visit(timedelta(days=2))
@@ -57,6 +71,7 @@ class DoctorAppointmentTests(CareCircleTestCase):
         r = self._patch(future, "cancelled")
         self.assertEqual((r.status_code, r.data["cancelled_by_name"]), (200, "Dana Doc"))
         self.assertEqual(r.data["status"], "cancelled")
+        self.assertIsNotNone(r.data["cancelled_at"])
 
         now = timezone.now()
         edge = self._visit(timedelta(0), starts_at=now)

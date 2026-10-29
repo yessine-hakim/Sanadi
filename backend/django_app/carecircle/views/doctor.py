@@ -23,7 +23,7 @@ _RELATED = ("patient", "doctor", "caregiver", "cancelled_by")
 
 
 class DoctorAppointmentListView(APIView):
-    """Visits booked with this doctor from 30 days ago onwards, oldest first."""
+    """Visits booked with this doctor from 30 days ago onwards, oldest first, at most 200."""
 
     permission_classes = [IsAuthenticated, IsDoctor]
 
@@ -32,7 +32,7 @@ class DoctorAppointmentListView(APIView):
         rows = list(
             Appointment.objects.filter(doctor=request.user, starts_at__gte=timezone.now() - timedelta(days=30))
             .select_related(*_RELATED)
-            .order_by("starts_at")
+            .order_by("starts_at")[:200]
         )
         record_scope_access(request.user, sorted({a.patient_id for a in rows}))
         return Response({"items": [_appointment_api_dict(a) for a in rows], "total": len(rows)})
