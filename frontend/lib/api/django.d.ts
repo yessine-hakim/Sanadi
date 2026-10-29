@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Visits booked with this doctor from 30 days ago onwards, oldest first. */
+        /** @description Visits booked with this doctor from 30 days ago onwards, oldest first, at most 200. */
         get: operations["care_circle_doctor_appointments_retrieve"];
         put?: never;
         post?: never;

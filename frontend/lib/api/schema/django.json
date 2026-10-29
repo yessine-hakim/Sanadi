@@ -50,7 +50,7 @@
         "/api/v1/care-circle/doctor-appointments": {
             "get": {
                 "operationId": "care_circle_doctor_appointments_retrieve",
-                "description": "Visits booked with this doctor from 30 days ago onwards, oldest first.",
+                "description": "Visits booked with this doctor from 30 days ago onwards, oldest first, at most 200.",
                 "tags": [
                     "care-circle"
                 ],
