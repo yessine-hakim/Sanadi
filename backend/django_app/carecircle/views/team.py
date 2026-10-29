@@ -8,7 +8,9 @@ checked with users.access.can_access_patient_documents, the same rule the rest o
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils.timezone import now
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -43,32 +45,7 @@ class AvailableDoctorsView(APIView):
                 "name": _user_display(d),
                 "username": d.username,
                 "specialization": profile.specialization if profile else "",
-                "license_number": profile.license_number if profile else "",
                 "hospital_affiliation": profile.hospital_affiliation if profile else "",
-            })
-        return Response({"items": payload, "total": len(payload)})
-
-
-class AvailableCaregiversView(APIView):
-    """Patient-only: list all caregivers not yet linked (any status)."""
-    permission_classes = [IsAuthenticated, IsPatient]
-
-    def get(self, request):
-        linked_ids = set(PatientCaregiverLink.objects.filter(patient=request.user).values_list("caregiver_id", flat=True))
-        caregivers = (
-            User.objects.filter(role=UserRole.CAREGIVER)
-            .exclude(pk__in=linked_ids)
-            .select_related("caregiver_profile")
-        )
-        payload = []
-        for c in caregivers:
-            profile = getattr(c, "caregiver_profile", None)
-            payload.append({
-                "id": c.pk,
-                "name": _user_display(c),
-                "username": c.username,
-                "relationship": profile.relationship if profile else "",
-                "is_professional": profile.is_professional if profile else False,
             })
         return Response({"items": payload, "total": len(payload)})
 
@@ -165,61 +142,57 @@ class BookingDoctorsForPatientView(APIView):
 # ── Patient: manage caregiver invitations ─────────────────────────────────────
 
 
+def _caregiver_link_row(link: PatientCaregiverLink) -> dict:
+    c = link.caregiver
+    profile = getattr(c, "caregiver_profile", None)
+    return {
+        "id": link.pk,
+        "caregiver_id": c.pk,
+        "name": _user_display(c),
+        "username": c.username,
+        "relationship": profile.relationship if profile else "",
+        "is_professional": profile.is_professional if profile else False,
+        "status": link.status,
+        "created_at": link.created_at.isoformat(),
+        "responded_at": link.responded_at.isoformat() if link.responded_at else None,
+    }
+
+
 class MyCaregiverView(APIView):
     """Patient-only: list caregiver links (all statuses) and send new invitations."""
     permission_classes = [IsAuthenticated, IsPatient]
 
     def get(self, request):
         links = PatientCaregiverLink.objects.filter(patient=request.user).select_related("caregiver__caregiver_profile")
-        payload = []
-        for link in links:
-            c = link.caregiver
-            profile = getattr(c, "caregiver_profile", None)
-            payload.append({
-                "id": link.pk,
-                "caregiver_id": c.pk,
-                "name": _user_display(c),
-                "username": c.username,
-                "relationship": profile.relationship if profile else "",
-                "is_professional": profile.is_professional if profile else False,
-                "status": link.status,
-                "created_at": link.created_at.isoformat(),
-                "responded_at": link.responded_at.isoformat() if link.responded_at else None,
-            })
+        payload = [_caregiver_link_row(link) for link in links]
         return Response({"items": payload, "total": len(payload)})
 
     def post(self, request):
-        caregiver_id = request.data.get("caregiver_id")
-        if not caregiver_id:
-            return Response({"detail": "caregiver_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        """Invite by exact username or email (case-insensitive); the miss is one message so nobody can be probed."""
+        ident = str(request.data.get("identifier") or "").strip()
+        if not ident:
+            return Response({"detail": "identifier is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            caregiver = User.objects.get(pk=caregiver_id, role=UserRole.CAREGIVER)
-        except User.DoesNotExist:
-            return Response({"detail": "Caregiver not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        if PatientCaregiverLink.objects.filter(patient=request.user, caregiver=caregiver).exists():
-            return Response({"detail": "Invitation already sent or link already exists."}, status=status.HTTP_409_CONFLICT)
-
-        link = PatientCaregiverLink.objects.create(
-            patient=request.user,
-            caregiver=caregiver,
-            status="pending",
+        # An email shared by several caregivers matches nobody.
+        matches = list(
+            User.objects.filter(role=UserRole.CAREGIVER)
+            .filter(Q(username__iexact=ident) | (Q(email__iexact=ident) & ~Q(email="")))
+            .select_related("caregiver_profile")[:2]
         )
-        profile = getattr(caregiver, "caregiver_profile", None)
-        return Response(
-            {
-                "id": link.pk,
-                "caregiver_id": caregiver.pk,
-                "name": _user_display(caregiver),
-                "relationship": profile.relationship if profile else "",
-                "is_professional": profile.is_professional if profile else False,
-                "status": link.status,
-                "created_at": link.created_at.isoformat(),
-                "responded_at": None,
-            },
-            status=status.HTTP_201_CREATED,
+        if len(matches) != 1:
+            return Response({"detail": "No caregiver found with that username or email."}, status=status.HTTP_404_NOT_FOUND)
+        caregiver = matches[0]
+
+        link, created = PatientCaregiverLink.objects.get_or_create(
+            patient=request.user, caregiver=caregiver, defaults={"status": "pending"},
         )
+        if not created:
+            if link.status != "rejected":
+                return Response({"detail": "Invitation already sent or link already exists."}, status=status.HTTP_409_CONFLICT)
+            link.status = "pending"
+            link.responded_at = None
+            link.save(update_fields=["status", "responded_at"])
+        return Response(_caregiver_link_row(link), status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class MyCaregiverDetailView(APIView):
@@ -233,6 +206,20 @@ class MyCaregiverDetailView(APIView):
             return Response({"detail": "Link not found."}, status=status.HTTP_404_NOT_FOUND)
 
         link.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MyPatientLinkView(APIView):
+    """Caregiver-only: leave a patient's care circle."""
+    permission_classes = [IsAuthenticated, IsCaregiver]
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, patient_id: int):
+        deleted, _ = PatientCaregiverLink.objects.filter(
+            caregiver=request.user, patient_id=patient_id, status="accepted",
+        ).delete()
+        if not deleted:
+            return Response({"detail": "Link not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -144,7 +144,7 @@ export default function ProfilePage() {
               <CardContent className="pt-8 space-y-4">
                 <div className="relative inline-block">
                   <Avatar className="h-24 w-24 border-4 border-background shadow-xl mx-auto">
-                    <AvatarImage src={user?.profile_picture || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username}`} />
+                    <AvatarImage src={user?.profile_picture || undefined} />
                     <AvatarFallback>{user?.username?.[0].toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <input

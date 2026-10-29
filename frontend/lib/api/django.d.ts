@@ -54,6 +54,23 @@ export interface paths {
         patch: operations["care_circle_doctor_appointments_partial_update"];
         trace?: never;
     };
+    "/api/v1/care-circle/my-patients/{patient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Caregiver-only: leave a patient's care circle. */
+        delete: operations["care_circle_my_patients_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinical/cases": {
         parameters: {
             query?: never;
@@ -886,6 +903,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Appointment"];
                 };
+            };
+        };
+    };
+    care_circle_my_patients_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

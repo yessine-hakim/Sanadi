@@ -1,7 +1,6 @@
 from django.urls import path
 
 from .views import (
-    AvailableCaregiversView,
     AvailableDoctorsView,
     AvailableTimeSlotsView,
     BookingDoctorsForPatientView,
@@ -17,6 +16,7 @@ from .views import (
     MyCaregiverView,
     MyDoctorDetailView,
     MyDoctorView,
+    MyPatientLinkView,
     PendingInvitationsView,
     RespondInvitationView,
 )
@@ -41,7 +41,6 @@ urlpatterns = [
 
     # ── Discovery: who can be linked ─────────────────────────────────────────
     path("care-circle/available-doctors", AvailableDoctorsView.as_view(), name="care-circle-available-doctors"),
-    path("care-circle/available-caregivers", AvailableCaregiversView.as_view(), name="care-circle-available-caregivers"),
 
     # ── Patient: doctor links ─────────────────────────────────────────────────
     path("care-circle/my-doctor", MyDoctorView.as_view(), name="care-circle-my-doctor"),
@@ -52,6 +51,7 @@ urlpatterns = [
     path("care-circle/my-caregiver/<int:pk>", MyCaregiverDetailView.as_view(), name="care-circle-my-caregiver-detail"),
 
     # ── Caregiver: invitation inbox ───────────────────────────────────────────
+    path("care-circle/my-patients/<int:patient_id>", MyPatientLinkView.as_view(), name="care-circle-my-patient-link"),
     path("care-circle/pending-invitations", PendingInvitationsView.as_view(), name="care-circle-pending-invitations"),
     path("care-circle/pending-invitations/<int:pk>/respond", RespondInvitationView.as_view(), name="care-circle-respond-invitation"),
 ]

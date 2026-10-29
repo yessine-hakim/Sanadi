@@ -96,16 +96,7 @@ export type AvailableDoctor = {
   name: string
   username: string
   specialization: string
-  license_number: string
   hospital_affiliation: string
-}
-
-export type AvailableCaregiver = {
-  id: number
-  name: string
-  username: string
-  relationship: string
-  is_professional: boolean
 }
 
 export type PendingInvitation = {
@@ -219,19 +210,16 @@ export async function listMyCaregivers() {
   return getJson<{ items: CaregiverLink[]; total: number }>('/care-circle/my-caregiver')
 }
 
-export async function inviteCaregiver(caregiverId: number) {
-  return postJson<CaregiverLink>('/care-circle/my-caregiver', { caregiver_id: caregiverId })
+/** `identifier` is the caregiver's exact username or email; a re-invite after a rejection returns the same link. */
+export async function inviteCaregiver(identifier: string) {
+  return postJson<CaregiverLink>('/care-circle/my-caregiver', { identifier })
 }
 
 export async function removeCaregiver(linkId: number) {
   return deleteReq(`/care-circle/my-caregiver/${linkId}`)
 }
 
-export async function listAvailableCaregivers() {
-  return getJson<{ items: AvailableCaregiver[]; total: number }>('/care-circle/available-caregivers')
-}
-
-// ── Caregiver: invitation inbox ───────────────────────────────────────────────
+// ── Caregiver: leave a circle, invitation inbox ───────────────────────────────────────────────
 
 export async function listPendingInvitations() {
   return getJson<{ items: PendingInvitation[]; total: number }>('/care-circle/pending-invitations')
@@ -253,3 +241,6 @@ export const listDoctorAppointments = () => unwrap(djangoApi.GET('/api/v1/care-c
 
 export const updateDoctorAppointment = (id: number, status: DoctorAppointmentUpdate['status']) =>
   unwrap(djangoApi.PATCH('/api/v1/care-circle/doctor-appointments/{id}', { params: { path: { id } }, body: { status } }))
+
+export const leaveCareCircle = (patientId: number) =>
+  djangoApi.DELETE('/api/v1/care-circle/my-patients/{patient_id}', { params: { path: { patient_id: patientId } } })

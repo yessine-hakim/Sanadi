@@ -14,12 +14,14 @@ import RoleGuard from '@/components/auth/role-guard'
 import { AccessLogCard } from '@/components/care-circle/access-log-card'
 import { MedicalDocumentsSection } from '@/components/care-circle/medical-documents-section'
 import { DoctorPatientPicker } from '@/components/dashboard/doctor-patient-picker'
+import { Input } from '@/components/ui/input'
 import { useAuth } from '@/components/auth-context'
+import { errorDetail } from '@/lib/error-detail'
 import {
   cancelAppointment,
   inviteCaregiver,
+  leaveCareCircle,
   linkDoctor,
-  listAvailableCaregivers,
   listAvailableDoctors,
   listCareCircleAppointments,
   listCareCircleUpdates,
@@ -29,7 +31,6 @@ import {
   removeCaregiver,
   respondInvitation,
   unlinkDoctor,
-  type AvailableCaregiver,
   type AvailableDoctor,
   type CareCircleAppointment,
   type CareCircleUpdate,
@@ -77,7 +78,6 @@ function ManageCareTeam() {
   const [myDoctors, setMyDoctors] = useState<DoctorLink[]>([])
   const [availDoctors, setAvailDoctors] = useState<AvailableDoctor[]>([])
   const [myCaregivers, setMyCaregivers] = useState<CaregiverLink[]>([])
-  const [availCaregivers, setAvailCaregivers] = useState<AvailableCaregiver[]>([])
   const [loading, setLoading] = useState(true)
   const [actionErr, setActionErr] = useState<string | null>(null)
 
@@ -87,13 +87,11 @@ function ManageCareTeam() {
       listMyDoctors(),
       listAvailableDoctors(),
       listMyCaregivers(),
-      listAvailableCaregivers(),
     ])
-      .then(([d, ad, c, ac]) => {
+      .then(([d, ad, c]) => {
         setMyDoctors(d.items)
         setAvailDoctors(ad.items)
         setMyCaregivers(c.items)
-        setAvailCaregivers(ac.items)
       })
       .finally(() => setLoading(false))
   }, [])
@@ -121,7 +119,6 @@ function ManageCareTeam() {
           name: removed.name,
           username: removed.username,
           specialization: removed.specialization,
-          license_number: '',
           hospital_affiliation: removed.hospital_affiliation,
         }])
       }
@@ -130,32 +127,24 @@ function ManageCareTeam() {
     }
   }
 
-  async function handleInviteCaregiver(caregiverId: number) {
+  async function handleInviteCaregiver(identifier: string) {
     setActionErr(null)
     try {
-      const link = await inviteCaregiver(caregiverId)
-      setMyCaregivers(prev => [...prev, link])
-      setAvailCaregivers(prev => prev.filter(c => c.id !== caregiverId))
+      const link = await inviteCaregiver(identifier)
+      // A re-invite after a rejection returns the existing link, so replace by id.
+      setMyCaregivers(prev => [...prev.filter(c => c.id !== link.id), link])
+      return true
     } catch (e) {
-      setActionErr(e instanceof Error ? e.message : 'Failed to send invitation')
+      setActionErr(errorDetail(e))
+      return false
     }
   }
 
-  async function handleRemoveCaregiver(linkId: number, caregiverId: number) {
+  async function handleRemoveCaregiver(linkId: number) {
     setActionErr(null)
     try {
       await removeCaregiver(linkId)
-      const removed = myCaregivers.find(c => c.id === linkId)
       setMyCaregivers(prev => prev.filter(c => c.id !== linkId))
-      if (removed) {
-        setAvailCaregivers(prev => [...prev, {
-          id: caregiverId,
-          name: removed.name,
-          username: removed.username,
-          relationship: removed.relationship,
-          is_professional: removed.is_professional,
-        }])
-      }
     } catch (e) {
       setActionErr(e instanceof Error ? e.message : 'Failed to remove caregiver')
     }
@@ -202,7 +191,6 @@ function ManageCareTeam() {
         ) : (
           <CaregiverTab
             myCaregivers={myCaregivers}
-            availCaregivers={availCaregivers}
             onInvite={handleInviteCaregiver}
             onRemove={handleRemoveCaregiver}
             t={t}
@@ -238,7 +226,6 @@ function DoctorTab({
               <li key={link.id} className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(link.name)}`} />
                     <AvatarFallback><Stethoscope className="h-4 w-4" /></AvatarFallback>
                   </Avatar>
                   <div>
@@ -291,17 +278,26 @@ function DoctorTab({
 
 function CaregiverTab({
   myCaregivers,
-  availCaregivers,
   onInvite,
   onRemove,
   t,
 }: {
   myCaregivers: CaregiverLink[]
-  availCaregivers: AvailableCaregiver[]
-  onInvite: (id: number) => void
-  onRemove: (linkId: number, caregiverId: number) => void
+  onInvite: (identifier: string) => Promise<boolean>
+  onRemove: (linkId: number) => void
   t: (key: string, values?: Record<string, string | number | Date>) => string
 }) {
+  const [identifier, setIdentifier] = useState('')
+  const [sending, setSending] = useState(false)
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!identifier.trim()) return
+    setSending(true)
+    if (await onInvite(identifier)) setIdentifier('')
+    setSending(false)
+  }
+
   return (
     <div className="space-y-5">
       <section>
@@ -314,7 +310,6 @@ function CaregiverTab({
               <li key={link.id} className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(link.name)}`} />
                     <AvatarFallback>{link.name[0]}</AvatarFallback>
                   </Avatar>
                   <div>
@@ -330,7 +325,7 @@ function CaregiverTab({
                     size="icon"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
-                    onClick={() => onRemove(link.id, link.caregiver_id)}
+                    onClick={() => onRemove(link.id)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -342,27 +337,19 @@ function CaregiverTab({
       </section>
 
       <section>
-        <h4 className="text-sm font-semibold mb-2">{t('availableCaregivers', { count: availCaregivers.length })}</h4>
-        {availCaregivers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('allCaregiversInvited')}</p>
-        ) : (
-          <ul className="space-y-2">
-            {availCaregivers.map(c => (
-              <li key={c.id} className="flex items-center justify-between rounded-lg border border-border p-3 hover:bg-muted/40 transition-colors">
-                <div>
-                  <p className="text-sm font-medium">{c.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {c.relationship || t('caregiver')}{c.is_professional ? ` · ${t('professional')}` : ''}
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => onInvite(c.id)}>
-                  <Plus className="h-3 w-3 mr-1" />
-                  {t('inviteBtn')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <h4 className="text-sm font-semibold mb-2">{t('inviteCaregiverTitle')}</h4>
+        <form onSubmit={submit} className="flex gap-2">
+          <Input
+            value={identifier}
+            onChange={e => setIdentifier(e.target.value)}
+            placeholder={t('inviteIdentifierPlaceholder')}
+            aria-label={t('inviteIdentifierPlaceholder')}
+          />
+          <Button type="submit" size="sm" variant="outline" disabled={sending || !identifier.trim()}>
+            <Plus className="h-3 w-3 mr-1" />
+            {t('inviteBtn')}
+          </Button>
+        </form>
       </section>
     </div>
   )
@@ -413,7 +400,6 @@ function PendingInvitationsCard() {
           <div key={inv.id} className="flex items-center justify-between rounded-lg border border-border p-3">
             <div className="flex items-center gap-3">
               <Avatar className="h-8 w-8">
-                <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(inv.name)}`} />
                 <AvatarFallback>{inv.name[0]}</AvatarFallback>
               </Avatar>
               <div>
@@ -444,6 +430,7 @@ function CareCircleContent() {
   const [error, setError] = useState<string | null>(null)
   const [appointmentsRefresh, setAppointmentsRefresh] = useState(0)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
+  const [leaving, setLeaving] = useState(false)
 
   const role = user?.role
   const caregiverNeedsPatientId = role === 'caregiver'
@@ -494,6 +481,20 @@ function CareCircleContent() {
     }
   }
 
+  async function handleLeave() {
+    if (!window.confirm(t('leaveCircleConfirm'))) return
+    setError(null)
+    setLeaving(true)
+    try {
+      await leaveCareCircle(Number(patientId))
+      setPatientId('')
+    } catch (err: unknown) {
+      setError(errorDetail(err))
+    } finally {
+      setLeaving(false)
+    }
+  }
+
   return (
     <div className="relative min-h-[calc(100dvh-6rem)]">
       <div
@@ -527,6 +528,17 @@ function CareCircleContent() {
                   onChange={setPatientId}
                   className="[&_button]:bg-background/80"
                 />
+                {patientId && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={leaving}
+                    className="mt-3 text-destructive hover:text-destructive"
+                    onClick={() => void handleLeave()}
+                  >
+                    {t('leaveCircle')}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}

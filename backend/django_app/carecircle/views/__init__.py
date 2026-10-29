@@ -7,20 +7,19 @@ from .availability import (
 )
 from .doctor import DoctorAppointmentDetailView, DoctorAppointmentListView
 from .team import (
-    AvailableCaregiversView,
     AvailableDoctorsView,
     BookingDoctorsForPatientView,
     MyCaregiverDetailView,
     MyCaregiverView,
     MyDoctorDetailView,
     MyDoctorView,
+    MyPatientLinkView,
     PendingInvitationsView,
     RespondInvitationView,
 )
 from .updates import CareCircleAppointmentsView, CareCircleUpdatesView
 
 __all__ = [
-    "AvailableCaregiversView",
     "AvailableDoctorsView",
     "AvailableTimeSlotsView",
     "BookingDoctorsForPatientView",
@@ -36,6 +35,7 @@ __all__ = [
     "MyCaregiverView",
     "MyDoctorDetailView",
     "MyDoctorView",
+    "MyPatientLinkView",
     "PendingInvitationsView",
     "RespondInvitationView",
 ]

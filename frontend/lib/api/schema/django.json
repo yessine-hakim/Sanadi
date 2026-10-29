@@ -128,6 +128,35 @@
                 }
             }
         },
+        "/api/v1/care-circle/my-patients/{patient_id}": {
+            "delete": {
+                "operationId": "care_circle_my_patients_destroy",
+                "description": "Caregiver-only: leave a patient's care circle.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "patient_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "care-circle"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/clinical/cases": {
             "get": {
                 "operationId": "clinical_cases_retrieve",
