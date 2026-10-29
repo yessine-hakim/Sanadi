@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { useEffect, useState } from 'react'
 import { AlertCircle, Bell, Bot, Calendar, Plus, Stethoscope, Trash2, UserCheck, UserRoundSearch } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -431,6 +431,7 @@ function CareCircleContent() {
   const [appointmentsRefresh, setAppointmentsRefresh] = useState(0)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const [pickerKey, setPickerKey] = useState(0)
 
   const role = user?.role
   const caregiverNeedsPatientId = role === 'caregiver'
@@ -488,6 +489,7 @@ function CareCircleContent() {
     try {
       await leaveCareCircle(Number(patientId))
       setPatientId('')
+      setPickerKey(k => k + 1) // remount the picker so it refetches the patient list
     } catch (err: unknown) {
       setError(errorDetail(err))
     } finally {
@@ -521,6 +523,7 @@ function CareCircleContent() {
               </CardHeader>
               <CardContent className="pb-5">
                 <DoctorPatientPicker
+                  key={pickerKey}
                   id="carecircle-patient-id"
                   label={t('patientLabel')}
                   description={t('patientPickerDesc')}

@@ -219,7 +219,7 @@ export async function removeCaregiver(linkId: number) {
   return deleteReq(`/care-circle/my-caregiver/${linkId}`)
 }
 
-// ── Caregiver: leave a circle, invitation inbox ───────────────────────────────────────────────
+// ── Caregiver: invitation inbox, leaving a circle ────────────────────────────
 
 export async function listPendingInvitations() {
   return getJson<{ items: PendingInvitation[]; total: number }>('/care-circle/pending-invitations')
@@ -232,6 +232,9 @@ export async function respondInvitation(linkId: number, action: 'accept' | 'reje
   )
 }
 
+export const leaveCareCircle = (patientId: number) =>
+  djangoApi.DELETE('/api/v1/care-circle/my-patients/{patient_id}', { params: { path: { patient_id: patientId } } })
+
 // ── Doctor agenda (typed from the OpenAPI schema) ─────────────────────────────
 
 export type DoctorAppointment = components['schemas']['Appointment']
@@ -241,6 +244,3 @@ export const listDoctorAppointments = () => unwrap(djangoApi.GET('/api/v1/care-c
 
 export const updateDoctorAppointment = (id: number, status: DoctorAppointmentUpdate['status']) =>
   unwrap(djangoApi.PATCH('/api/v1/care-circle/doctor-appointments/{id}', { params: { path: { id } }, body: { status } }))
-
-export const leaveCareCircle = (patientId: number) =>
-  djangoApi.DELETE('/api/v1/care-circle/my-patients/{patient_id}', { params: { path: { patient_id: patientId } } })
