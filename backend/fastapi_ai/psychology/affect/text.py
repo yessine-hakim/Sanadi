@@ -90,6 +90,14 @@ class TextEmotionModel:
             return None
 
 
+# Tunisian-only words in Arabic script (Gemini transcribes Derja this way).
+# shortcut: keyword list, upgrade to a classifier if Derja coverage proves too thin.
+_DARIJA_AR_TOKENS = (
+    "برشا", "متاعي", "متاعك", "نحب", "باش", "شنوة", "عسلامة", "على سلامة",
+    "نجم", "مريقل", "دايخ", "حاسس", "شوية", "ياسر", "توا", "فما", "موش", "ماني",
+)
+
+
 def detect_language(text: str) -> str:
     lower = text.lower()
     darija_tokens = (
@@ -116,7 +124,9 @@ def detect_language(text: str) -> str:
         return "darija"
     if any(ch in text for ch in ("3", "5", "7", "9")) and any(token in lower for token in ("ani", "enti", "howa", "hiya", "nheb", "3andi", "mouch")):
         return "darija"
-    if any(token in text for token in ("ال", "مرحبا", "أشعر", "انا", "أنت", "كيف")):
+    if any(token in text for token in _DARIJA_AR_TOKENS):
+        return "darija"
+    if any(token in text for token in ("ال", "مرحبا", "أشعر", "انا", "أنت", "كيف")) or any("؀" <= ch <= "ۿ" for ch in text):
         return "ar"
     if any(token in lower for token in ("bonjour", "merci", "salut", "je ", "vous ", "ça", "s'il", "avec")):
         return "fr"
