@@ -58,10 +58,13 @@ class ContentTests(TestCase):
             self.assertNotIn(secret, text.replace("amina@example.com", ""))
 
     def test_arabic_message_encodes(self):
-        # Message-ID uses the host FQDN, which is malformed on some dev machines.
-        with mock.patch("django.core.mail.message.DNS_NAME", "testserver"):
-            raw = build_message(make_row("ar")).message().as_bytes()
+        raw = build_message(make_row("ar")).message().as_bytes()
         self.assertIn(b"Subject:", raw)
+
+    @override_settings(DEFAULT_FROM_EMAIL="Sanadi <no-reply@sanadi.example>")
+    def test_message_id_uses_sender_domain(self):
+        msg = build_message(make_row())
+        self.assertTrue(msg.extra_headers["Message-ID"].endswith("@sanadi.example>"))
 
     def test_token_round_trip_forged_and_expired(self):
         t = make_token(7)

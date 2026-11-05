@@ -1,5 +1,7 @@
 from django.conf import settings
-from django.core.mail import EmailMessage
+from email.utils import parseaddr
+
+from django.core.mail import EmailMessage, make_msgid
 
 from .tokens import unsubscribe_url
 
@@ -30,10 +32,12 @@ def build_message(row) -> EmailMessage:
     link = f"{settings.FRONTEND_PUBLIC_URL}/{lang}/{PATHS[row.audience]}"
     unsub = unsubscribe_url(row.recipient_id)
     body = "\n".join([title, TEXT["body"][lang], link, "", f'{TEXT["unsubscribe_line"][lang]} {unsub}'])
+    # Django's default Message-ID uses the host FQDN, which can be malformed; use the sender's domain.
+    domain = parseaddr(settings.DEFAULT_FROM_EMAIL)[1].rpartition("@")[2] or "localhost"
     return EmailMessage(
         f"Sanadi: {title}",
         body,
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[row.recipient.email],
-        headers={"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+        headers={"Message-ID": make_msgid(domain=domain), "List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
     )
