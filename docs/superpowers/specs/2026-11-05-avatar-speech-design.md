@@ -62,12 +62,14 @@ patient audio -> `/voice/transcribe` -> `/message` (reply + `language_detected`)
 ## Testing
 
 FastAPI (pytest):
+
 - `llm.speak`: sends the speech alias, voice and input; passes `instructions` in `extra_body` and omits it when None; retries once on timeout; over the daily cap raises before calling; empty alias raises `AIUnavailable`; meters tier `speech`; no log line contains the text.
 - `speech_style`: `darija` mentions Tunisian; `ar`/`fr`/`en` do not; `mixed` is None. `speak_reply` picks `Kore` for female, `Puck` for male and for an unknown gender, and passes the crisis-style reply "إذا تحس روحك في خطر، اتصل بالطبيب توا" with the Derja instruction.
 - Route: 200 returns the WAV bytes with `audio/wav`; 403 `consent_required` without `voice` consent (marked `real_consent`, like the transcribe test); 400 empty; 413 over the limit; 503 when `llm.speak` raises `AIUnavailable`; 429 on `AIQuotaExceeded`; a doctor token is refused.
 - Config: the litellm example and routing tests above.
 
 Frontend (Vitest):
+
 - `splitForSpeech`: Arabic `؟` and `،`, a 900-character sentence with no full stop, mixed Derja and French, empty text; joined output keeps every word in order.
 - `use-reply-speech`: plays chunks in order; requests chunk 2 before chunk 1 ends; a chunk failure stops quietly; `stop()` stops and sets `idle`; replay hits the cache without a request; "Speak replies" off makes `play` a no-op.
 - `avatarVoiceGender`: female, male and default avatar paths.
