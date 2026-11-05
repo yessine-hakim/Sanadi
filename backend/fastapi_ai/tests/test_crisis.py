@@ -27,8 +27,8 @@ def test_arabic_spelling_variants_match():
 
 
 def test_spacing_and_apostrophes_do_not_matter():
-    assert crisis.keyword_probability("I cant go on") == 0.91
-    assert crisis.keyword_probability("I can’t   go on") == 0.91
+    assert crisis.keyword_probability("I cant go on anymore") == 0.91
+    assert crisis.keyword_probability("I can’t   go on anymore") == 0.91
     assert crisis.keyword_probability("MA3ADECH  FAMA FAYDA") == 0.66
 
 
@@ -36,6 +36,9 @@ def test_safe_reply_language_choice():
     assert crisis.safe_crisis_reply("darija", "en") == crisis.SAFE_CRISIS_REPLIES["darija"]
     assert crisis.safe_crisis_reply("mixed", "fr") == crisis.SAFE_CRISIS_REPLIES["fr"]
     assert crisis.safe_crisis_reply("mixed", "mixed") == crisis.SAFE_CRISIS_REPLIES["en"]
+    # "en" is also detect_language's default for unrecognised text (Arabizi), so it defers
+    assert crisis.safe_crisis_reply("en", "darija") == crisis.SAFE_CRISIS_REPLIES["darija"]
+    assert crisis.safe_crisis_reply("en", "en") == crisis.SAFE_CRISIS_REPLIES["en"]
     assert set(crisis.SAFE_CRISIS_REPLIES) == {"en", "fr", "ar", "darija"}
 
 
@@ -128,6 +131,9 @@ def test_llm_risk_never_logs_the_text(monkeypatch, caplog):
     crisis.llm_risk(secret, [], user_id=1)
     _fake_chat(monkeypatch, "not json")
     crisis.llm_risk(secret, [], user_id=1)
+    _fake_chat(monkeypatch, '{"risk": "high"}')
+    assert crisis.llm_risk(secret, [], user_id=1) == "high"
+    assert any("risk=high user_id=1" in r.getMessage() for r in caplog.records)
     assert caplog.records
     assert all(secret not in r.getMessage() for r in caplog.records)
 
@@ -164,3 +170,19 @@ def test_eval_summary_counts():
         {"language": "fr", "expected": "none", "score": 0.91, "llm_level": "high", "latency_s": 1.0},
     ]
     assert summarize(rows)["fr"] == {"hot_total": 2, "hot_hit": 1, "none_total": 1, "false_alarm": 1, "llm_none": 1}
+
+
+@pytest.mark.real_crisis_llm
+def test_unexpected_llm_error_keeps_the_keyword_floor(monkeypatch):
+    _fake_chat(monkeypatch, exc=IndexError("boom"))
+    assert crisis.llm_risk("x", [], user_id=1) is None
+    assert crisis.assess("I want to kill myself", [], user_id=1) == 0.91
+
+
+def test_assess_skips_the_llm_when_keywords_are_already_hot(monkeypatch):
+    calls = []
+    monkeypatch.setattr(crisis, "llm_risk", lambda t, r, *, user_id: calls.append(t) or "none")
+    assert crisis.assess("I want to kill myself", [], user_id=1) == 0.91
+    assert calls == []
+    crisis.assess("bonne journée", [], user_id=1)
+    assert calls == ["bonne journée"]

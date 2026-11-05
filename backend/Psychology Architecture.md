@@ -195,7 +195,7 @@ Language filter: unless **`psychology_kb_english_only`** is true, search filters
 
 ## 6) Safety and crisis controls
 
-- Crisis probability is the higher of multilingual keyword lists (en, fr, ar, Derja in Arabic script and Arabizi) and a `sanadi-small` risk check (new message plus 2 previous, 5 s, single attempt, not capped, falls back to keywords); threshold + history trigger; crisis event persisted; the safe reply is fixed text in en, fr, ar or Derja, chosen by detected then session language; recommendation steers to clinician contact.
+- Crisis probability is the higher of multilingual keyword lists (en, fr, ar, Derja in Arabic script and Arabizi) and a `sanadi-small` risk check (new message plus 2 previous, 5 s, single attempt, not capped, falls back to keywords); threshold + history trigger; crisis event persisted; the safe reply is fixed text in en, fr, ar or Derja, chosen by the detected language, or the session language when detection is "en" (its default, e.g. Arabizi) or mixed; recommendation steers to clinician contact.
 - Physician gate: blocks new sessions when active (`physician_review_required`). The crisis path sets it; session consolidation sets it through `request_physician_review` (also stamps `physician_review_requested_at` and enqueues `coordination.evaluate`). FastAPI never clears it: a doctor closing the Django case (`PATCH /api/v1/clinical/cases/{id}`) lifts it when the patient has no open case left. Patients with no linked doctor are unlocked in Django admin.
 
 ### Runtime anomaly telemetry

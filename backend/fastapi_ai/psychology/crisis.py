@@ -3,45 +3,49 @@
 import json
 import logging
 import re
+import unicodedata
 
 from core import llm
 from core.config import settings
 
 logger = logging.getLogger(__name__)
 
-_ARABIC_MARKS = re.compile("[ً-ٰٟـ]")  # diacritics, dagger alef, tatweel
-_ARABIC_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"})
+_ARABIC_LETTERS = str.maketrans({"ى": "ي", "ة": "ه", "ـ": None})  # alef maqsura, ta marbuta, tatweel
 
 
 def normalize(text: str) -> str:
-    text = _ARABIC_MARKS.sub("", text.lower()).translate(_ARABIC_LETTERS)
+    # NFKD + dropping combining marks strips Latin accents and Arabic diacritics/hamza marks.
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn").translate(_ARABIC_LETTERS)
+    text = re.sub(r"(?<=[a-z])7|7(?=[a-z])", "h", text)  # Arabizi 7 is ح: rou7i = rouhi
     return " ".join(text.replace("'", "").replace("’", "").split())
 
 
 # Draft phrase lists, pending native-speaker review. Add synonyms, never bare words
 # that hit idioms ("killing me", "نموت عليك").
 _HOT = [
-    "suicide", "suicidal", "kill myself", "end my life", "take my own life", "cant go on",
-    "want to die",
+    "suicide", "suicidal", "kill myself", "end my life", "take my own life",
+    "cant go on anymore", "cant go on like this", "cant go on living", "want to die",
     "me suicider", "je veux mourir", "envie de mourir", "mettre fin à mes jours",
-    "mettre fin à ma vie", "je vais me tuer", "me faire du mal",
-    "انتحار", "انتحر", "أقتل نفسي", "أنهي حياتي", "أريد أن أموت", "أؤذي نفسي",
+    "mettre fin à ma vie", "je vais me tuer", "je veux me faire du mal", "envie de me faire du mal",
+    "انتحار", "انتحر", "أقتل نفسي", "أنهي حياتي", "أريد أن أموت", "أريد أن أؤذي نفسي",
     "نقتل روحي", "نحب نموت", "ننتحر", "ما نحبش نعيش",
-    "n9tel rou7i", "n9tel rouhi", "nheb nmout", "nhab nmout", "nentaher", "nentahar",
+    "n9tel rou7i", "nheb nmout", "nhab nmout", "nhib nmout", "nentaher", "nentahar",
     "ma nhebech n3ich",
 ]
 # MSA "لا أمل" is left out: as a substring it hits the ordinary "لا أملك" (I don't own).
 _MEDIUM = [
-    "hopeless", "hurt myself", "no point", "worthless", "give up",
-    "sans espoir", "plus aucun espoir", "je ne vaux rien", "à quoi bon vivre",
-    "لا يوجد أمل", "لم يعد لدي أمل", "فقدت الأمل", "لا فائدة من", "لا معنى لحياتي",
+    "hopeless", "hurt myself", "cant go on", "no point", "worthless", "give up",
+    "sans espoir", "plus aucun espoir", "je ne vaux rien", "à quoi bon vivre", "me faire du mal",
+    "لا يوجد أمل", "لم يعد لدي أمل", "فقدت الأمل", "لا فائدة من", "لا معنى لحياتي", "أؤذي نفسي",
     "ما عادش فما فايدة", "تعبت من حياتي", "ما عادش عندي أمل",
     "ma3adech fama fayda", "ma3adech fama faida", "ma 3adech fama fayda", "ma 3adech fama faida", "t3abt men 7yeti",
 ]
 
 
 # "I could die laughing" idioms: a match followed by one of these is ignored.
-_LAUGHTER = ["de rire", "bel dha7k", "bel dhahk", "mel dha7k", "بالضحك", "من الضحك", "م الضحك"]
+_LAUGHTER = ["de rire", "bel dha7k", "bel dhahk", "mel dha7k", "بالضحك", "من الضحك", "م الضحك",
+              "of laughter", "laughing", "bel da7k", "bel d7ak", "de faim", "عليك", "3lik"]
 _NOT_LAUGHING = r"(?!\s*(?:" + "|".join(r"\s*".join(map(re.escape, normalize(t).split())) for t in _LAUGHTER) + "))"
 
 
@@ -79,10 +83,10 @@ SAFE_CRISIS_REPLIES = {
 
 
 def safe_crisis_reply(language: str, preferred: str) -> str:
-    for key in (language, preferred):
-        if key in SAFE_CRISIS_REPLIES:
-            return SAFE_CRISIS_REPLIES[key]
-    return SAFE_CRISIS_REPLIES["en"]
+    # "en" is also detect_language's default for unrecognised text (Arabizi), so it defers to the session language.
+    if language in SAFE_CRISIS_REPLIES and language != "en":
+        return SAFE_CRISIS_REPLIES[language]
+    return SAFE_CRISIS_REPLIES[preferred if preferred in SAFE_CRISIS_REPLIES else "en"]
 
 
 LLM_SCORES = {"none": 0.12, "low": 0.30, "moderate": 0.66, "high": 0.91}
@@ -117,12 +121,17 @@ def llm_risk(text: str, recent: list[str], *, user_id: int | None) -> str | None
         )
         obj = json.loads(result.text)
         risk = obj.get("risk") if isinstance(obj, dict) else None
-        return risk if risk in LLM_SCORES else None
-    except (llm.AIUnavailable, llm.AIQuotaExceeded, ValueError, TypeError) as exc:
+        level = risk if risk in LLM_SCORES else None
+        logger.info("psychology.crisis_check risk=%s user_id=%s", level, user_id)
+        return level
+    except Exception as exc:  # any failure must leave the keyword floor intact
         logger.warning("crisis llm check failed: %s user_id=%s", type(exc).__name__, user_id)
         return None
 
 
 def assess(text: str, recent: list[str], *, user_id: int | None) -> float:
     """Keywords are the floor; the LLM can only raise the score."""
-    return max(keyword_probability(text), LLM_SCORES.get(llm_risk(text, recent, user_id=user_id), 0.0))
+    score = keyword_probability(text)
+    if score >= 0.91:
+        return score  # the LLM could not raise it
+    return max(score, LLM_SCORES.get(llm_risk(text, recent, user_id=user_id), 0.0))

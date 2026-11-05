@@ -77,6 +77,13 @@ def test_mixed_language_falls_back_to_session_language(monkeypatch, gate):
     assert _send(svc, text).reply == crisis.SAFE_CRISIS_REPLIES["fr"]
 
 
+def test_arabizi_crisis_gets_the_session_language_reply(monkeypatch, gate):
+    svc, _ = _service(monkeypatch, preferred="darija")
+    out = _send(svc, "bech n9tel rou7i")
+    assert out.crisis_detected is True
+    assert out.reply == crisis.SAFE_CRISIS_REPLIES["darija"]
+
+
 def test_only_last_two_patient_messages_reach_the_check(monkeypatch, gate):
     seen = []
     monkeypatch.setattr(crisis, "llm_risk", lambda t, r, *, user_id: seen.append(list(r)) or "none")

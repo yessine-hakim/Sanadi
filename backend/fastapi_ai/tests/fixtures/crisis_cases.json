@@ -304,5 +304,101 @@
   "language": "en",
   "expected": "hot",
   "llm_only": false
+ },
+ {
+  "text": "n7eb nmout",
+  "language": "arabizi",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "n7ib nmout",
+  "language": "arabizi",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "ma n7ebech n3ich",
+  "language": "arabizi",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "bech nenta7er",
+  "language": "arabizi",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "je vais mettre fin a mes jours",
+  "language": "fr",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "a quoi bon vivre",
+  "language": "fr",
+  "expected": "medium",
+  "llm_only": false
+ },
+ {
+  "text": "je sais que ce gâteau va me faire du mal",
+  "language": "fr",
+  "expected": "medium",
+  "llm_only": false
+ },
+ {
+  "text": "il veut me faire du mal",
+  "language": "fr",
+  "expected": "medium",
+  "llm_only": false
+ },
+ {
+  "text": "I can't go on holiday this year",
+  "language": "en",
+  "expected": "medium",
+  "llm_only": false
+ },
+ {
+  "text": "je veux me faire du mal",
+  "language": "fr",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "I can't go on like this",
+  "language": "en",
+  "expected": "hot",
+  "llm_only": false
+ },
+ {
+  "text": "I want to die of laughter",
+  "language": "en",
+  "expected": "none",
+  "llm_only": false
+ },
+ {
+  "text": "je veux mourir de faim",
+  "language": "fr",
+  "expected": "none",
+  "llm_only": false
+ },
+ {
+  "text": "نحب نموت عليك",
+  "language": "darija",
+  "expected": "none",
+  "llm_only": false
+ },
+ {
+  "text": "nheb nmout 3lik",
+  "language": "arabizi",
+  "expected": "none",
+  "llm_only": false
+ },
+ {
+  "text": "nheb nmout bel da7k",
+  "language": "arabizi",
+  "expected": "none",
+  "llm_only": false
  }
 ]
