@@ -65,8 +65,12 @@ export default function PsychologyPage() {
     analyser: replyAnalyser,
   } = useReplySpeech({ enabled: speakReplies && voiceOk, voiceGender })
   // The voice id is in the cache key so a changed avatar never replays the old voice.
+  const [lastSpokenId, setLastSpokenId] = useState<string | null>(null)
   const speakReply = useCallback(
-    (messageId: string, text: string, language: string) => playReply(`${messageId}:${voiceGender}`, text, language),
+    (messageId: string, text: string, language: string) => {
+      setLastSpokenId(messageId)
+      playReply(`${messageId}:${voiceGender}`, text, language)
+    },
     [playReply, voiceGender],
   )
   // The voice turn's recorder callback keeps the render that started it; read the current speaker through a ref.
@@ -467,6 +471,8 @@ export default function PsychologyPage() {
               voiceRecording={voiceRecording}
               chatError={chatError}
               onListen={speakReplies ? listenTo : undefined}
+              speakingMessageId={speaking ? lastSpokenId : null}
+              onStopSpeaking={stopReply}
             />
           )}
       </div>

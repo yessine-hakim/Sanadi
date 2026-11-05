@@ -2,7 +2,7 @@
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useTranslations } from 'next-intl'
-import { CameraOff, Headphones, Mic, SendHorizonal, Sparkles, Video, Volume2 } from 'lucide-react'
+import { CameraOff, Headphones, Mic, SendHorizonal, Sparkles, Square, Video, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { useAuth } from '@/components/auth-context'
@@ -63,6 +63,8 @@ export function SessionChatView({
   voiceRecording,
   chatError,
   onListen,
+  speakingMessageId,
+  onStopSpeaking,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>
   chat: ChatEntry[]
@@ -82,6 +84,8 @@ export function SessionChatView({
   chatError: string | null
   /** Speaks one assistant reply; omitted when spoken replies are off. */
   onListen?: (entry: ChatEntry) => void
+  speakingMessageId: string | null
+  onStopSpeaking: () => void
 }) {
   const t = useTranslations('psychology')
   const { user } = useAuth()
@@ -92,7 +96,7 @@ export function SessionChatView({
       <main ref={scrollRef} className={cn('relative z-10 flex-1 overflow-y-auto px-3 py-4 md:px-5', cameraOn && 'pt-20 sm:pt-4')}>
         <div className="mx-auto flex w-full max-w-5xl gap-4">
           <div className="mx-auto flex min-w-0 max-w-2xl flex-1 flex-col gap-3.5">
-            {chat.map((entry) => (
+            {chat.map((entry, i) => (
               <div
                 key={entry.id}
                 title={new Date(entry.createdAt).toLocaleString()}
@@ -108,18 +112,33 @@ export function SessionChatView({
                     <div className="rounded-[1.65rem] border border-border/80 bg-[color:var(--sanadi-chat-assistant)] px-5 py-3.5 text-left text-[1.02rem] leading-relaxed text-foreground shadow-md ring-1 ring-black/[0.03] dark:ring-white/[0.06]">
                       {entry.content}
                     </div>
-                    {voiceOk && onListen && entry.content ? (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="mt-1 h-9 w-9 shrink-0 rounded-full"
-                        aria-label={t('listen')}
-                        title={t('listen')}
-                        onClick={() => onListen(entry)}
-                      >
-                        <Volume2 className="h-4 w-4" aria-hidden />
-                      </Button>
+                    {/* loading lasts until the newest reply finishes streaming; never speak (and cache) a partial reply */}
+                    {voiceOk && onListen && entry.content && !(loading && i === chat.length - 1) ? (
+                      entry.id === speakingMessageId ? (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="mt-1 h-9 w-9 shrink-0 rounded-full"
+                          aria-label={t('stopSpeaking')}
+                          title={t('stopSpeaking')}
+                          onClick={onStopSpeaking}
+                        >
+                          <Square className="h-4 w-4" aria-hidden />
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="mt-1 h-9 w-9 shrink-0 rounded-full"
+                          aria-label={t('listen')}
+                          title={t('listen')}
+                          onClick={() => onListen(entry)}
+                        >
+                          <Volume2 className="h-4 w-4" aria-hidden />
+                        </Button>
+                      )
                     ) : null}
                   </div>
                 ) : (
