@@ -22,6 +22,14 @@ In voice mode the Sanadi avatar says its reply aloud, in the language of the rep
 - **Typed chat.** Assistant messages in typed chat get a "Listen" button. Typed chat never auto-plays; speech is always the patient's choice there. Voice mode auto-plays.
 - **Voice follows the avatar.** Female avatars use a female voice, male avatars a male voice (defaults below). The default "Sanadi" avatar uses the female voice unless you say otherwise.
 
+## Also in scope (found while checking this spec against the code)
+
+- **Playback controls:** a visible Stop/Mute control while the avatar speaks, and a remembered mute choice in the session settings sheet (stored in the browser only). Patients in public places or with a screen reader need a way to turn voice output off.
+- **Consent can be withdrawn mid-session:** `/voice/speak` checks consent on every call (it does), so withdrawing `voice` stops speech on the next chunk without extra code; a test pins this.
+- **Safety replies are spoken like any other reply.** No special casing, but the crisis reply text must be covered by the same language instruction logic; a test sends a crisis-style reply through `speak_reply`.
+- **No reply text in logs:** the route and `llm.speak` log lengths and outcomes, never the text.
+- **Docs and rules:** update `backend/README.md` (new alias and `LLM_MODEL_SPEECH`), `backend/Psychology Architecture.md` (voice endpoints table), `backend/.env.example` (`# LLM_MODEL_SPEECH=sanadi-tts`) and the AGENTS.md alias list; add the new route to `frontend/lib/backend-routes.json` only if it needs a new prefix (it does not: `/psychology` already exists).
+
 ## Out of scope
 
 Doctor-facing speech, provider-side audio streaming, per-sound visemes, server-side audio storage, changing the transcription model.
@@ -70,7 +78,7 @@ patient audio -> `/voice/transcribe` -> `/message` -> reply text on screen -> `/
 
 ## Open questions
 
-1. **Final model ID** for `sanadi-tts`: the live proxy now points `sanadi-tts` at the model you liked; the example config and its routing test need that exact ID written in. Needed from the owner.
+1. **Model ID:** resolved: `gemini/gemini-3.8-flash-tts` (owner's choice after the listening test). The example config and its routing test use this exact ID.
 2. **Voices:** resolved: one female voice (Kore) and one male voice (Puck) chosen by avatar gender; the default avatar is treated as female.
-3. **Consent version bump.** Resolved as: reword the `voice` label only (no `CURRENT_VERSION` change), unless the owner prefers asking everyone to re-consent.
+3. **Consent version bump.** Resolved by the owner: reword the `voice` label only (en, fr, ar); `CURRENT_VERSION` stays as is.
 4. **Billing.** The Gemini key must be on a billing-enabled project before real patients use this. The free tier may use content to improve Google products, and its quota ran out after about 13 speech calls in testing. Chunked playback sends several requests per reply, so the free tier will run out faster.
