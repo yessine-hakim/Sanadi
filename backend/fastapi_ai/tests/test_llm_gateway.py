@@ -386,3 +386,53 @@ def test_transcribe_retries_once_on_a_timeout(stt):
     stt.side_effect = [_timeout(), _transcription("ok")]
     assert llm.transcribe(b"x", filename="a.wav", language=None, user_id=1, feature="stt") == "ok"
     assert stt.call_count == 2
+
+
+@pytest.fixture
+def tts(monkeypatch, client):
+    monkeypatch.setattr(settings, "llm_model_speech", "dep-tts")
+    client.audio.speech.create.return_value = SimpleNamespace(content=b"RIFF", usage=None)
+    return client.audio.speech.create
+
+
+def test_speak_uses_the_speech_deployment_voice_and_instructions(tts, usage):
+    assert llm.speak("salam", voice="Kore", instructions="calm", user_id=1, feature="tts") == b"RIFF"
+    assert tts.call_args.kwargs == {
+        "model": "dep-tts", "voice": "Kore", "input": "salam", "response_format": "wav",
+        "extra_body": {"instructions": "calm"},
+    }
+    usage.record.assert_called_once_with(
+        user_id=1, feature="tts", tier="speech", deployment="dep-tts", prompt_tokens=1, completion_tokens=0
+    )
+
+
+def test_speak_without_instructions_sends_no_extra_body(tts):
+    llm.speak("salam", voice="Kore", instructions=None, user_id=1, feature="tts")
+    assert "extra_body" not in tts.call_args.kwargs
+
+
+def test_speak_requires_a_speech_deployment(monkeypatch, client):
+    monkeypatch.setattr(settings, "llm_model_speech", "")
+    with pytest.raises(llm.AIUnavailable):
+        llm.speak("x", voice="Kore", instructions=None, user_id=1, feature="tts")
+    client.audio.speech.create.assert_not_called()
+
+
+def test_speak_over_cap_raises_before_calling(tts, usage):
+    usage.today.return_value = 100
+    with pytest.raises(llm.AIQuotaExceeded):
+        llm.speak("x", voice="Kore", instructions=None, user_id=1, feature="tts")
+    tts.assert_not_called()
+
+
+def test_speak_retries_once_on_a_timeout(tts):
+    tts.side_effect = [_timeout(), SimpleNamespace(content=b"ok", usage=None)]
+    assert llm.speak("x", voice="Kore", instructions=None, user_id=1, feature="tts") == b"ok"
+    assert tts.call_count == 2
+
+
+def test_speak_never_logs_the_text(tts, caplog):
+    tts.side_effect = _status_error(openai.APIStatusError, 500)
+    with pytest.raises(llm.AIUnavailable):
+        llm.speak("secret reply", voice="Kore", instructions=None, user_id=1, feature="tts")
+    assert "secret reply" not in caplog.text

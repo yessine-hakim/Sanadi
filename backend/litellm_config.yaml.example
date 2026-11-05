@@ -3,6 +3,7 @@
 # and model names live; secrets come from the proxy's environment (backend/litellm.env).
 # sanadi-small and sanadi-large must be non-reasoning chat models (gpt-4o / gpt-4.1 class).
 # sanadi-transcribe is Gemini 3.5 Transcribe (Google AI Studio) and needs no deployment name.
+# sanadi-tts is Gemini 3.8 Flash TTS (Google AI Studio).
 
 model_list:
   - model_name: sanadi-small
@@ -26,6 +27,10 @@ model_list:
   - model_name: sanadi-transcribe
     litellm_params:
       model: gemini/gemini-3.5-transcribe
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: sanadi-tts
+    litellm_params:
+      model: gemini/gemini-3.8-flash-tts
       api_key: os.environ/GEMINI_API_KEY
 
 general_settings:

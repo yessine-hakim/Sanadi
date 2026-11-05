@@ -32,7 +32,7 @@ def _routes():
 
 
 NAMES = {"assert_consent", "assert_patient_consent"}
-ROUTE_FLOOR = 22  # raise this when you add an AI route, so a dropped route cannot go unnoticed
+ROUTE_FLOOR = 23  # raise this when you add an AI route, so a dropped route cannot go unnoticed
 
 
 def calls_consent(fn) -> bool:
@@ -78,6 +78,17 @@ def test_voice_transcribe_without_voice_consent_is_403(monkeypatch):
     r = TestClient(a, raise_server_exceptions=False).post(
         "/psychology/voice/transcribe", files={"audio": ("a.wav", b"x", "audio/wav")}
     )
+    assert r.status_code == 403
+    assert "consent_required" in r.text
+
+
+@pytest.mark.real_consent
+def test_voice_speak_without_voice_consent_is_403(monkeypatch):
+    _grant_only_ai(monkeypatch)
+    a = FastAPI()
+    a.include_router(psychology_router.router)
+    a.dependency_overrides[get_current_claims] = lambda: {"role": "patient", "user_id": 4}
+    r = TestClient(a, raise_server_exceptions=False).post("/psychology/voice/speak", json={"text": "hi"})
     assert r.status_code == 403
     assert "consent_required" in r.text
 

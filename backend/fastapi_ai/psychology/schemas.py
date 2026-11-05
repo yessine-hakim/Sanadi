@@ -159,6 +159,12 @@ class VoiceTranscribeResponse(BaseModel):
     language_guess: str | None = None
 
 
+class VoiceSpeakRequest(BaseModel):
+    text: str
+    language: Literal["en", "fr", "ar", "darija", "mixed"] = "en"
+    voice_gender: Literal["female", "male"] = "female"
+
+
 class SessionEndRequest(BaseModel):
     session_id: str
     patient_id: int = Field(gt=0)

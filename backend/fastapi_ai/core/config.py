@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     llm_model_large: str = "sanadi-large"
     llm_model_embedding: str = "sanadi-embedding"
     llm_model_transcribe: str = "sanadi-transcribe"
+    llm_model_speech: str = "sanadi-tts"
     # Daily prompt+completion tokens per user (UTC day); 0 disables the cap.
     ai_daily_token_cap_per_user: int = 200000
     # Must match the embedding model output (text-embedding-3-small = 1536).
@@ -116,6 +117,10 @@ class Settings(BaseSettings):
 
     # Sanadi voice: speech-to-text runs on LLM_MODEL_TRANSCRIBE.
     psychology_voice_max_upload_bytes: int = 10 * 1024 * 1024
+    # The avatar speaks replies on LLM_MODEL_SPEECH; Gemini prebuilt voices, and the longest text one call may speak.
+    psychology_speech_voice_female: str = "Kore"
+    psychology_speech_voice_male: str = "Puck"
+    psychology_speech_max_chars: int = 400
 
     # Azure Document Intelligence (OCR)
     azure_document_intelligence_endpoint: str = ""

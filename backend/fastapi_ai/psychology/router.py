@@ -5,7 +5,7 @@ from datetime import datetime
 import logging
 import time
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
 
 from core.config import settings
 from core.internal_auth import require_internal_key
@@ -28,10 +28,11 @@ from psychology.schemas import (
     SessionStartRequest,
     SessionStartResponse,
     TrendResponse,
+    VoiceSpeakRequest,
     VoiceTranscribeResponse,
 )
 from psychology.knowledge_ingestion import build_ingestion_manifest, get_knowledge_base
-from psychology.voice_service import transcribe_audio_bytes
+from psychology.voice_service import speak_reply, transcribe_audio_bytes
 from psychology.service import create_psychology_service
 
 router = APIRouter(prefix="/psychology", tags=["psychology"])
@@ -282,6 +283,25 @@ async def voice_transcribe(
     if not text.strip():
         raise HTTPException(status_code=422, detail="no speech detected in audio")
     return VoiceTranscribeResponse(text=text, language_guess=guessed)
+
+
+@router.post("/voice/speak")
+async def voice_speak(
+    payload: VoiceSpeakRequest,
+    claims: dict = Depends(require_roles("patient")),
+) -> Response:
+    """Text-to-speech for the avatar's replies, via the LLM gateway; returns audio/wav."""
+    await asyncio.to_thread(assert_consent, claims, None, ("voice",))
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="empty text")
+    if len(text) > settings.psychology_speech_max_chars:
+        raise HTTPException(status_code=413, detail=f"text exceeds maximum length ({settings.psychology_speech_max_chars} characters)")
+    audio = await asyncio.to_thread(
+        speak_reply, text, language=payload.language, voice_gender=payload.voice_gender,
+        user_id=claim_user_id(claims) or None,
+    )
+    return Response(content=audio, media_type="audio/wav")
 
 
 @router.get("/knowledge/search")

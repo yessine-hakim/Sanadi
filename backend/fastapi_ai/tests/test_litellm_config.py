@@ -19,6 +19,7 @@ def test_example_defines_every_alias_the_code_uses():
         settings.llm_model_large,
         settings.llm_model_embedding,
         settings.llm_model_transcribe,
+        settings.llm_model_speech,
     }
     assert names == needed
 
@@ -27,6 +28,14 @@ def test_transcribe_alias_routes_to_gemini_with_its_own_key():
     entry = next(m for m in _example()["model_list"] if m["model_name"] == settings.llm_model_transcribe)
     assert entry["litellm_params"] == {
         "model": "gemini/gemini-3.5-transcribe",
+        "api_key": "os.environ/GEMINI_API_KEY",
+    }
+
+
+def test_speech_alias_routes_to_gemini_tts():
+    entry = next(m for m in _example()["model_list"] if m["model_name"] == settings.llm_model_speech)
+    assert entry["litellm_params"] == {
+        "model": "gemini/gemini-3.8-flash-tts",
         "api_key": "os.environ/GEMINI_API_KEY",
     }
 

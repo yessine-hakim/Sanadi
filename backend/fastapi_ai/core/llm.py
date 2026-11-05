@@ -261,3 +261,20 @@ def transcribe(audio: bytes, *, filename: str, language: str | None, user_id: in
     _meter(user_id=user_id, feature=feature, tier="transcribe", deployment=deployment,
            prompt_tokens=getattr(usage, "input_tokens", 0) or 0, completion_tokens=getattr(usage, "output_tokens", 0) or 0)
     return (resp.text or "").strip()
+
+
+def speak(text: str, *, voice: str, instructions: str | None, user_id: int | None, feature: str) -> bytes:
+    _require_configured()
+    deployment = settings.llm_model_speech
+    if not deployment:
+        raise AIUnavailable("LLM gateway speech model is not configured")
+    _check_cap(user_id)
+    kwargs: dict[str, Any] = {"model": deployment, "voice": voice, "input": text, "response_format": "wav"}
+    if instructions:
+        kwargs["extra_body"] = {"instructions": instructions}  # style/accent hint; never part of the spoken input
+    resp = _with_retry(_client().audio.speech.create, **kwargs)
+    usage = getattr(resp, "usage", None)
+    _meter(user_id=user_id, feature=feature, tier="speech", deployment=deployment,
+           prompt_tokens=getattr(usage, "input_tokens", 0) or len(text) // 4,
+           completion_tokens=getattr(usage, "output_tokens", 0) or 0)
+    return resp.content

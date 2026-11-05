@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from core import llm
+from core.config import settings
 
 
 def _stt_language(hint: str | None) -> str | None:
@@ -38,3 +39,29 @@ def transcribe_audio_bytes(
     text = llm.transcribe(data, filename=filename, language=lang, user_id=user_id, feature="psychology.voice_stt")
     guessed = lang or (language_hint.strip().lower() if language_hint and language_hint.strip() else None)
     return text, guessed
+
+
+_STYLES = {
+    "darija": (
+        "Speak in a warm, calm Tunisian Derja accent, like a Tunisian friend. "
+        "Not Modern Standard Arabic, not Egyptian. Keep French words French."
+    ),
+    **dict.fromkeys(("ar", "fr", "en"), "Speak warmly and calmly, at a gentle pace."),
+}
+
+
+def speech_style(language: str) -> str | None:
+    """Accent/pace instruction for the speech model; None for mixed or unknown languages."""
+    return _STYLES.get(language)
+
+
+def speak_reply(text: str, *, language: str, voice_gender: str, user_id: int | None) -> bytes:
+    """
+    Return WAV audio of `text` in the avatar's voice.
+
+    Raises:
+        AIUnavailable: The LLM gateway or its speech alias is not configured, or the call failed.
+        AIQuotaExceeded: The caller's daily AI cap is reached.
+    """
+    voice = settings.psychology_speech_voice_male if voice_gender == "male" else settings.psychology_speech_voice_female
+    return llm.speak(text, voice=voice, instructions=speech_style(language), user_id=user_id, feature="psychology.voice_tts")
