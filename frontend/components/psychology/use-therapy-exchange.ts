@@ -24,6 +24,8 @@ type ExchangeDeps = {
   setAvatarPhase: (phase: AvatarPhase) => void
   setInput: (value: string) => void
   setLatestSpeechTranscript: (value: string) => void
+  /** Voice mode only: speak a reply once it is on screen. */
+  speakReply?: (messageId: string, text: string, language: string) => void
 }
 
 export type SendTherapyExchangeArgs = {
@@ -45,9 +47,9 @@ export function useTherapyExchange(deps: ExchangeDeps) {
   const [thoughtRecordByMessage, setThoughtRecordByMessage] = useState<Record<string, ThoughtRecord>>({})
   const [lastRecognitionSentHints, setLastRecognitionSentHints] = useState<RecognitionSentHints | null>(null)
 
-  async function streamAssistantMessage(content: string, techniqueUsed?: string) {
+  async function streamAssistantMessage(content: string, language: string, techniqueUsed?: string) {
     const id = `${Date.now()}-assistant`
-    setChat((old) => [...old, { id, role: 'assistant', content: '', createdAt: new Date().toISOString(), kind: 'text' }])
+    setChat((old) => [...old, { id, role: 'assistant', content: '', createdAt: new Date().toISOString(), kind: 'text', language }])
     for (let i = 1; i <= content.length; i += 2) {
       const partial = content.slice(0, i)
       setChat((old) => old.map((m) => (m.id === id ? { ...m, content: partial } : m)))
@@ -77,8 +79,16 @@ export function useTherapyExchange(deps: ExchangeDeps) {
       const id = `${Date.now()}-assistant`
       setChat((old) => [
         ...old,
-        { id, role: 'assistant', content: result.reply, createdAt: new Date().toISOString(), kind: 'text' },
+        {
+          id,
+          role: 'assistant',
+          content: result.reply,
+          createdAt: new Date().toISOString(),
+          kind: 'text',
+          language: result.language_detected,
+        },
       ])
+      deps.speakReply?.(id, result.reply, result.language_detected)
       if (result.technique_used === 'cognitive_restructuring') {
         const thoughtId = `${Date.now()}-thought-record`
         setThoughtRecordByMessage((old) => ({
@@ -96,11 +106,11 @@ export function useTherapyExchange(deps: ExchangeDeps) {
           },
         ])
       }
-      // The reply is shown as text only; release the 'thinking' phase set when the turn started.
+      // Release the 'thinking' phase set when the turn started; the page shows 'speaking' while audio plays.
       setAvatarPhase('idle')
       return
     }
-    await streamAssistantMessage(result.reply, result.technique_used)
+    await streamAssistantMessage(result.reply, result.language_detected, result.technique_used)
   }
 
   async function sendTherapyExchange(args: SendTherapyExchangeArgs) {

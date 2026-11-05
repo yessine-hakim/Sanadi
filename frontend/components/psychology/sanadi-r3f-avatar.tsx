@@ -26,9 +26,11 @@ type Props = {
   className?: string
   /** Same-origin or HTTPS `.glb` URL; when omitted, uses `NEXT_PUBLIC_SANADI_TALKINGHEAD_GLB` or bundled default. */
   glbUrl?: string | null
+  /** Reply audio; its loudness opens the jaw while `phase` is 'speaking'. */
+  analyser?: AnalyserNode | null
 }
 
-type StateBridge = { phase: AvatarPhase; emotion: AvatarEmotion | null }
+type StateBridge = { phase: AvatarPhase; emotion: AvatarEmotion | null; analyser: AnalyserNode | null }
 
 // ─── ARKit morph name constants ───────────────────────────────────────────────
 
@@ -301,6 +303,8 @@ function AvatarScene({ stateRef, glbUrl, onLoad }: SceneProps) {
   const eyeCurrH      = useRef(0)
   const eyeCurrV      = useRef(0)
   const timeAcc       = useRef(0)
+  const jawCurr       = useRef(0)
+  const waveBuf       = useRef<Uint8Array<ArrayBuffer> | null>(null)
 
   useFrame((_, dt) => {
     mixerRef.current?.update(dt)
@@ -348,6 +352,19 @@ function AvatarScene({ stateRef, glbUrl, onLoad }: SceneProps) {
     // ── Emotion morphs ────────────────────────────────────────────────
     const emotMorphs = EMOTION_MORPHS[sb.emotion ?? 'neutral'] ?? {}
 
+    // ── Jaw from reply loudness (RMS of the waveform, centred on 128) ──
+    let jawTarget = 0
+    if (sb.phase === 'speaking' && sb.analyser) {
+      const a = sb.analyser
+      if (waveBuf.current?.length !== a.fftSize) waveBuf.current = new Uint8Array(a.fftSize)
+      const buf = waveBuf.current
+      a.getByteTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) { const x = (v - 128) / 128; sum += x * x }
+      jawTarget = Math.min(1, Math.sqrt(sum / buf.length) * 4)
+    }
+    jawCurr.current = THREE.MathUtils.lerp(jawCurr.current, jawTarget, 0.35)
+
     // ── Apply to facial morph meshes only (body meshes may reuse ARKit names with different semantics) ──
     for (const mesh of meshes) {
       if (!isLikelyFacialMorphMesh(mesh)) continue
@@ -357,6 +374,8 @@ function AvatarScene({ stateRef, glbUrl, onLoad }: SceneProps) {
       // Blink
       const bli = dict[M_BLINK_L]; if (bli !== undefined) inf[bli] = blinkV
       const bri = dict[M_BLINK_R]; if (bri !== undefined) inf[bri] = blinkV
+
+      const jaw = dict[M_JAW]; if (jaw !== undefined) inf[jaw] = jawCurr.current
 
       // Emotion expression — very slow lerp for natural transitions
       for (const key of EMOTION_KEYS) {
@@ -440,17 +459,18 @@ function resolveTalkingHeadGlb(override?: string | null): string {
 // ─── Outer component ──────────────────────────────────────────────────────────
 
 export function SanadiTalkingHead({
-  active, phase, emotion, distressScore: _ds, variant = 'overlay', className, glbUrl: glbUrlProp,
+  active, phase, emotion, distressScore: _ds, variant = 'overlay', className, glbUrl: glbUrlProp, analyser,
 }: Props) {
   const [sceneReady, setSceneReady] = useState(false)
   const [sceneError, setSceneError] = useState<string | null>(null)
   const glbUrl = resolveTalkingHeadGlb(glbUrlProp)
 
-  const stateBridge = useRef<StateBridge>({ phase: 'idle', emotion: null })
+  const stateBridge = useRef<StateBridge>({ phase: 'idle', emotion: null, analyser: null })
 
   // Keep state bridge in sync without re-rendering the Canvas
   useEffect(() => { stateBridge.current.phase = phase }, [phase])
   useEffect(() => { stateBridge.current.emotion = emotion ?? null }, [emotion])
+  useEffect(() => { stateBridge.current.analyser = analyser ?? null }, [analyser])
 
   const onSceneLoad = useCallback(() => setSceneReady(true), [])
 
@@ -474,6 +494,7 @@ export function SanadiTalkingHead({
 
   const phaseLabel = phase === 'listening' ? 'Sanadi is listening'
     : phase === 'thinking' ? 'Sanadi is thinking'
+    : phase === 'speaking' ? 'Sanadi is speaking'
     : 'Sanadi companion'
 
   return (

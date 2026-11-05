@@ -37,6 +37,8 @@ export function SessionSettingsSheet({
   cameraOn,
   onStartCamera,
   onStopCamera,
+  speakReplies,
+  onSpeakRepliesChange,
   liveEmotion,
   lastRecognitionSentHints,
   latestResult,
@@ -53,6 +55,8 @@ export function SessionSettingsSheet({
   cameraOn: boolean
   onStartCamera: () => void
   onStopCamera: () => void
+  speakReplies: boolean
+  onSpeakRepliesChange: (on: boolean) => void
   liveEmotion: LiveEmotion | null
   lastRecognitionSentHints: RecognitionSentHints | null
   latestResult: PsychologyMessageResult | null
@@ -166,6 +170,20 @@ export function SessionSettingsSheet({
                   if (on) onStartCamera()
                   else onStopCamera()
                 }}
+              />
+            </div>
+          </div>
+
+          <Separator className="my-5 bg-border/60" />
+
+          <div className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-semibold leading-snug">{t('speakReplies')}</p>
+              <Switch
+                checked={speakReplies}
+                aria-label={t('speakReplies')}
+                disabled={!user?.consent?.voice}
+                onCheckedChange={onSpeakRepliesChange}
               />
             </div>
           </div>

@@ -15,6 +15,8 @@ type VoiceTurnDeps = {
   setAvatarPhase: (phase: AvatarPhase) => void
   setChatError: (message: string | null) => void
   sendTherapyExchange: (args: SendTherapyExchangeArgs) => Promise<void>
+  unlockSpeech: () => void
+  stopSpeech: () => void
 }
 
 /** Voice mode: record one spoken turn, transcribe it, and send it with the audio for speech emotion. */
@@ -27,6 +29,8 @@ export function useVoiceTurn({
   setAvatarPhase,
   setChatError,
   sendTherapyExchange,
+  unlockSpeech,
+  stopSpeech,
 }: VoiceTurnDeps) {
   const [voiceRecording, setVoiceRecording] = useState(false)
   const [voiceAvatarError, setVoiceAvatarError] = useState<string | null>(null)
@@ -71,6 +75,9 @@ export function useVoiceTurn({
     }
     const existing = voiceRecorderRef.current
     if (existing && existing.state !== 'inactive') return
+    // Still inside the Speak tap (before any await): unlocking here lets this turn's reply play aloud.
+    unlockSpeech()
+    stopSpeech()
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
@@ -168,7 +175,7 @@ export function useVoiceTurn({
       setChatError('Microphone permission is required for Voice mode.')
       setAvatarPhase('idle')
     }
-  }, [patientId, preferredSessionLang, voiceModeActive])
+  }, [patientId, preferredSessionLang, voiceModeActive, unlockSpeech, stopSpeech])
 
   const stopVoiceRecordingTurn = useCallback(() => {
     const rec = voiceRecorderRef.current

@@ -2,7 +2,7 @@
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useTranslations } from 'next-intl'
-import { CameraOff, Headphones, Mic, SendHorizonal, Sparkles, Video } from 'lucide-react'
+import { CameraOff, Headphones, Mic, SendHorizonal, Sparkles, Video, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { useAuth } from '@/components/auth-context'
@@ -62,6 +62,7 @@ export function SessionChatView({
   startingSession,
   voiceRecording,
   chatError,
+  onListen,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>
   chat: ChatEntry[]
@@ -79,6 +80,8 @@ export function SessionChatView({
   startingSession: boolean
   voiceRecording: boolean
   chatError: string | null
+  /** Speaks one assistant reply; omitted when spoken replies are off. */
+  onListen?: (entry: ChatEntry) => void
 }) {
   const t = useTranslations('psychology')
   const { user } = useAuth()
@@ -105,6 +108,19 @@ export function SessionChatView({
                     <div className="rounded-[1.65rem] border border-border/80 bg-[color:var(--sanadi-chat-assistant)] px-5 py-3.5 text-left text-[1.02rem] leading-relaxed text-foreground shadow-md ring-1 ring-black/[0.03] dark:ring-white/[0.06]">
                       {entry.content}
                     </div>
+                    {voiceOk && onListen && entry.content ? (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="mt-1 h-9 w-9 shrink-0 rounded-full"
+                        aria-label={t('listen')}
+                        title={t('listen')}
+                        onClick={() => onListen(entry)}
+                      >
+                        <Volume2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="max-w-[84%] rounded-[1.65rem] border border-border/80 bg-[color:var(--sanadi-chat-patient)] px-4 py-3 text-left text-sm leading-relaxed text-foreground shadow-md ring-1 ring-black/[0.03] dark:ring-white/[0.06]">

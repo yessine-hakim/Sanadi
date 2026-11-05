@@ -2,7 +2,7 @@
 
 import { Suspense, lazy, type RefObject } from 'react'
 import { useTranslations } from 'next-intl'
-import { CameraOff, Keyboard, Video } from 'lucide-react'
+import { CameraOff, Keyboard, Square, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AiDisclaimer } from '@/components/ai-disclaimer'
 import { useAuth } from '@/components/auth-context'
@@ -31,6 +31,8 @@ export function SessionVoiceView({
   showBreathingCue,
   onDismissBreathingCue,
   analyserRef,
+  speechAnalyser,
+  onStopSpeaking,
   waveSpeaker,
   chatError,
   loading,
@@ -52,6 +54,8 @@ export function SessionVoiceView({
   showBreathingCue: boolean
   onDismissBreathingCue: () => void
   analyserRef: RefObject<AnalyserNode | null>
+  speechAnalyser: AnalyserNode | null
+  onStopSpeaking: () => void
   waveSpeaker: WaveformSpeaker
   chatError: string | null
   loading: boolean
@@ -91,12 +95,19 @@ export function SessionVoiceView({
                       phase={avatarPhase}
                       emotion={emotion}
                       distressScore={distressScore}
+                      analyser={speechAnalyser}
                     />
                   </Suspense>
                 </VoiceAvatarErrorBoundary>
               )}
             </div>
             <p className="text-balance text-center text-sm font-medium text-muted-foreground">{voicePhaseLine}</p>
+            {avatarPhase === 'speaking' ? (
+              <Button type="button" variant="outline" size="sm" className="rounded-full px-4" onClick={onStopSpeaking}>
+                <Square className="h-3.5 w-3.5" aria-hidden />
+                {t('stopSpeaking')}
+              </Button>
+            ) : null}
 
             {showBreathingCue ? (
               <SanadiBreathingCue className="w-full max-w-[480px]" onDismiss={onDismissBreathingCue} />

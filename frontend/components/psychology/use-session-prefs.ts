@@ -5,14 +5,16 @@ import { SANADI_DEFAULT_AVATAR_PATH, coerceSanadiAvatarPath } from '@/lib/sanadi
 import {
   SANADI_PREF_AVATAR_KEY,
   SANADI_PREF_LANG_KEY,
+  SANADI_PREF_SPEAK_KEY,
   coercePreferredLang,
   type PreferredSessionLang,
 } from './session-helpers'
 
-/** Session language and companion avatar, remembered in sessionStorage. */
+/** Session language, companion avatar and spoken replies, remembered in sessionStorage. */
 export function useSessionPrefs() {
   const [preferredSessionLang, setPreferredSessionLang] = useState<PreferredSessionLang>('mixed')
   const [sanadiAvatarPath, setSanadiAvatarPath] = useState<string>(SANADI_DEFAULT_AVATAR_PATH)
+  const [speakReplies, setSpeakRepliesState] = useState(true)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -37,6 +39,7 @@ export function useSessionPrefs() {
     try {
       const saved = coerceSanadiAvatarPath(sessionStorage.getItem(SANADI_PREF_AVATAR_KEY))
       setSanadiAvatarPath(saved)
+      setSpeakRepliesState(sessionStorage.getItem(SANADI_PREF_SPEAK_KEY) !== 'false')
     } catch {
       /* ignore */
     }
@@ -52,5 +55,15 @@ export function useSessionPrefs() {
     }
   }, [])
 
-  return { preferredSessionLang, setPreferredSessionLang, sanadiAvatarPath, selectSanadiAvatar }
+  const setSpeakReplies = useCallback((on: boolean) => {
+    setSpeakRepliesState(on)
+    if (typeof window === 'undefined') return
+    try {
+      sessionStorage.setItem(SANADI_PREF_SPEAK_KEY, String(on))
+    } catch {
+      /* ignore */
+    }
+  }, [])
+
+  return { preferredSessionLang, setPreferredSessionLang, sanadiAvatarPath, selectSanadiAvatar, speakReplies, setSpeakReplies }
 }

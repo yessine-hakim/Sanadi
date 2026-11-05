@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils'
 
-export type AvatarPhase = 'idle' | 'listening' | 'thinking'
+export type AvatarPhase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
 export type AvatarEmotion = 'neutral' | 'happy' | 'anxious' | 'distressed' | 'depressed'
 

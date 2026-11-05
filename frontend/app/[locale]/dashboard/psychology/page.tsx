@@ -10,7 +10,7 @@ import { endPsychologySession, startPsychologySession } from '@/lib/psychology-a
 import type { AvatarPhase } from '@/components/psychology/sanadi-avatar'
 import { SanadiMoodRing } from '@/components/psychology/sanadi-mood-ring'
 import type { WaveformSpeaker } from '@/components/psychology/sanadi-waveform'
-import { pct01 } from '@/components/psychology/session-helpers'
+import { pct01, type ChatEntry } from '@/components/psychology/session-helpers'
 import { CareTeamNotice, SessionIntro } from '@/components/psychology/session-intro'
 import { LanguagePicker } from '@/components/psychology/session-pickers'
 import { SessionChatView } from '@/components/psychology/session-chat-view'
@@ -18,9 +18,11 @@ import { SessionSettingsSheet } from '@/components/psychology/session-settings-s
 import { SessionVoiceView } from '@/components/psychology/session-voice-view'
 import { useCameraEmotion } from '@/components/psychology/use-camera-emotion'
 import { useDictation } from '@/components/psychology/use-dictation'
+import { useReplySpeech } from '@/components/psychology/use-reply-speech'
 import { useSessionPrefs } from '@/components/psychology/use-session-prefs'
 import { useTherapyExchange } from '@/components/psychology/use-therapy-exchange'
 import { useVoiceTurn } from '@/components/psychology/use-voice-turn'
+import { avatarVoiceGender } from '@/lib/sanadi-avatars'
 import { cn } from '@/lib/utils'
 
 const notoSansArabic = Noto_Sans_Arabic({
@@ -48,10 +50,34 @@ export default function PsychologyPage() {
   const [breathingCueDismissed, setBreathingCueDismissed] = useState(false)
   const lastAssistantReplySigRef = useRef<string>('')
   const blockedForReviewRef = useRef(false)
-  const { preferredSessionLang, setPreferredSessionLang, sanadiAvatarPath, selectSanadiAvatar } = useSessionPrefs()
+  const { preferredSessionLang, setPreferredSessionLang, sanadiAvatarPath, selectSanadiAvatar, speakReplies, setSpeakReplies } =
+    useSessionPrefs()
 
   const role = user?.role
   const isPatient = role === 'patient'
+  const voiceOk = !!user?.consent?.voice
+  const voiceGender = avatarVoiceGender(sanadiAvatarPath)
+  const {
+    speaking,
+    play: playReply,
+    stop: stopReply,
+    unlock: unlockReply,
+    analyser: replyAnalyser,
+  } = useReplySpeech({ enabled: speakReplies && voiceOk, voiceGender })
+  // The voice id is in the cache key so a changed avatar never replays the old voice.
+  const speakReply = useCallback(
+    (messageId: string, text: string, language: string) => playReply(`${messageId}:${voiceGender}`, text, language),
+    [playReply, voiceGender],
+  )
+  // The voice turn's recorder callback keeps the render that started it; read the current speaker through a ref.
+  const speakReplyRef = useRef(speakReply)
+  useEffect(() => {
+    speakReplyRef.current = speakReply
+  }, [speakReply])
+
+  useEffect(() => {
+    if (!speakReplies || !voiceOk || !voiceModeActive) stopReply()
+  }, [speakReplies, voiceOk, voiceModeActive, stopReply])
 
   const patientId = useMemo(() => {
     const fromSession = user?.userId
@@ -105,6 +131,7 @@ export default function PsychologyPage() {
     setAvatarPhase,
     setInput,
     setLatestSpeechTranscript,
+    speakReply: (messageId, text, language) => speakReplyRef.current(messageId, text, language),
   })
   const { micListening, toggleMic, stopDictation } = useDictation(preferredSessionLang, setLatestSpeechTranscript, setInput)
   const {
@@ -124,6 +151,8 @@ export default function PsychologyPage() {
     setAvatarPhase,
     setChatError,
     sendTherapyExchange,
+    unlockSpeech: unlockReply,
+    stopSpeech: stopReply,
   })
 
   const displayEmotion = liveEmotion
@@ -139,11 +168,20 @@ export default function PsychologyPage() {
     return 'idle'
   }, [voiceModeActive, voiceRecording])
 
+  // Listening and thinking win over speaking; a new recording stops the speech anyway.
+  const shownAvatarPhase: AvatarPhase = speaking && avatarPhase === 'idle' ? 'speaking' : avatarPhase
+
   const voicePhaseLine = useMemo(() => {
-    if (avatarPhase === 'listening') return t('voicePhaseListening')
-    if (avatarPhase === 'thinking') return t('voicePhaseThinking')
+    if (shownAvatarPhase === 'listening') return t('voicePhaseListening')
+    if (shownAvatarPhase === 'thinking') return t('voicePhaseThinking')
+    if (shownAvatarPhase === 'speaking') return t('voicePhaseSpeaking')
     return t('voicePhaseIdle')
-  }, [avatarPhase, t])
+  }, [shownAvatarPhase, t])
+
+  function listenTo(entry: ChatEntry) {
+    unlockReply()
+    speakReply(entry.id, entry.content, entry.language ?? 'en')
+  }
 
   const showVoiceBreathingCue = useMemo(() => {
     if (!voiceModeActive || breathingCueDismissed) return false
@@ -230,6 +268,7 @@ export default function PsychologyPage() {
       stopCamera()
       stopDictation()
       releaseVoiceAudio()
+      stopReply()
       setVoiceModeActive(false)
       setAvatarPhase('idle')
       setSessionId(null)
@@ -352,6 +391,8 @@ export default function PsychologyPage() {
             cameraOn={cameraOn}
             onStartCamera={() => void startCamera()}
             onStopCamera={stopCamera}
+            speakReplies={speakReplies}
+            onSpeakRepliesChange={setSpeakReplies}
             liveEmotion={liveEmotion}
             lastRecognitionSentHints={lastRecognitionSentHints}
             latestResult={latestResult}
@@ -389,13 +430,15 @@ export default function PsychologyPage() {
               voiceAvatarError={voiceAvatarError}
               onAvatarError={setVoiceAvatarError}
               sanadiAvatarPath={sanadiAvatarPath}
-              avatarPhase={avatarPhase}
+              avatarPhase={shownAvatarPhase}
               emotion={displayEmotion?.label ?? null}
               distressScore={distressScore}
               voicePhaseLine={voicePhaseLine}
               showBreathingCue={showVoiceBreathingCue}
               onDismissBreathingCue={() => setBreathingCueDismissed(true)}
               analyserRef={voiceAnalyserRef}
+              speechAnalyser={replyAnalyser}
+              onStopSpeaking={stopReply}
               waveSpeaker={waveSpeaker}
               chatError={chatError}
               loading={loading}
@@ -423,6 +466,7 @@ export default function PsychologyPage() {
               startingSession={startingSession}
               voiceRecording={voiceRecording}
               chatError={chatError}
+              onListen={speakReplies ? listenTo : undefined}
             />
           )}
       </div>

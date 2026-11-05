@@ -6,6 +6,7 @@ export type PreferredSessionLang = 'mixed' | 'en' | 'fr' | 'ar'
 
 export const SANADI_PREF_LANG_KEY = 'sanadi_pref_lang'
 export const SANADI_PREF_AVATAR_KEY = 'sanadi_pref_avatar_path'
+export const SANADI_PREF_SPEAK_KEY = 'sanadi_pref_speak_replies'
 
 export function coercePreferredLang(raw: string | null): PreferredSessionLang {
   if (raw === 'en' || raw === 'fr' || raw === 'ar' || raw === 'mixed') return raw
@@ -47,6 +48,8 @@ export type ChatEntry = {
   content: string
   createdAt: string
   kind?: 'text' | 'thought_record'
+  /** Detected language of an assistant reply, used to speak it. */
+  language?: string
 }
 export type ThoughtRecord = {
   event: string
