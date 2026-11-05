@@ -1,0 +1,39 @@
+from django.conf import settings
+from django.core.mail import EmailMessage
+
+from .tokens import unsubscribe_url
+
+PATHS = {"patient": "dashboard", "doctor": "dashboard/clinical", "caregiver": "dashboard/care-circle"}
+
+# fr and ar are a draft for native review.
+TITLES = {
+    "crisis": {"en": "Urgent: crisis support", "fr": "Urgent : soutien en situation de crise", "ar": "عاجل: دعم في حالة أزمة"},
+    "review_requested": {"en": "Urgent: clinician review requested", "fr": "Urgent : examen par un clinicien demandé", "ar": "عاجل: طلب مراجعة من الطبيب"},
+    "risk_critical": {"en": "Urgent: risk is now critical", "fr": "Urgent : le risque est désormais critique", "ar": "عاجل: أصبح الخطر حرجًا"},
+    "glucose_low": {"en": "Urgent: very low glucose reading", "fr": "Urgent : glycémie très basse", "ar": "عاجل: قراءة سكر منخفضة جدًا"},
+    "digest": {"en": "Daily care summary", "fr": "Résumé quotidien des soins", "ar": "ملخص الرعاية اليومي"},
+}
+
+# fr and ar are a draft for native review.
+TEXT = {
+    "body": {"en": "You have a new message in Sanadi. Sign in to read it.", "fr": "Vous avez un nouveau message dans Sanadi. Connectez-vous pour le lire.", "ar": "لديك رسالة جديدة في Sanadi. سجّل الدخول لقراءتها."},
+    "unsubscribe_line": {"en": "Turn off these emails:", "fr": "Désactiver ces e-mails :", "ar": "إيقاف هذه الرسائل:"},
+    "page_button": {"en": "Turn off email", "fr": "Désactiver les e-mails", "ar": "إيقاف البريد الإلكتروني"},
+    "page_done": {"en": "Email notifications are off.", "fr": "Les notifications par e-mail sont désactivées.", "ar": "تم إيقاف إشعارات البريد الإلكتروني."},
+    "page_invalid": {"en": "This link is not valid.", "fr": "Ce lien n'est pas valide.", "ar": "هذا الرابط غير صالح."},
+}
+
+
+def build_message(row) -> EmailMessage:
+    lang = row.language
+    title = TITLES[row.title_key][lang]
+    link = f"{settings.FRONTEND_PUBLIC_URL}/{lang}/{PATHS[row.audience]}"
+    unsub = unsubscribe_url(row.recipient_id)
+    body = "\n".join([title, TEXT["body"][lang], link, "", f'{TEXT["unsubscribe_line"][lang]} {unsub}'])
+    return EmailMessage(
+        f"Sanadi: {title}",
+        body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[row.recipient.email],
+        headers={"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+    )
