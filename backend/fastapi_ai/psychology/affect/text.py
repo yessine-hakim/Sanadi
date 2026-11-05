@@ -133,14 +133,3 @@ def detect_language(text: str) -> str:
     if any(token in lower for token in ("bonjour", "hello", "مرحبا", "salam")):
         return "mixed"
     return "en"
-
-
-def crisis_probability(text: str) -> float:
-    lower = text.lower()
-    hot_words = ("suicide", "kill myself", "end my life", "can't go on", "hurt myself")
-    medium_words = ("hopeless", "no point", "worthless", "give up")
-    if any(token in lower for token in hot_words):
-        return 0.91
-    if any(token in lower for token in medium_words):
-        return 0.66
-    return 0.12

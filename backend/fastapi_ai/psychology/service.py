@@ -20,10 +20,10 @@ from typing import Any
 from core.config import settings
 from core.llm import AIQuotaExceeded
 
-from psychology import session_memory, therapy_policy as policy
+from psychology import crisis, session_memory, therapy_policy as policy
 from psychology.affect.face import FaceEmotionModel
 from psychology.affect.fusion import fuse, smooth_face_frame
-from psychology.affect.text import TextEmotionModel, crisis_probability as text_crisis_probability, detect_language
+from psychology.affect.text import TextEmotionModel, detect_language
 from psychology.affect.voice import SpeechEmotionModel
 from psychology.schemas import (
     CrisisEvent,
@@ -54,7 +54,7 @@ from psychology.storage import (
     SessionStore,
     TrendStore,
 )
-from psychology.therapy_policy import CRISIS_THRESHOLD, MIN_RETRIEVAL_SCORE, SAFE_CRISIS_REPLY  # noqa: F401 (re-exported)
+from psychology.therapy_policy import CRISIS_THRESHOLD, MIN_RETRIEVAL_SCORE  # noqa: F401 (re-exported)
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +148,8 @@ class PsychologyService:
             last_state=MentalState(raw_session.last_state) if raw_session.last_state else None,
         )
         language_detected = detect_language(payload.text)
-        crisis_probability = text_crisis_probability(payload.text)
+        recent = [m.content for m in raw_session.messages if m.role == "patient"][-2:]
+        crisis_probability = crisis.assess(payload.text, recent, user_id=payload.patient_id)
         hist = list(raw_session.crisis_score_history)
         hist.append(crisis_probability)
         hist = hist[-8:]
@@ -211,7 +212,7 @@ class PsychologyService:
 
         if crisis_detected:
             self._record_crisis(payload.patient_id, payload.session_id, crisis_probability)
-            reply = SAFE_CRISIS_REPLY
+            reply = crisis.safe_crisis_reply(language_detected, session.preferred_language)
             recommendation = "notify_clinician_immediately"
             technique = "safety_protocol"
             safety_mode = "crisis_guard"

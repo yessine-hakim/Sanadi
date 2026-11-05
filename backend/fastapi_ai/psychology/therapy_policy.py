@@ -3,13 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from psychology.crisis import SAFE_CRISIS_REPLIES
 from psychology.schemas import FusionOutput, MentalState, TherapyMessageInput
 
 CRISIS_THRESHOLD = 0.75
-SAFE_CRISIS_REPLY = (
-    "I am concerned about your safety. I am alerting your care team now. "
-    "Please stay where you are and reach out to emergency services if you are in immediate danger."
-)
 MIN_RETRIEVAL_SCORE = 0.16
 
 
@@ -163,7 +160,7 @@ def therapy_reply_template(
             "Thank you for saying this out loud. We can keep this very small: pick one tiny action "
             "for the next 10 minutes, like drinking water or opening a window."
         )
-    return SAFE_CRISIS_REPLY
+    return SAFE_CRISIS_REPLIES["en"]
 
 
 def session_phase(messages: list[TherapyMessageInput]) -> str:

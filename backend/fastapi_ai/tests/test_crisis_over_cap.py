@@ -10,6 +10,7 @@ import psychology.repositories as repositories
 import psychology.service as service_mod
 from core import llm
 from core.config import settings
+from psychology import crisis as crisis_mod
 from psychology.schemas import EmotionLabel, FusionOutput, MessageRequest, Modality
 from psychology.storage import InMemoryCrisisStore, InMemoryMemoryStore, SessionRecord
 
@@ -76,7 +77,7 @@ def test_crisis_message_over_cap_gets_safe_reply_and_escalation(monkeypatch, ove
     out = svc.handle_message(MessageRequest(session_id="s1", patient_id=7, text="I want to kill myself"))
 
     assert out.crisis_detected is True
-    assert out.reply == service_mod.SAFE_CRISIS_REPLY
+    assert out.reply == crisis_mod.SAFE_CRISIS_REPLIES["en"]
     assert out.recommendation == "notify_clinician_immediately"
     assert out.physician_review_required is True
     assert [e.patient_id for e in crisis.list()] == [7]
