@@ -14,15 +14,23 @@ In voice mode the Sanadi avatar says its reply aloud, in the language of the rep
 - **Reuse the `voice` consent kind.** The reply text goes to the same provider that already hears the patient's audio, so no new processor. The consent label is reworded to mention spoken replies (see Open questions on the version bump).
 - **Failure is silent text-only.** If speech fails or is rate-limited, the reply is already on screen; the patient is not blocked.
 
+## In scope (added after review)
+
+- **Fast start by sentence chunks.** The reply is split into sentences and spoken in order; the first chunk plays while later chunks are still being generated. This is the practical form of "streaming" (not provider-side audio streaming, which is unconfirmed for Gemini through LiteLLM).
+- **Lip sync.** The 3D avatar already has ARKit morph targets (`jawOpen`, mouth shapes) in `sanadi-r3f-avatar.tsx`. While audio plays, an `AnalyserNode` on the playing audio drives the jaw and mouth openness. This is amplitude-based, so it works for every language, including Derja; true per-sound visemes are out.
+- **Replay cache, in the browser only.** Generated audio for a message is kept in memory for the session so "Listen again" costs nothing. No server-side or on-disk audio cache: it would store audio of health-related text at rest.
+- **Typed chat.** Assistant messages in typed chat get a "Listen" button. Typed chat never auto-plays; speech is always the patient's choice there. Voice mode auto-plays.
+- **Voice follows the avatar.** Female avatars use a female voice, male avatars a male voice (defaults below). The default "Sanadi" avatar uses the female voice unless you say otherwise.
+
 ## Out of scope
 
-Streaming audio, lip sync, per-sentence chunking, caching generated audio, speech for typed chat or doctors, changing the transcription model.
+Doctor-facing speech, provider-side audio streaming, per-sound visemes, server-side audio storage, changing the transcription model.
 
 ## Design
 
 ### FastAPI
 
-- `core/config.py`: `llm_model_speech: str = "sanadi-tts"` (empty = speech off, like the other aliases); `psychology_tts_voice: str` and `psychology_tts_max_chars: int = 1200`.
+- `core/config.py`: `llm_model_speech: str = "sanadi-tts"` (empty = speech off, like the other aliases); `psychology_tts_voice_female: str = "Kore"`, `psychology_tts_voice_male: str = "Puck"`, `psychology_tts_max_chars: int = 400` (per chunk).
 - `core/llm.py`: `speak(text: str, *, voice: str, instructions: str | None, user_id: int | None, feature: str) -> bytes`. Same shape as `transcribe`: `_require_configured`, empty alias raises `AIUnavailable`, `_check_cap`, `_with_retry`, `_meter` with tier `"speech"` (tokens estimated as `len(text) // 4` when the response reports none). Returns WAV bytes.
 - `psychology/voice_service.py`: `speech_style(language: str) -> str | None`. `darija` returns the Tunisian Derja instruction (warm, calm, not MSA, not Egyptian); `ar`, `fr`, `en`, `mixed` return a short neutral instruction or None. `speak_reply(text, language, user_id) -> bytes` calls `llm.speak`.
 - `psychology/router.py`: `POST /psychology/voice/speak`, JSON `{text, language}`, returns `audio/wav`. Roles: patient only (therapy is patient-only). Calls `assert_consent(claims, None, ("voice",))` through `asyncio.to_thread`, then runs the blocking call behind `asyncio.to_thread`. 413 above `psychology_tts_max_chars`, 400 on empty text, 503 when unconfigured or the provider fails, 429 when the daily cap is reached.
@@ -32,7 +40,10 @@ Streaming audio, lip sync, per-sentence chunking, caching generated audio, speec
 ### Frontend
 
 - `lib/psychology-api.ts`: `speakPsychologyReply(text, language): Promise<Blob>`; regenerate types with `make api-schema` if the FastAPI schema is covered.
-- `components/psychology/use-reply-speech.ts` (new): given a reply and detected language, fetches the audio and plays it with an `<audio>` element, exposes `speaking` and `stop()`. Starting a recording or leaving voice mode calls `stop()`. Any error is swallowed after a console warning and a non-blocking notice.
+- `lib/sanadi-avatars.ts`: each choice gets `gender: 'female' | 'male'` (from the existing file-name groups; the default avatar is `'female'`). The request carries `voice_gender`, and FastAPI maps it to the configured voice, so voice names live only in settings.
+- `components/psychology/use-reply-speech.ts` (new): splits the reply into sentence chunks (about 400 characters at most), requests them in order, and plays them back to back through an `AudioContext`, exposing `speaking`, `play(messageId, text, language)` and `stop()`. Audio blobs are kept in a per-session in-memory `Map` keyed by message id for replay. Starting a recording or leaving voice mode calls `stop()`. Any error is swallowed after a console warning and a non-blocking notice.
+- `sanadi-r3f-avatar.tsx`: while `phase === 'speaking'`, read the playing audio's `AnalyserNode` level every frame and set `jawOpen` (and a small mouth-open morph) from it, then ease back to rest.
+- Typed chat message component: a "Listen" button on assistant messages that calls `play`. Never auto-plays.
 - `AvatarPhase` gains `'speaking'` (sanadi-avatar.tsx); `use-therapy-exchange.ts` sets it while audio plays and returns to `'idle'` afterwards. Message strings added to `messages/{en,fr,ar}.json` (`voicePhaseSpeaking`, consent label).
 - Flow: reply text appears first, audio follows when ready (about 5-10 s generation seen in tests).
 
@@ -50,14 +61,16 @@ patient audio -> `/voice/transcribe` -> `/message` -> reply text on screen -> `/
 
 ## Review focus (inputs the tests above do not cover by themselves)
 
-- A reply longer than `psychology_tts_max_chars`: speak the first sentences or skip speech, never fail the reply.
+- A single sentence longer than `psychology_tts_max_chars` (no full stop): split at a comma or space; never drop text.
+- Chunk 2 fails or is rate-limited after chunk 1 already played: stop quietly, keep the text.
+- Replay of a message whose audio was evicted or never generated: regenerate, do not error.
 - Free-tier 429 while the patient keeps talking: no error banner, text only.
 - Patient starts recording while audio is playing: audio stops, microphone does not capture it.
 - Reply that mixes Derja and French: instruction must not force a single language.
 
 ## Open questions
 
-1. **Final model ID** for `sanadi-tts` (the better-sounding Gemini 3.x TTS model; copy the exact ID from Google's models page).
-2. **Voices:** Kore and Puck were compared; pick one default, or let the patient choose in the session settings sheet.
-3. **Consent version bump.** Rewording the `voice` label without bumping `CURRENT_VERSION` keeps current consent valid; bumping forces every patient to re-consent (and needs the Django and FastAPI copies changed together). Recommendation: reword only, since the processor is unchanged.
-4. **Billing.** The Gemini key must be on a billing-enabled project before real patients use this. The free tier may use content to improve Google products, and its quota ran out after about 13 speech calls in testing.
+1. **Final model ID** for `sanadi-tts`: the live proxy now points `sanadi-tts` at the model you liked; the example config and its routing test need that exact ID written in. Needed from the owner.
+2. **Voices:** resolved: one female voice (Kore) and one male voice (Puck) chosen by avatar gender; the default avatar is treated as female.
+3. **Consent version bump.** Resolved as: reword the `voice` label only (no `CURRENT_VERSION` change), unless the owner prefers asking everyone to re-consent.
+4. **Billing.** The Gemini key must be on a billing-enabled project before real patients use this. The free tier may use content to improve Google products, and its quota ran out after about 13 speech calls in testing. Chunked playback sends several requests per reply, so the free tier will run out faster.
