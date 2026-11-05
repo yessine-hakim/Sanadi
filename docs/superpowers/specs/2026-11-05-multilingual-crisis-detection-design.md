@@ -51,13 +51,13 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
 
 ### `core/llm.py`
 
-`chat()` (and `achat()`, which forwards) gains `enforce_cap: bool = True` and `timeout_s: float | None = None`.
+`chat()` (and `achat()`, which forwards) gains `enforce_cap: bool = True`, `timeout_s: float | None = None` and `reasoning_effort: str | None = None` (sent only when set).
 - `enforce_cap=False` skips `_check_cap`; `_meter` still runs.
 - `timeout_s` set: one attempt through `_client().with_options(timeout=timeout_s)`, no `_with_retry`; a timeout or provider error raises `AIUnavailable` as today.
 
 ### `core/config.py`
 
-`psychology_crisis_check_timeout_s: float = 5.0`.
+`psychology_crisis_check_timeout_s: float = 5.0` and `psychology_crisis_check_reasoning_effort: str = "minimal"`.
 
 ### `psychology/service.py` and `psychology/therapy_policy.py`
 
@@ -68,10 +68,11 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
 
 ### Reasoning model
 
-`sanadi-small` is currently Azure `gpt-5-mini`, a reasoning model, although `litellm_config.yaml.example` says the small and large aliases must be non-reasoning chat models (gpt-4o / gpt-4.1 class). For this check that means:
+`sanadi-small` is Azure `gpt-5-mini`, a reasoning model, and the owner keeps it (the example config's "non-reasoning" note is out of date for this deployment; updating it is out of scope). For this check that means:
 
 - `temperature=0` is not accepted by gpt-5 models; the proxy's `drop_params: true` drops it, so it is harmless there and kept for non-reasoning models.
-- Hidden reasoning adds latency, so the 5 s timeout may be hit often and the check would fall back to keywords. The live script measures this (see Testing). If more than a few calls time out, the owner either raises `PSYCHOLOGY_CRISIS_CHECK_TIMEOUT_S` or points `sanadi-small` at a non-reasoning model as the example config asks. Sending a reasoning-effort parameter is out of scope: the gateway has no such parameter and the documented contract is a non-reasoning model.
+- Hidden reasoning adds latency. The check sends `reasoning_effort` from a new setting `psychology_crisis_check_reasoning_effort: str = "minimal"` (empty = not sent); a short classification needs no deliberation. `llm.chat` (and `achat`) gain `reasoning_effort: str | None = None`, added to the request like `temperature`. A model that does not support it has it dropped by the proxy.
+- The live script measures latency and fallbacks (see Testing). If calls still time out or fail, the owner sets the effort to `low` or raises `PSYCHOLOGY_CRISIS_CHECK_TIMEOUT_S`, with no code change.
 
 ### Data flow
 
@@ -87,7 +88,8 @@ FastAPI (pytest), LLM stubbed in CI:
 - `keyword_probability`: every non-`llm_only` case scores as labelled; diacritic and alef spelling variants match.
 - `llm_risk`: parses each level; returns None on `AIUnavailable`, `AIQuotaExceeded`, bad JSON and an unknown level; sends `enforce_cap=False` and the timeout; no log record contains the message text.
 - `assess`: keyword hot plus LLM "none" stays 0.91; no keyword plus LLM "high" is 0.91; LLM None falls back to the keyword score.
-- Gateway: `enforce_cap=False` over the cap calls the provider and meters; `timeout_s` makes exactly one attempt with that timeout.
+- Gateway: `enforce_cap=False` over the cap calls the provider and meters; `timeout_s` makes exactly one attempt with that timeout; `reasoning_effort` appears in the request only when set.
+- `llm_risk` sends the configured `reasoning_effort`, and none when the setting is empty.
 - Service: a Derja Arabic-script crisis message locks and records a crisis event with the LLM stubbed to fail; an indirect message with the LLM stubbed "high" locks; an over-cap patient's message still reaches the check; the safe reply is in Derja, French or Arabic for those languages and falls back to the session language for `mixed`. The existing over-cap crisis test keeps passing.
 
 Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_crisis_check.py` runs every case in the labelled file through `crisis.assess` against the dev proxy and prints hits, misses and false alarms per language, plus the LLM latency per call and how many calls returned None (timeout, empty or invalid output).
