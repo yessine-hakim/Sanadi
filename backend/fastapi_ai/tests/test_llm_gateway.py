@@ -261,6 +261,37 @@ def test_over_cap_raises_quota_exceeded_before_calling_client(monkeypatch, clien
     usage.record.assert_not_called()
 
 
+def test_enforce_cap_false_over_cap_calls_provider_and_meters(client, usage):
+    usage.today.return_value = 100  # cap is 100 in the usage fixture
+    _chat(enforce_cap=False)
+    assert client.chat.completions.create.call_count == 1
+    assert usage.record.call_count == 1
+
+
+def test_timeout_s_makes_one_attempt_with_that_timeout(client):
+    client.with_options.return_value = client
+    client.chat.completions.create.side_effect = _timeout()
+    with pytest.raises(llm.AIUnavailable):
+        _chat(timeout_s=5.0)
+    client.with_options.assert_called_once_with(timeout=5.0)
+    assert client.chat.completions.create.call_count == 1
+
+
+def test_reasoning_effort_sent_only_when_set(client):
+    _chat()
+    assert "reasoning_effort" not in client.chat.completions.create.call_args.kwargs
+    _chat(reasoning_effort="low")
+    assert client.chat.completions.create.call_args.kwargs["reasoning_effort"] == "low"
+
+
+def test_achat_forwards_new_parameters(client, usage):
+    usage.today.return_value = 100
+    client.with_options.return_value = client
+    asyncio.run(llm.achat("small", MSGS, user_id=1, feature="t", enforce_cap=False, timeout_s=3.0, reasoning_effort="low"))
+    client.with_options.assert_called_once_with(timeout=3.0)
+    assert client.chat.completions.create.call_args.kwargs["reasoning_effort"] == "low"
+
+
 def test_under_cap_proceeds(client, usage):
     usage.today.return_value = 99
     assert _chat().text == "ok"

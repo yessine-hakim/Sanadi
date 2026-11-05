@@ -138,6 +138,7 @@ def _build_request(
     images: list[str] | None,
     temperature: float | None,
     max_tokens: int | None,
+    reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
     deployment = settings.llm_model_large if tier == "large" else settings.llm_model_small
     msgs = [dict(m) for m in messages]
@@ -150,7 +151,8 @@ def _build_request(
         parts += [{"type": "image_url", "image_url": {"url": u}} for u in images]
         last["content"] = parts
     kwargs: dict[str, Any] = {"model": deployment, "messages": msgs}
-    for key, val in (("response_format", response_format), ("temperature", temperature), ("max_tokens", max_tokens)):
+    for key, val in (("response_format", response_format), ("temperature", temperature), ("max_tokens", max_tokens),
+                     ("reasoning_effort", reasoning_effort)):
         if val is not None:
             kwargs[key] = val
     return kwargs
@@ -197,11 +199,22 @@ def chat(
     images: list[str] | None = None,
     temperature: float | None = None,
     max_tokens: int | None = None,
+    enforce_cap: bool = True,
+    timeout_s: float | None = None,
+    reasoning_effort: str | None = None,
 ) -> ChatResult:
     _require_configured()
-    _check_cap(user_id)
-    kwargs = _build_request(tier, messages, response_format, images, temperature, max_tokens)
-    resp = _with_retry(_client().chat.completions.create, **kwargs)
+    if enforce_cap:
+        _check_cap(user_id)
+    kwargs = _build_request(tier, messages, response_format, images, temperature, max_tokens, reasoning_effort)
+    if timeout_s is None:
+        resp = _with_retry(_client().chat.completions.create, **kwargs)
+    else:
+        # One bounded attempt: a caller with a deadline cannot afford the retry delay.
+        try:
+            resp = _client().with_options(timeout=timeout_s).chat.completions.create(**kwargs)
+        except openai.OpenAIError as exc:
+            raise _unavailable(exc) from exc
     res = _result(resp, kwargs["model"])
     _meter(user_id=user_id, feature=feature, tier=tier, deployment=res.deployment,
            prompt_tokens=res.prompt_tokens, completion_tokens=res.completion_tokens)
@@ -218,12 +231,16 @@ async def achat(
     images: list[str] | None = None,
     temperature: float | None = None,
     max_tokens: int | None = None,
+    enforce_cap: bool = True,
+    timeout_s: float | None = None,
+    reasoning_effort: str | None = None,
 ) -> ChatResult:
     # The sync client is thread-safe and loop-agnostic; an async client's connection pool is bound to the
     # loop that opened it, and callers may run in different event loops.
     return await asyncio.to_thread(
         chat, tier, messages, user_id=user_id, feature=feature, response_format=response_format,
         images=images, temperature=temperature, max_tokens=max_tokens,
+        enforce_cap=enforce_cap, timeout_s=timeout_s, reasoning_effort=reasoning_effort,
     )
 
 
