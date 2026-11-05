@@ -15,11 +15,18 @@ export type SanadiAvatarChoice = {
   label: string
   /** Absolute same-origin URL under `public/` */
   path: string
+  /** Which TTS voice fits the avatar */
+  gender: 'female' | 'male'
 }
 
 function glb(label: string, file: string, id?: string): SanadiAvatarChoice {
   const base = id ?? file.replace(/\.glb$/i, '')
-  return { id: base, label, path: `${SANADI_AVATAR_PUBLIC_SEGMENT}/${file}` }
+  return {
+    id: base,
+    label,
+    path: `${SANADI_AVATAR_PUBLIC_SEGMENT}/${file}`,
+    gender: file.startsWith('male-') ? 'male' : 'female',
+  }
 }
 
 /** Order is picker order — default listed first, then females, then males (alphabetical by label within groups). */
@@ -117,4 +124,9 @@ export function coerceSanadiAvatarPath(raw: string | null): string {
     if (fallback) return fallback.path
   }
   return SANADI_DEFAULT_AVATAR_PATH
+}
+
+export function avatarVoiceGender(path: string): 'female' | 'male' {
+  const p = coerceSanadiAvatarPath(path)
+  return SANADI_AVATAR_CHOICES.find((c) => c.path === p)?.gender ?? 'female'
 }
