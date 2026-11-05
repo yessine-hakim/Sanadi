@@ -754,6 +754,13 @@
     "granted": "Granted",
     "withdrawn": "Withdrawn",
     "consentError": "Could not save your choice. Please try again.",
+    "notifications": {
+      "title": "Notifications",
+      "description": "Get an email when Sanadi sends you an important message. Emails show only the type of message, never details.",
+      "emailLabel": "Email notifications",
+      "noEmail": "Add an email address to your account to receive emails.",
+      "doctorNote": "Crisis and review-request emails are always sent."
+    },
     "kindai_processing": "AI processing",
     "kindcamera": "Camera emotion detection",
     "kindvoice": "Voice recording",

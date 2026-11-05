@@ -754,6 +754,13 @@
     "granted": "Accordé",
     "withdrawn": "Retiré",
     "consentError": "Impossible d'enregistrer votre choix. Veuillez réessayer.",
+    "notifications": {
+      "title": "Notifications",
+      "description": "Recevez un e-mail quand Sanadi vous envoie un message important. Les e-mails n'indiquent que le type de message, jamais les détails.",
+      "emailLabel": "Notifications par e-mail",
+      "noEmail": "Ajoutez une adresse e-mail à votre compte pour recevoir des e-mails.",
+      "doctorNote": "Les e-mails de crise et de demande d'examen sont toujours envoyés."
+    },
     "kindai_processing": "Traitement par IA",
     "kindcamera": "Détection des émotions par caméra",
     "kindvoice": "Enregistrement vocal",

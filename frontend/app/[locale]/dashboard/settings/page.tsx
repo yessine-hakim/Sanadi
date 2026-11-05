@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select'
 import { useTheme } from '@/app/providers'
 import { PrivacyConsentCard } from '@/components/settings/privacy-consent-card'
+import { NotificationsCard } from '@/components/settings/notifications-card'
 import { cn } from '@/lib/utils'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
@@ -243,6 +244,8 @@ export default function SettingsPage() {
       </Card>
 
       <PrivacyConsentCard />
+
+      <NotificationsCard />
 
       {/* ── System Info ────────────────────────────────────────────── */}
       <Card>

@@ -33,6 +33,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
   - D2, glycemic index and load: not started.
   - D3, lab ML: not started.
 - Multilingual crisis detection (keywords in en, fr, ar, Derja and Arabizi plus a sanadi-small check; safe reply in the patient's language): implemented on branch `feat/crisis-multilingual`; [spec](docs/superpowers/specs/2026-11-05-multilingual-crisis-detection-design.md), [plan](docs/superpowers/plans/2026-11-05-multilingual-crisis-detection.md).
+- Email notifications (gap fix B, first step: coordination messages, title only, outbox + Celery sender, unsubscribe, per-user language): implemented on branch `feat/email-notifications`; [spec](docs/superpowers/specs/2026-11-05-email-notifications-design.md), [plan](docs/superpowers/plans/2026-11-05-email-notifications.md).
 - **Psychology module (project C), paused.** Resume from the open questions in [docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md](docs/superpowers/specs/2026-10-14-psychology-affect-brainstorm.md). It is not an approved spec.
 - Past specs and plans are in `docs/superpowers/`. They are history: add new files there, do not rewrite old ones.
 

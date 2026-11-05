@@ -32,3 +32,7 @@ export const consentKeys = {
 export const appointmentKeys = {
   doctor: (doctorId: string) => ['appointments', 'doctor', doctorId] as const,
 }
+
+export const notificationKeys = {
+  prefs: (userId: string) => ['notification-prefs', userId] as const,
+}
