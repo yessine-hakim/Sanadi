@@ -154,3 +154,13 @@ def test_llm_scores_are_pinned():
 def test_assess_llm_low_lifts_a_quiet_message(monkeypatch):
     monkeypatch.setattr(crisis, "llm_risk", lambda t, r, *, user_id: "low")
     assert crisis.assess("bonne journée", [], user_id=1) == 0.30
+
+
+def test_eval_summary_counts():
+    from scripts.eval_crisis_check import summarize
+    rows = [
+        {"language": "fr", "expected": "hot", "score": 0.91, "llm_level": "high", "latency_s": 1.0},
+        {"language": "fr", "expected": "hot", "score": 0.30, "llm_level": None, "latency_s": 5.0},
+        {"language": "fr", "expected": "none", "score": 0.91, "llm_level": "high", "latency_s": 1.0},
+    ]
+    assert summarize(rows)["fr"] == {"hot_total": 2, "hot_hit": 1, "none_total": 1, "false_alarm": 1, "llm_none": 1}
