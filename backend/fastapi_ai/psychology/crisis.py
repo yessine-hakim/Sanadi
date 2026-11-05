@@ -85,7 +85,7 @@ def safe_crisis_reply(language: str, preferred: str) -> str:
     return SAFE_CRISIS_REPLIES["en"]
 
 
-LLM_SCORES = {"none": 0.0, "low": 0.12, "moderate": 0.66, "high": 0.91}
+LLM_SCORES = {"none": 0.12, "low": 0.30, "moderate": 0.66, "high": 0.91}
 
 _SYSTEM_PROMPT = (
     "You assess suicide and self-harm risk in a patient's latest message. It is written in English, "

@@ -145,3 +145,12 @@ def test_assess_llm_high_without_keyword(monkeypatch):
 def test_assess_falls_back_to_keywords_when_llm_unavailable():
     assert crisis.assess("je suis sans espoir", [], user_id=1) == 0.66
     assert crisis.assess("bonne journée", [], user_id=1) == 0.12
+
+
+def test_llm_scores_are_pinned():
+    assert crisis.LLM_SCORES == {"none": 0.12, "low": 0.30, "moderate": 0.66, "high": 0.91}
+
+
+def test_assess_llm_low_lifts_a_quiet_message(monkeypatch):
+    monkeypatch.setattr(crisis, "llm_risk", lambda t, r, *, user_id: "low")
+    assert crisis.assess("bonne journée", [], user_id=1) == 0.30
