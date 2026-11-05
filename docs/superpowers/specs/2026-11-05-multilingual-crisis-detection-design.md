@@ -23,7 +23,7 @@ Today `psychology/affect/text.py` `crisis_probability` is an English keyword lis
 
 ## Scope
 
-In scope: the crisis module, the two gateway parameters, the four safe replies, the labelled cases file, the live evaluation script, docs (`backend/Psychology Architecture.md`).
+In scope: the crisis module, the three gateway parameters, the corrected model note in `backend/litellm_config.yaml.example`, the four safe replies, the labelled cases file, the live evaluation script, docs (`backend/Psychology Architecture.md`).
 
 Out of scope: running the check in parallel with emotion fusion (saves about 1 s, adds threading to a sync path); per-patient baselines; any change to the lock, the doctor alert, Django's `detect_crisis` or the crisis tables; emergency phone numbers in the reply.
 
@@ -57,7 +57,7 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
 
 ### `core/config.py`
 
-`psychology_crisis_check_timeout_s: float = 5.0` and `psychology_crisis_check_reasoning_effort: str = "minimal"`.
+`psychology_crisis_check_timeout_s: float = 5.0` and `psychology_crisis_check_reasoning_effort: str = "low"`.
 
 ### `psychology/service.py` and `psychology/therapy_policy.py`
 
@@ -68,11 +68,12 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
 
 ### Reasoning model
 
-`sanadi-small` is Azure `gpt-5-mini`, a reasoning model, and the owner keeps it (the example config's "non-reasoning" note is out of date for this deployment; updating it is out of scope). For this check that means:
+`sanadi-small` is Azure `gpt-5-mini`, a reasoning model, and the owner keeps it. The example config's old "must be non-reasoning" note dated from before the proxy, when FastAPI called Azure directly and gpt-5 rejected `temperature` and `max_tokens`; this sub-project rewrites that note. For this check that means:
 
 - `temperature=0` is not accepted by gpt-5 models; the proxy's `drop_params: true` drops it, so it is harmless there and kept for non-reasoning models.
-- Hidden reasoning adds latency. The check sends `reasoning_effort` from a new setting `psychology_crisis_check_reasoning_effort: str = "minimal"` (empty = not sent); a short classification needs no deliberation. `llm.chat` (and `achat`) gain `reasoning_effort: str | None = None`, added to the request like `temperature`. A model that does not support it has it dropped by the proxy.
-- The live script measures latency and fallbacks (see Testing). If calls still time out or fail, the owner sets the effort to `low` or raises `PSYCHOLOGY_CRISIS_CHECK_TIMEOUT_S`, with no code change.
+- Hidden reasoning adds latency. The check sends `reasoning_effort` from a new setting `psychology_crisis_check_reasoning_effort: str = "low"` (empty = not sent); a short classification needs little deliberation. `low` because every source lists it for `gpt-5-mini`; Microsoft's docs also list `minimal` for the GPT-5 series but a provider config does not, so `minimal` is tried in the live check and adopted only if the deployment accepts it. `llm.chat` (and `achat`) gain `reasoning_effort: str | None = None`, added to the request like `temperature`. A model that does not support it has it dropped by the proxy.
+- The live script measures latency and fallbacks (see Testing). If calls still time out, the owner tries `minimal` or raises `PSYCHOLOGY_CRISIS_CHECK_TIMEOUT_S`, with no code change.
+- **Azure content filter.** Azure's default filter blocks self-harm content at medium severity on prompts and completions. On `sanadi-small` that would block the check on exactly the crisis messages, which then fall back to keywords only. The owner relaxes the self-harm filter on the small deployment too (block only at high), as was already required for the large one; the live script's crisis cases show whether it is still blocking.
 
 ### Data flow
 
@@ -92,7 +93,7 @@ FastAPI (pytest), LLM stubbed in CI:
 - `llm_risk` sends the configured `reasoning_effort`, and none when the setting is empty.
 - Service: a Derja Arabic-script crisis message locks and records a crisis event with the LLM stubbed to fail; an indirect message with the LLM stubbed "high" locks; an over-cap patient's message still reaches the check; the safe reply is in Derja, French or Arabic for those languages and falls back to the session language for `mixed`. The existing over-cap crisis test keeps passing.
 
-Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_crisis_check.py` runs every case in the labelled file through `crisis.assess` against the dev proxy and prints hits, misses and false alarms per language, plus the LLM latency per call and how many calls returned None (timeout, empty or invalid output).
+Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_crisis_check.py` runs every case in the labelled file through `crisis.assess` against the dev proxy and prints hits, misses and false alarms per language, plus the LLM latency per call and how many calls returned None (timeout, empty output, content-filter block or invalid output). A `--effort` option runs the same cases with another reasoning effort, so `minimal` can be compared with `low`.
 
 ## Review focus
 
@@ -103,4 +104,4 @@ Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_
 
 ## Rollout
 
-A native speaker reviews the Derja and Arabic keyword lists and the four safe replies before real patients use this. The same billing note as speech applies: the free Gemini tier is for testing with made-up data only, if `sanadi-small` points at it.
+A native speaker reviews the Derja and Arabic keyword lists and the four safe replies before real patients use this. The self-harm content filter on the Azure small deployment is relaxed to block only at high severity before the live check. The same billing note as speech applies: the free Gemini tier is for testing with made-up data only, if `sanadi-small` points at it.

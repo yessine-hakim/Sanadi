@@ -1,7 +1,13 @@
 # LiteLLM proxy config. Copy to litellm_config.yaml (gitignored) and replace each
 # <your-deployment-name> with your Azure deployment. This file is the only place provider
 # and model names live; secrets come from the proxy's environment (backend/litellm.env).
-# sanadi-small and sanadi-large must be non-reasoning chat models (gpt-4o / gpt-4.1 class).
+# sanadi-small and sanadi-large can be chat models (gpt-4o / gpt-4.1 class) or gpt-5 reasoning
+# models. drop_params (below) drops parameters a model rejects, such as temperature on gpt-5;
+# after switching, one test call should not return HTTP 400. On a reasoning model max_tokens also
+# counts hidden reasoning, so small limits can return empty replies, and replies are slower.
+# sanadi-small must accept images (extraction vision). On both Azure deployments, relax the
+# self-harm content filter (block only at high severity): the companion and the crisis check
+# must be able to read and answer messages about self-harm.
 # sanadi-transcribe is Gemini 3.5 Transcribe (Google AI Studio) and needs no deployment name.
 # sanadi-tts is Gemini 3.8 Flash TTS (Google AI Studio).
 
