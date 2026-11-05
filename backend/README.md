@@ -84,3 +84,7 @@ Supabase (the demo database) needs permission to create the `vector` extension. 
 After the database is on the new image, re-index the knowledge base (it always replaces the table content): `cd backend/fastapi_ai && ../.venv/Scripts/python.exe scripts/embed_psychology_kb.py`, then check the chunk count at `/psychology/rag/health`. Patient memory is durable and is removed with `scripts/clear_patient_memory.py` (`--patient-id N` or `--all`; add `--yes`, or `--dry-run` to preview).
 
 Owner checklist before merging 5a: (1) recreate or restore the dev database on the new image and run `make db-up`; (2) run `embed_psychology_kb.py` and confirm the chunk count matches the markdown; (3) run a therapy session and check the next session recalls it; (4) restart FastAPI and check memory is still there; (5) delete a test patient in the Django admin and check their memory rows are gone.
+
+## Email notifications
+
+Coordination messages are also emailed from a database outbox (Celery sends them, with a 5-minute sweep). Settings in `backend/.env`: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` and `FRONTEND_PUBLIC_URL` (used in the unsubscribe link). With `EMAIL_HOST` empty, Django uses the console backend and prints each email instead of sending it. In production the provider's sending domain needs SPF and DKIM records, or the mail lands in spam. Every email carries a one-click unsubscribe link (`/api/v1/notifications/unsubscribe`).

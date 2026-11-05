@@ -247,6 +247,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_notifications_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["me_notifications_partial_update"];
+        trace?: never;
+    };
     "/api/v1/nutrition/exercise/{id}/status": {
         parameters: {
             query?: never;
@@ -758,6 +774,15 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        NotificationPreferences: {
+            email_notifications?: boolean;
+            preferred_language?: components["schemas"]["PreferredLanguageEnum"];
+            readonly has_email: boolean;
+        };
+        NotificationPreferencesRequest: {
+            email_notifications?: boolean;
+            preferred_language?: components["schemas"]["PreferredLanguageEnum"];
+        };
         /** @enum {unknown} */
         NullEnum: null;
         /**
@@ -766,6 +791,13 @@ export interface components {
          * @enum {string}
          */
         OutcomeEnum: "allowed" | "denied";
+        /**
+         * @description * `en` - English
+         *     * `fr` - French
+         *     * `ar` - Arabic
+         * @enum {string}
+         */
+        PreferredLanguageEnum: "en" | "fr" | "ar";
         /**
          * @description * `pending` - Pending
          *     * `completed` - Completed
@@ -1269,6 +1301,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabTrendsResponse"];
+                };
+            };
+        };
+    };
+    me_notifications_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+        };
+    };
+    me_notifications_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NotificationPreferencesRequest"];
+                "multipart/form-data": components["schemas"]["NotificationPreferencesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
                 };
             };
         };

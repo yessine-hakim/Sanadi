@@ -669,6 +669,73 @@
                 }
             }
         },
+        "/api/v1/me/notifications": {
+            "get": {
+                "operationId": "me_notifications_retrieve",
+                "tags": [
+                    "me"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationPreferences"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "me_notifications_partial_update",
+                "tags": [
+                    "me"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NotificationPreferencesRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NotificationPreferencesRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NotificationPreferencesRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationPreferences"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/nutrition/exercise/{id}/status": {
             "patch": {
                 "operationId": "nutrition_exercise_status_partial_update",
@@ -2171,6 +2238,35 @@
                     "processing_status"
                 ]
             },
+            "NotificationPreferences": {
+                "type": "object",
+                "properties": {
+                    "email_notifications": {
+                        "type": "boolean"
+                    },
+                    "preferred_language": {
+                        "$ref": "#/components/schemas/PreferredLanguageEnum"
+                    },
+                    "has_email": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "has_email"
+                ]
+            },
+            "NotificationPreferencesRequest": {
+                "type": "object",
+                "properties": {
+                    "email_notifications": {
+                        "type": "boolean"
+                    },
+                    "preferred_language": {
+                        "$ref": "#/components/schemas/PreferredLanguageEnum"
+                    }
+                }
+            },
             "NullEnum": {
                 "enum": [
                     null
@@ -2183,6 +2279,15 @@
                 ],
                 "type": "string",
                 "description": "* `allowed` - Allowed\n* `denied` - Denied"
+            },
+            "PreferredLanguageEnum": {
+                "enum": [
+                    "en",
+                    "fr",
+                    "ar"
+                ],
+                "type": "string",
+                "description": "* `en` - English\n* `fr` - French\n* `ar` - Arabic"
             },
             "ProcessingStatusEnum": {
                 "enum": [
