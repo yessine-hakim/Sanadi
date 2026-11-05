@@ -1,3 +1,5 @@
+import email
+import email.policy
 from unittest import mock
 
 from django.test import TestCase, override_settings
@@ -59,7 +61,9 @@ class ContentTests(TestCase):
 
     def test_arabic_message_encodes(self):
         raw = build_message(make_row("ar")).message().as_bytes()
-        self.assertIn(b"Subject:", raw)
+        parsed = email.message_from_bytes(raw, policy=email.policy.default)
+        self.assertEqual(parsed["Subject"], "Sanadi: " + TITLES["glucose_low"]["ar"])
+        self.assertIn(TEXT["body"]["ar"], parsed.get_body().get_content())
 
     @override_settings(DEFAULT_FROM_EMAIL="Sanadi <no-reply@sanadi.example>")
     def test_message_id_uses_sender_domain(self):

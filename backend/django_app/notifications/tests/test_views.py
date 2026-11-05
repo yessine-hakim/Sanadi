@@ -35,6 +35,13 @@ class UnsubscribeTests(TestCase):
         self.assertContains(r, TEXT["page_done"]["en"])
         self.assertFalse(self._on())
 
+    def test_doctor_page_notes_required_emails(self):
+        note = TEXT["page_doctor_note"]["en"]
+        self.assertNotContains(self.client.post(URL, {"token": make_token(self.u.pk)}), note)
+        self.u.role = "doctor"
+        self.u.save()
+        self.assertContains(self.client.post(URL, {"token": make_token(self.u.pk)}), note)
+
     def test_one_click_post_with_token_in_query(self):
         r = self.client.post(f"{URL}?token={make_token(self.u.pk)}", "List-Unsubscribe=One-Click",
                              content_type="application/x-www-form-urlencoded")

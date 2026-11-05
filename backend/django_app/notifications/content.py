@@ -22,6 +22,7 @@ TEXT = {
     "unsubscribe_line": {"en": "Turn off these emails:", "fr": "Désactiver ces e-mails :", "ar": "إيقاف هذه الرسائل:"},
     "page_button": {"en": "Turn off email", "fr": "Désactiver les e-mails", "ar": "إيقاف البريد الإلكتروني"},
     "page_done": {"en": "Email notifications are off.", "fr": "Les notifications par e-mail sont désactivées.", "ar": "تم إيقاف إشعارات البريد الإلكتروني."},
+    "page_doctor_note": {"en": "Crisis and review-request emails are always sent.", "fr": "Les e-mails de crise et de demande d'examen sont toujours envoyés.", "ar": "تُرسل دائمًا رسائل الأزمات وطلبات المراجعة."},
     "page_invalid": {"en": "This link is not valid.", "fr": "Ce lien n'est pas valide.", "ar": "هذا الرابط غير صالح."},
 }
 

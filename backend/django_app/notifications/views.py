@@ -56,7 +56,11 @@ class UnsubscribeView(View):
             return _invalid()
         user.email_notifications = False
         user.save(update_fields=["email_notifications"])
-        return _page(user.preferred_language, format_html("<p>{}</p>", TEXT["page_done"][user.preferred_language]))
+        lang = user.preferred_language
+        body = format_html("<p>{}</p>", TEXT["page_done"][lang])
+        if user.role == "doctor":
+            body += format_html("<p>{}</p>", TEXT["page_doctor_note"][lang])
+        return _page(lang, body)
 
 
 class NotificationPreferencesView(APIView):
