@@ -113,7 +113,7 @@ export function SessionChatView({
                       {entry.content}
                     </div>
                     {/* loading lasts until the newest reply finishes streaming; never speak (and cache) a partial reply */}
-                    {voiceOk && onListen && entry.content && !(loading && i === chat.length - 1) ? (
+                    {voiceOk && onListen && entry.content && entry.kind !== 'error' && !(loading && i === chat.length - 1) ? (
                       entry.id === speakingMessageId ? (
                         <Button
                           type="button"

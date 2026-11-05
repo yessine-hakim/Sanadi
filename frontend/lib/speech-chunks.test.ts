@@ -5,7 +5,21 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean)
 
 describe('splitForSpeech', () => {
   it('splits after sentence ends including Arabic', () => {
-    expect(splitForSpeech('عسلامة. كيفك؟ لاباس!')).toEqual(['عسلامة.', 'كيفك؟', 'لاباس!'])
+    expect(splitForSpeech('عسلامة. كيفك؟ لاباس!')).toEqual(['عسلامة.', 'كيفك؟ لاباس!'])
+  })
+
+  it('keeps the first sentence alone and merges the rest', () => {
+    expect(splitForSpeech('One. Two. Three. Four. Five.')).toHaveLength(2)
+  })
+
+  it('merged chunks stay within the limit', () => {
+    const sentence = 'This sentence is about fifty characters long, ok. '
+    const input = 'Hello. ' + sentence.repeat(20)
+    const chunks = splitForSpeech(input)
+    expect(chunks[0]).toBe('Hello.')
+    expect(chunks.length).toBeGreaterThan(2)
+    expect(words(chunks.join(' '))).toEqual(words(input))
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(400)
   })
 
   it('keeps every word in order', () => {

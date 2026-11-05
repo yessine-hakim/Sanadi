@@ -10,7 +10,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject }
 }
 
-const TEXT = 'One. Two. Three.'
+const TEXT = 'One. Two. Three.' // speaks as 'One.' then 'Two. Three.'
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 /** Fetches resolve at once unless a test takes them over; every playBlob waits for the test. */
@@ -50,9 +50,9 @@ describe('ReplySpeechPlayer', () => {
   it('plays chunks in order', async () => {
     const { player, plays, speaking, finishCurrent } = setup()
     const done = player.play('m1', TEXT)
-    for (let i = 0; i < 3; i++) await finishCurrent()
+    for (let i = 0; i < 2; i++) await finishCurrent()
     await done
-    expect(plays.map((p) => p.name)).toEqual(['One.', 'Two.', 'Three.'])
+    expect(plays.map((p) => p.name)).toEqual(['One.', 'Two. Three.'])
     expect(speaking).toEqual([true, false])
     expect(player.speaking).toBe(false)
   })
@@ -68,7 +68,7 @@ describe('ReplySpeechPlayer', () => {
 
   it('a failing chunk stops quietly', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { player, plays, speaking, finishCurrent } = setup('Two.')
+    const { player, plays, speaking, finishCurrent } = setup('Two. Three.')
     const done = player.play('m1', TEXT)
     await finishCurrent()
     await expect(done).resolves.toBeUndefined()
@@ -109,11 +109,11 @@ describe('ReplySpeechPlayer', () => {
   it('replay uses the cache', async () => {
     const { player, fetchChunk, finishCurrent } = setup()
     const first = player.play('m1', TEXT)
-    for (let i = 0; i < 3; i++) await finishCurrent()
+    for (let i = 0; i < 2; i++) await finishCurrent()
     await first
     fetchChunk.mockClear()
     const again = player.play('m1', TEXT)
-    for (let i = 0; i < 3; i++) await finishCurrent()
+    for (let i = 0; i < 2; i++) await finishCurrent()
     await again
     expect(fetchChunk).not.toHaveBeenCalled()
   })
@@ -132,7 +132,7 @@ describe('ReplySpeechPlayer', () => {
     fetchChunk.mockClear()
     void player.play('m1', TEXT)
     await finishCurrent()
-    expect(fetchChunk.mock.calls.map((c) => c[0])).toEqual(['Two.', 'Three.'])
+    expect(fetchChunk.mock.calls.map((c) => c[0])).toEqual(['Two. Three.'])
     player.stop()
   })
 

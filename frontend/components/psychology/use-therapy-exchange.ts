@@ -209,7 +209,7 @@ export function useTherapyExchange(deps: ExchangeDeps) {
           role: 'assistant',
           content: `I could not process that right now (${message.slice(0, 120)}). Please retry.`,
           createdAt: new Date().toISOString(),
-          kind: 'text',
+          kind: 'error',
         },
       ])
     } finally {

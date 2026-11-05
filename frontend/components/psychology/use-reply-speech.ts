@@ -13,6 +13,8 @@ function makePlayer(audio: RefObject<Audio | null>, onSpeakingChange: (speaking:
     playBlob: async (blob, signal) => {
       const a = audio.current
       if (!a || signal.aborted) return
+      // A suspended or interrupted context (iOS) never ends the source; stop quietly instead of hanging.
+      if (a.ctx.state !== 'running') throw new Error('audio context not running')
       const buffer = await a.ctx.decodeAudioData(await blob.arrayBuffer())
       if (signal.aborted) return
       const source = a.ctx.createBufferSource()

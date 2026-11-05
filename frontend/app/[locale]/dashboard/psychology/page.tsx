@@ -135,7 +135,10 @@ export default function PsychologyPage() {
     setAvatarPhase,
     setInput,
     setLatestSpeechTranscript,
-    speakReply: (messageId, text, language) => speakReplyRef.current(messageId, text, language),
+    // Never auto-play a reply into an active recording (a second turn may start during transcription).
+    speakReply: (messageId, text, language) => {
+      if (!voiceRecordingRef.current) speakReplyRef.current(messageId, text, language)
+    },
   })
   const { micListening, toggleMic, stopDictation } = useDictation(preferredSessionLang, setLatestSpeechTranscript, setInput)
   const {
@@ -158,6 +161,10 @@ export default function PsychologyPage() {
     unlockSpeech: unlockReply,
     stopSpeech: stopReply,
   })
+  const voiceRecordingRef = useRef(voiceRecording)
+  useEffect(() => {
+    voiceRecordingRef.current = voiceRecording
+  }, [voiceRecording])
 
   const displayEmotion = liveEmotion
     ? { label: liveEmotion.label, confidence: liveEmotion.confidence }

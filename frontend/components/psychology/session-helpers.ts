@@ -47,7 +47,8 @@ export type ChatEntry = {
   role: 'patient' | 'assistant'
   content: string
   createdAt: string
-  kind?: 'text' | 'thought_record'
+  /** 'error' is a local failure notice: shown as text, never spoken. */
+  kind?: 'text' | 'thought_record' | 'error'
   /** Detected language of an assistant reply, used to speak it. */
   language?: string
 }

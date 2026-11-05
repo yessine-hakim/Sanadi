@@ -1,4 +1,7 @@
-/** Split a reply into sentence-sized chunks, each at most `maxChars`, so speech can start early. */
+/**
+ * Split a reply into chunks of at most `maxChars` for speech. The first chunk is the first sentence alone,
+ * so playback starts fast; later sentences are merged in order, so a reply needs few provider requests.
+ */
 export function splitForSpeech(text: string, maxChars = 400): string[] {
   const out: string[] = []
   for (const sentence of text.match(/(?:[^.!?؟…\n]|(?<=\d)\.(?=\d))+[.!?؟…]*/g) ?? []) {
@@ -11,7 +14,10 @@ export function splitForSpeech(text: string, maxChars = 400): string[] {
       out.push(rest.slice(0, cut).trim())
       rest = rest.slice(cut).trim()
     }
-    if (rest) out.push(rest)
+    if (!rest) continue
+    const last = out.length - 1
+    if (last > 0 && out[last].length + 1 + rest.length <= maxChars) out[last] += ' ' + rest
+    else out.push(rest)
   }
   return out.filter(Boolean)
 }

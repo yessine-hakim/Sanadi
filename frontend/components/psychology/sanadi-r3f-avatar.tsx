@@ -35,6 +35,7 @@ type StateBridge = { phase: AvatarPhase; emotion: AvatarEmotion | null; analyser
 // ─── ARKit morph name constants ───────────────────────────────────────────────
 
 const M_JAW       = 'jawOpen'
+const M_MOUTH     = 'mouthOpen'
 const M_BLINK_L   = 'eyeBlinkLeft'
 const M_BLINK_R   = 'eyeBlinkRight'
 const M_SMILE_L   = 'mouthSmileLeft'
@@ -65,7 +66,7 @@ function isLikelyFacialMorphMesh(mesh: THREE.Mesh): boolean {
   const d = mesh.morphTargetDictionary
   if (!d) return false
   const keys = Object.keys(d)
-  if (keys.includes(M_JAW) || keys.includes('mouthOpen')) return true
+  if (keys.includes(M_JAW) || keys.includes(M_MOUTH)) return true
   return /\b(?:head|face|wolf3d|teeth|tongue|eye|lip|lash|mouth|brow)\b/i.test(n)
 }
 
@@ -376,6 +377,8 @@ function AvatarScene({ stateRef, glbUrl, onLoad }: SceneProps) {
       const bri = dict[M_BLINK_R]; if (bri !== undefined) inf[bri] = blinkV
 
       const jaw = dict[M_JAW]; if (jaw !== undefined) inf[jaw] = jawCurr.current
+      // Some GLBs only have mouthOpen: drive it fully there, lightly alongside jawOpen.
+      const mo = dict[M_MOUTH]; if (mo !== undefined) inf[mo] = jawCurr.current * (jaw === undefined ? 1 : 0.3)
 
       // Emotion expression — very slow lerp for natural transitions
       for (const key of EMOTION_KEYS) {
