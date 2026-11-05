@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Unused (kept for .env compat): psychology text emotion never calls HF Inference.
     psychology_text_emotion_use_hf_inference: bool = False
     psychology_speech_emotion_use_hf_inference: bool = False
+    psychology_crisis_check_timeout_s: float = 5.0
+    psychology_crisis_check_reasoning_effort: str = "low"  # empty means the effort is not sent
     psychology_hf_api_token: str = ""
     psychology_hf_inference_timeout_s: float = 8.0
     # Image classification stalls often; shorter timeout jumps to local ViT fallback faster (`auto` mode).

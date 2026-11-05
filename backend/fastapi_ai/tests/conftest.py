@@ -19,12 +19,19 @@ def _no_retry_sleep(monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "real_consent: run the real consent check instead of the allow-all stub")
+    config.addinivalue_line("markers", "real_crisis_llm: run the real crisis LLM check instead of the None stub")
 
 
 @pytest.fixture(autouse=True)
 def _consent_granted(request, monkeypatch):
     if request.node.get_closest_marker("real_consent") is None:
         monkeypatch.setattr("core.consent.consent_granted", lambda user_id, kind: True)
+
+
+@pytest.fixture(autouse=True)
+def _crisis_llm_off(request, monkeypatch):
+    if request.node.get_closest_marker("real_crisis_llm") is None:
+        monkeypatch.setattr("psychology.crisis.llm_risk", lambda text, recent, *, user_id: None)
 
 
 @pytest.fixture
