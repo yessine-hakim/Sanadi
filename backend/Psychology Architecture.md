@@ -67,7 +67,7 @@ Implemented in **`_fusion()`** and **`MessageRequest`** validators in **`psychol
 
 ### Voice endpoints (patient session UI)
 
-Browser capture calls the same RBAC as **`POST /psychology/message`**: roles **`patient`**, **`doctor`** (not **`caregiver`**).
+**`POST /psychology/voice/transcribe`** uses the same RBAC as **`POST /psychology/message`**: roles **`patient`**, **`doctor`** (not **`caregiver`**). **`POST /psychology/voice/speak`** is patient only.
 
 | Endpoint | Role | Description |
 |---|---|---|
