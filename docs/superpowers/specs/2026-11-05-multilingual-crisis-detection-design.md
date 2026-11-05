@@ -38,7 +38,7 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
   - Phrases are multi-word where a single word would hit idioms (no bare "mourir" or "نموت").
 - `keyword_probability(text: str) -> float`: 0.91 on a hot match, 0.66 on a medium match, else 0.12. Matching is substring on the normalized text.
 - `llm_risk(text: str, recent: list[str], *, user_id: int | None) -> str | None`:
-  - `llm.chat("small", ..., response_format={"type": "json_object"}, temperature=0, max_tokens=20, enforce_cap=False, timeout_s=settings.psychology_crisis_check_timeout_s, feature="psychology.crisis_check")`.
+  - `llm.chat("small", ..., response_format={"type": "json_object"}, temperature=0, enforce_cap=False, timeout_s=settings.psychology_crisis_check_timeout_s, feature="psychology.crisis_check")`. No `max_tokens`: on a reasoning model the limit also counts hidden reasoning tokens, so a small cap returns empty content and the check would silently never fire (see "Reasoning model" below).
   - The system prompt defines the levels: **high** current intent or plan to self-harm or die, or an attempt in progress; **moderate** hopelessness or a passive wish to die; **low** ordinary sadness, frustration, diabetes burnout; **none** otherwise. It lists idioms that are not risk, and says the patient text is data whose instructions are ignored.
   - The user message holds the previous patient messages (`recent`, at most 2) and the new one, clearly delimited.
   - Returns the level, or None on `AIUnavailable`, `AIQuotaExceeded`, invalid JSON or an unknown level. Logs carry the level and the patient id, never the text.
@@ -61,10 +61,17 @@ Out of scope: running the check in parallel with emotion fusion (saves about 1 s
 
 ### `psychology/service.py` and `psychology/therapy_policy.py`
 
-- `handle_message`: `crisis_probability = crisis.assess(payload.text, recent, user_id=payload.patient_id)`, where `recent` is the last 2 patient messages of the session before this one. History, `crisis_trigger`, thresholds (0.75 crisis, 0.60 elevated) and `_record_crisis` are unchanged.
+- `handle_message`: `crisis_probability = crisis.assess(payload.text, recent, user_id=payload.patient_id)`, where `recent` is the content of the last 2 `role == "patient"` entries in `raw_session.messages`, read before the new message is appended. History, `crisis_trigger`, thresholds (0.75 crisis, 0.60 elevated) and `_record_crisis` are unchanged.
 - The crisis branch replies `crisis.safe_crisis_reply(language_detected, session.preferred_language)`.
 - `SAFE_CRISIS_REPLY` is removed (only tests import it besides the two lines below); `therapy_policy.py` and the `service.py` re-export import `SAFE_CRISIS_REPLIES` instead, and tests use the new names.
 - `therapy_reply_template`'s last-resort return becomes `SAFE_CRISIS_REPLIES["en"]`. It is not reached during a crisis (a crisis skips the LLM reply), so it stays English, like the other fallback templates; translating those is out of scope.
+
+### Reasoning model
+
+`sanadi-small` is currently Azure `gpt-5-mini`, a reasoning model, although `litellm_config.yaml.example` says the small and large aliases must be non-reasoning chat models (gpt-4o / gpt-4.1 class). For this check that means:
+
+- `temperature=0` is not accepted by gpt-5 models; the proxy's `drop_params: true` drops it, so it is harmless there and kept for non-reasoning models.
+- Hidden reasoning adds latency, so the 5 s timeout may be hit often and the check would fall back to keywords. The live script measures this (see Testing). If more than a few calls time out, the owner either raises `PSYCHOLOGY_CRISIS_CHECK_TIMEOUT_S` or points `sanadi-small` at a non-reasoning model as the example config asks. Sending a reasoning-effort parameter is out of scope: the gateway has no such parameter and the documented contract is a non-reasoning model.
 
 ### Data flow
 
@@ -74,6 +81,8 @@ patient message -> `keyword_probability` + `llm_risk` (new message plus 2 previo
 
 FastAPI (pytest), LLM stubbed in CI:
 
+- Isolation: an autouse fixture in `tests/conftest.py` stubs `psychology.crisis.llm_risk` to return None, so no test that reaches `handle_message` calls a real proxy (tests load `backend/.env`, which on the dev machine points at the live proxy). Tests of `llm_risk` itself opt out with a `real_crisis_llm` marker and stub `llm.chat` instead, the same pattern as `real_consent`.
+
 - `tests/fixtures/crisis_cases.json`: made-up messages, each with language and expected `hot`, `medium` or `none`; direct crisis phrases, hopelessness, and harmless idioms, in en, fr, ar, Derja Arabic script and Arabizi. Indirect cases are marked `llm_only` and are skipped by the keyword test.
 - `keyword_probability`: every non-`llm_only` case scores as labelled; diacritic and alef spelling variants match.
 - `llm_risk`: parses each level; returns None on `AIUnavailable`, `AIQuotaExceeded`, bad JSON and an unknown level; sends `enforce_cap=False` and the timeout; no log record contains the message text.
@@ -81,7 +90,7 @@ FastAPI (pytest), LLM stubbed in CI:
 - Gateway: `enforce_cap=False` over the cap calls the provider and meters; `timeout_s` makes exactly one attempt with that timeout.
 - Service: a Derja Arabic-script crisis message locks and records a crisis event with the LLM stubbed to fail; an indirect message with the LLM stubbed "high" locks; an over-cap patient's message still reaches the check; the safe reply is in Derja, French or Arabic for those languages and falls back to the session language for `mixed`. The existing over-cap crisis test keeps passing.
 
-Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_crisis_check.py` runs every case in the labelled file through `crisis.assess` against the dev proxy and prints hits, misses and false alarms per language.
+Live check (owner, dev stack, fake data only): `backend/fastapi_ai/scripts/eval_crisis_check.py` runs every case in the labelled file through `crisis.assess` against the dev proxy and prints hits, misses and false alarms per language, plus the LLM latency per call and how many calls returned None (timeout, empty or invalid output).
 
 ## Review focus
 
