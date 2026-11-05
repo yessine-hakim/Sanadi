@@ -2425,6 +2425,40 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VoiceSpeakRequest": {
+        "properties": {
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "fr",
+              "ar",
+              "darija",
+              "mixed"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "voice_gender": {
+            "default": "female",
+            "enum": [
+              "female",
+              "male"
+            ],
+            "title": "Voice Gender",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "VoiceSpeakRequest",
+        "type": "object"
+      },
       "VoiceTranscribeResponse": {
         "properties": {
           "language_guess": {
@@ -4027,6 +4061,51 @@
           }
         ],
         "summary": "Trends",
+        "tags": [
+          "psychology"
+        ]
+      }
+    },
+    "/psychology/voice/speak": {
+      "post": {
+        "description": "Text-to-speech for the avatar's replies, via the LLM gateway; returns audio/wav.",
+        "operationId": "voice_speak_psychology_voice_speak_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSpeakRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Voice Speak",
         "tags": [
           "psychology"
         ]

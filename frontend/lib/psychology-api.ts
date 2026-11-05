@@ -222,3 +222,19 @@ export async function transcribePsychologyVoice(formData: FormData): Promise<Voi
   })
   return parseJson<VoiceTranscribeResponse>(response)
 }
+
+/** Synthesised speech for a reply: returns the audio/wav bytes. Rejects on any non-OK status. */
+export async function speakPsychologyReply(
+  text: string,
+  language: string,
+  voiceGender: 'female' | 'male',
+): Promise<Blob> {
+  const response = await fetchWithFallback(`${base()}${psychologyPrefix()}/voice/speak`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, language, voice_gender: voiceGender }),
+  })
+  if (!response.ok) throw new Error(await response.text())
+  return response.blob()
+}
