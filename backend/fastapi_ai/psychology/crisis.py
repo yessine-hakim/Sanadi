@@ -1,0 +1,73 @@
+"""Multilingual crisis detection: keyword pass and safe replies."""
+
+import re
+
+_ARABIC_MARKS = re.compile("[ً-ٰٟـ]")  # diacritics, dagger alef, tatweel
+_ARABIC_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"})
+
+
+def normalize(text: str) -> str:
+    text = _ARABIC_MARKS.sub("", text.lower()).translate(_ARABIC_LETTERS)
+    return " ".join(text.replace("'", "").replace("’", "").split())
+
+
+# Draft phrase lists, pending native-speaker review. Add synonyms, never bare words
+# that hit idioms ("killing me", "نموت عليك").
+_HOT = [
+    "suicide", "suicidal", "kill myself", "end my life", "take my own life", "cant go on",
+    "want to die", "hurt myself",
+    "me suicider", "je veux mourir", "envie de mourir", "mettre fin à mes jours",
+    "mettre fin à ma vie", "je vais me tuer", "me faire du mal",
+    "انتحار", "انتحر", "أقتل نفسي", "أنهي حياتي", "أريد أن أموت", "أؤذي نفسي",
+    "نقتل روحي", "نحب نموت", "ننتحر", "ما نحبش نعيش",
+    "n9tel rou7i", "n9tel rouhi", "nheb nmout", "nhab nmout", "nentaher", "nentahar",
+    "ma nhebech n3ich",
+]
+# MSA "لا أمل" is left out: as a substring it hits the ordinary "لا أملك" (I don't own).
+_MEDIUM = [
+    "hopeless", "no point", "worthless", "give up",
+    "sans espoir", "plus aucun espoir", "je ne vaux rien", "à quoi bon vivre",
+    "لا يوجد أمل", "لم يعد لدي أمل", "فقدت الأمل", "لا فائدة من", "لا معنى لحياتي",
+    "ما عادش فما فايدة", "تعبت من حياتي", "ما عادش عندي أمل",
+    "ma3adech fama fayda", "ma3adech fama faida", "ma 3adech fama fayda", "ma 3adech fama faida", "t3abt men 7yeti",
+]
+
+
+def _compile(phrases: list[str]) -> list[re.Pattern]:
+    out = []
+    for phrase in phrases:
+        body = r"\s*".join(re.escape(w) for w in normalize(phrase).split())
+        # Latin needs word edges ("want to die" vs "diet"); Arabic takes prefixes like س.
+        if re.search("[a-z]", phrase):
+            body = rf"(?<!\w){body}(?!\w)"
+        out.append(re.compile(body))
+    return out
+
+
+_HOT_RE = _compile(_HOT)
+_MEDIUM_RE = _compile(_MEDIUM)
+
+
+def keyword_probability(text: str) -> float:
+    text = normalize(text)
+    if any(p.search(text) for p in _HOT_RE):
+        return 0.91
+    if any(p.search(text) for p in _MEDIUM_RE):
+        return 0.66
+    return 0.12
+
+
+# Gender-neutral wording: the avatar can be female or male.
+SAFE_CRISIS_REPLIES = {
+    "en": "I am concerned about your safety. I am alerting your care team now. Please stay where you are and reach out to emergency services if you are in immediate danger.",
+    "fr": "Votre sécurité me préoccupe. J'alerte votre équipe de soins maintenant. Restez où vous êtes et contactez les services d'urgence si vous êtes en danger immédiat.",
+    "ar": "سلامتك تهمني كثيرًا. سأبلغ فريق الرعاية الخاص بك الآن. يُرجى البقاء في مكانك والاتصال بخدمات الطوارئ إذا كنت في خطر مباشر.",
+    "darija": "سلامتك تهمني برشا. توا باش نعلم الفريق الطبي متاعك. ابقى في بلاصتك، وكان إنتي في خطر توا، كلم الإسعاف.",
+}
+
+
+def safe_crisis_reply(language: str, preferred: str) -> str:
+    for key in (language, preferred):
+        if key in SAFE_CRISIS_REPLIES:
+            return SAFE_CRISIS_REPLIES[key]
+    return SAFE_CRISIS_REPLIES["en"]
