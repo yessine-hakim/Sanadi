@@ -25,4 +25,27 @@ describe('splitForSpeech', () => {
     expect(splitForSpeech('')).toEqual([])
     expect(splitForSpeech('  ')).toEqual([])
   })
+
+  it('never exceeds the limit when punctuation falls at the limit', () => {
+    const inputs = ['a'.repeat(400) + ',' + 'b'.repeat(50), 'كلمة،'.repeat(200)]
+    for (const input of inputs) {
+      const chunks = splitForSpeech(input)
+      expect(chunks.join('')).toBe(input)
+      for (const c of chunks) expect(c.length).toBeLessThanOrEqual(400)
+    }
+  })
+
+  it('hard-cuts a long run with no spaces or punctuation', () => {
+    const input = 'x'.repeat(900)
+    const chunks = splitForSpeech(input)
+    expect(chunks.join('')).toBe(input)
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(400)
+  })
+
+  it('does not split decimal numbers', () => {
+    expect(splitForSpeech('Your glucose was 7.2 mmol/L. Take 3.5 units.')).toEqual([
+      'Your glucose was 7.2 mmol/L.',
+      'Take 3.5 units.',
+    ])
+  })
 })
