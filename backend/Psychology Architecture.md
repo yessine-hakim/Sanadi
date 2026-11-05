@@ -72,6 +72,7 @@ Browser capture calls the same RBAC as **`POST /psychology/message`**: roles **`
 | Endpoint | Role | Description |
 |---|---|---|
 | **`POST /psychology/voice/transcribe`** | patient, doctor | Multipart field **`audio`**; optional form **`language_hint`** (`en`, `fr`, `ar`, `darija`, `mixed`). Speech-to-text via the **`LLM_MODEL_TRANSCRIBE`** alias (503 when the gateway is not configured; 429 when the caller's daily AI cap is reached). Max size **`psychology_voice_max_upload_bytes`** (default 10 MiB). Returns JSON with **`text`** and optional **`language_guess`** (`VoiceTranscribeResponse`; 422 if no speech detected). |
+| **`POST /psychology/voice/speak`** | patient | JSON **`{text, language, voice_gender}`** (`language`: `en`, `fr`, `ar`, `darija`, `mixed`, default `en`; `voice_gender`: `female`, `male`, default `female`). Text-to-speech via the **`LLM_MODEL_SPEECH`** alias (default `sanadi-tts`). One chunk of at most **`psychology_speech_max_chars`** (400) characters; returns **`audio/wav`**. Voices: `Kore` (female avatars), `Puck` (male), set by `psychology_speech_voice_female` / `psychology_speech_voice_male`; the Derja accent is requested through `instructions`, never in the spoken text. 400 empty text, 413 too long, 429 daily AI cap, 503 speech unavailable; needs `voice` consent (403 `consent_required`). The frontend speaks each reply sentence by sentence and caches audio only in browser memory; nothing is stored on the server. |
 
 ---
 

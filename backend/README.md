@@ -27,12 +27,13 @@ This also starts `redis`, `worker` and `beat`. To start just those: `docker comp
 
 ## 🔀 LLM proxy
 
-All model calls (made by FastAPI only) go through one **LiteLLM proxy** by alias (`sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`). Provider and deployment names live only in the proxy config.
+All model calls (made by FastAPI only) go through one **LiteLLM proxy** by alias (`sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`, `sanadi-tts`). Provider and deployment names live only in the proxy config.
 
 1. From the repository root: `cp backend/litellm_config.yaml.example backend/litellm_config.yaml` (gitignored) and set your real provider/deployment names in it.
 2. `cp backend/litellm.env.example backend/litellm.env` (gitignored) and fill in `LITELLM_MASTER_KEY` (must start with `sk-`) plus the provider keys the config reads (`AZURE_OPENAI_*` and `GEMINI_API_KEY`). Provider keys live only in this file, which is the only env file the proxy container sees. In **`backend/.env`** set `LLM_API_KEY` to the **same value** as `LITELLM_MASTER_KEY`.
 3. Start it: `docker compose up -d litellm`. FastAPI reaches it at `LLM_BASE_URL` (`http://litellm:4000/v1` in Compose).
 4. To swap provider, edit the `model:` line of the alias in `backend/litellm_config.yaml` and restart the `litellm` service. No application code or alias change is needed.
+5. Spoken replies use `sanadi-tts` (`gemini/gemini-3.8-flash-tts`, same `GEMINI_API_KEY` as `sanadi-transcribe`). Set `LLM_MODEL_SPEECH` in `backend/.env` to change the alias; empty turns speech off. The free Gemini tier is for testing with made-up data only: it may use submitted content to improve Google's products and its quota is small. For real patients use a key from a billing-enabled Google Cloud project.
 
 ---
 

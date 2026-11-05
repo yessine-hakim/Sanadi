@@ -38,7 +38,7 @@ A health platform for adults with diabetes, with patient, doctor and caregiver r
 ## Architecture rules
 
 - **All AI and LLM code lives in FastAPI.** Django calls FastAPI over HTTP with `X-Internal-Key`. Django must never import model code.
-- **Every LLM call goes through `core/llm.py`** (FastAPI), which talks to the LiteLLM proxy by alias: `sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`. Usage metering and the per-user daily token cap live in the app, not in the proxy. Never call a provider SDK directly.
+- **Every LLM call goes through `core/llm.py`** (FastAPI), which talks to the LiteLLM proxy by alias: `sanadi-small`, `sanadi-large`, `sanadi-embedding`, `sanadi-transcribe`, `sanadi-tts`. Usage metering and the per-user daily token cap live in the app, not in the proxy. Never call a provider SDK directly.
 - **OCR is Azure Document Intelligence only.** It raises `AIUnavailable` (HTTP 503) when it is unconfigured or failing. Tesseract was removed on purpose.
 - **Removed on purpose; do not re-add:**
   - The kids module. It will be rebuilt later with a new stack.
