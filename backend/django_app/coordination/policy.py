@@ -64,6 +64,10 @@ def roles_payload(signals, *, has_doctor: bool, has_caregivers: bool) -> dict[st
     return payload
 
 
-def urgent_title(signals) -> str:
+def urgent_title_key(signals) -> str:
     kinds = {s.kind for s in signals}
-    return URGENT_TITLES[next(k for k in URGENT_TITLES if k in kinds)]
+    return next(k for k in URGENT_TITLES if k in kinds)
+
+
+def urgent_title(signals) -> str:
+    return URGENT_TITLES[urgent_title_key(signals)]

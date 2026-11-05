@@ -21,6 +21,8 @@ An event run never sends notable signals; they wait for the digest. A digest run
 
 Messages go to the existing screens: `HealthAlert` for patient and doctor, `FamilyUpdate` (`source='agent'`) for caregivers. A crisis or a review request also opens one `CrisisEscalation` (the doctor's case, see below). Every run leaves a `CoordinationRun` row (read-only in Django admin).
 
+Each message batch also writes `notifications.EmailNotification` rows in the same transaction (a title only, no details); `notifications.send_pending` sends them after commit.
+
 ## Signals
 
 Detectors are in `detectors.py` and only read the last `LOOKBACK_DAYS` (7). All constants are in `policy.py`.

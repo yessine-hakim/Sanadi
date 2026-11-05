@@ -13,8 +13,10 @@ from coordination import templates
 from coordination.compose import compose
 from coordination.detectors import detect_all
 from coordination.models import CoordinationRun, CoordinationSignal
-from coordination.policy import DIGEST_TITLE, LEVELS, roles_payload, select, urgent_title
+from coordination.policy import DIGEST_TITLE, LEVELS, roles_payload, select, urgent_title, urgent_title_key
+from core.ai_tasks import enqueue_after_commit
 from monitoring.models import HealthAlert
+from notifications import outbox
 from psychology.models import PsychologyProfile
 from users.models import PatientCaregiverLink, PatientDoctorLink
 
@@ -90,7 +92,7 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
     with transaction.atomic():
         if any(s.sent_at for s in CoordinationSignal.objects.select_for_update().filter(pk__in=ids)):
             raise Superseded
-        sent = 0
+        sent = queued = 0
         for urgency, signals, texts in batches:
             title, severity = (urgent_title(signals), "critical") if urgency == "urgent" else (DIGEST_TITLE, "info")
             for audience in ("patient", "doctor"):
@@ -106,6 +108,11 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
                         patient=patient, caregiver=caregiver, summary=texts["caregiver"], source="agent"
                     )
                     sent += 1
+            queued += outbox.queue(
+                run, patient, title_key=urgent_title_key(signals) if urgency == "urgent" else "digest",
+                audiences={a for a in ("patient", "doctor", "caregiver") if texts[a]},
+                caregivers=caregivers, case=any(s.kind in CASE_KINDS for s in signals),
+            )
             for s in signals:
                 if s.kind in CASE_KINDS:
                     CrisisEscalation.objects.create(
@@ -118,6 +125,10 @@ def _run(run: CoordinationRun, patient, reason: str, now: datetime) -> None:
             # Lock order: signals, then profile; update_case takes profile then case, so the two cannot cycle.
             # No profile row means nothing to lock (FastAPI creates it on the first session).
             PsychologyProfile.objects.filter(user=patient).update(physician_review_required=True)
+        if queued:
+            from notifications.tasks import send_pending  # lazy: tasks import models that import this app
+
+            enqueue_after_commit(send_pending)
         CoordinationSignal.objects.filter(pk__in=ids).update(sent_at=now, run=run)
         run.messages_sent = sent
         run.composed_by = "template" if "template" in sources else "llm"
