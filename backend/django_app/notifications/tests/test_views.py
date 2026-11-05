@@ -1,3 +1,6 @@
+import time
+from unittest import mock
+
 from django.test import Client, TestCase
 from django.utils.html import escape
 from rest_framework.test import APIClient
@@ -47,6 +50,13 @@ class UnsubscribeTests(TestCase):
                 self.assertContains(r, escape(TEXT["page_invalid"][lang]), status_code=400)
         self.assertTrue(self._on())
 
+    def test_expired_token_is_400_and_changes_nothing(self):
+        token = make_token(self.u.pk)
+        with mock.patch("django.core.signing.time.time", return_value=time.time() + 366 * 86400):
+            self.assertEqual(self.client.get(URL, {"token": token}).status_code, 400)
+            self.assertEqual(self.client.post(URL, {"token": token}).status_code, 400)
+        self.assertTrue(self._on())
+
     def test_arabic_page_is_rtl(self):
         self.u.preferred_language = "ar"
         self.u.save(update_fields=["preferred_language"])
@@ -75,5 +85,5 @@ class PreferencesTests(TestCase):
     def test_preferences_invalid_language_is_400(self):
         self.assertEqual(self.c.patch(PREFS, {"preferred_language": "xx"}, format="json").status_code, 400)
 
-    def test_preferences_anonymous_is_refused(self):
-        self.assertIn(APIClient().get(PREFS).status_code, (401, 403))
+    def test_preferences_anonymous_is_401(self):
+        self.assertEqual(APIClient().get(PREFS).status_code, 401)
