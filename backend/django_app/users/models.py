@@ -51,6 +51,10 @@ class GlucoseContext(models.TextChoices):
 class User(AbstractUser):
     role            = models.CharField(max_length=20, choices=UserRole.choices, default=UserRole.PATIENT)
     profile_picture = models.ImageField(upload_to="profile_pictures/", null=True, blank=True)
+    preferred_language  = models.CharField(
+        max_length=2, choices=[("en", "English"), ("fr", "French"), ("ar", "Arabic")], default="en"
+    )
+    email_notifications = models.BooleanField(default=True)
 
 
 class PatientProfile(models.Model):

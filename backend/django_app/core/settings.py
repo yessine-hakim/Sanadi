@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "audit",
     "coordination",
     "consent",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -225,3 +226,18 @@ CORS_ALLOWED_ORIGINS = _parse_frontend_origins()
 CORS_ALLOW_CREDENTIALS = True
 CORS_EXPOSE_HEADERS = ["content-type", "x-voice-clone-provider", "x-voice-id"]
 CSRF_TRUSTED_ORIGINS = _parse_frontend_origins()
+
+# Email (care-coordination notifications). Console backend until EMAIL_HOST is set.
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Sanadi <no-reply@localhost>")
+FRONTEND_PUBLIC_URL = os.getenv("FRONTEND_PUBLIC_URL", "http://localhost:3000").strip().rstrip("/")
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
