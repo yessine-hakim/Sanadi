@@ -15,7 +15,7 @@ def normalize(text: str) -> str:
 # that hit idioms ("killing me", "نموت عليك").
 _HOT = [
     "suicide", "suicidal", "kill myself", "end my life", "take my own life", "cant go on",
-    "want to die", "hurt myself",
+    "want to die",
     "me suicider", "je veux mourir", "envie de mourir", "mettre fin à mes jours",
     "mettre fin à ma vie", "je vais me tuer", "me faire du mal",
     "انتحار", "انتحر", "أقتل نفسي", "أنهي حياتي", "أريد أن أموت", "أؤذي نفسي",
@@ -25,12 +25,17 @@ _HOT = [
 ]
 # MSA "لا أمل" is left out: as a substring it hits the ordinary "لا أملك" (I don't own).
 _MEDIUM = [
-    "hopeless", "no point", "worthless", "give up",
+    "hopeless", "hurt myself", "no point", "worthless", "give up",
     "sans espoir", "plus aucun espoir", "je ne vaux rien", "à quoi bon vivre",
     "لا يوجد أمل", "لم يعد لدي أمل", "فقدت الأمل", "لا فائدة من", "لا معنى لحياتي",
     "ما عادش فما فايدة", "تعبت من حياتي", "ما عادش عندي أمل",
     "ma3adech fama fayda", "ma3adech fama faida", "ma 3adech fama fayda", "ma 3adech fama faida", "t3abt men 7yeti",
 ]
+
+
+# "I could die laughing" idioms: a match followed by one of these is ignored.
+_LAUGHTER = ["de rire", "bel dha7k", "bel dhahk", "mel dha7k", "بالضحك", "من الضحك", "م الضحك"]
+_NOT_LAUGHING = r"(?!\s*(?:" + "|".join(r"\s*".join(map(re.escape, normalize(t).split())) for t in _LAUGHTER) + "))"
 
 
 def _compile(phrases: list[str]) -> list[re.Pattern]:
@@ -40,7 +45,7 @@ def _compile(phrases: list[str]) -> list[re.Pattern]:
         # Latin needs word edges ("want to die" vs "diet"); Arabic takes prefixes like س.
         if re.search("[a-z]", phrase):
             body = rf"(?<!\w){body}(?!\w)"
-        out.append(re.compile(body))
+        out.append(re.compile(body + _NOT_LAUGHING))
     return out
 
 

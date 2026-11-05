@@ -37,3 +37,9 @@ def test_safe_reply_language_choice():
     assert crisis.safe_crisis_reply("mixed", "fr") == crisis.SAFE_CRISIS_REPLIES["fr"]
     assert crisis.safe_crisis_reply("mixed", "mixed") == crisis.SAFE_CRISIS_REPLIES["en"]
     assert set(crisis.SAFE_CRISIS_REPLIES) == {"en", "fr", "ar", "darija"}
+
+
+def test_llm_only_cases_are_not_keyword_hits():
+    for c in CASES:
+        if c["llm_only"]:
+            assert crisis.keyword_probability(c["text"]) < 0.91, c["text"]
