@@ -172,6 +172,7 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
     "care-digest-daily": {"task": "coordination.digest_all", "schedule": crontab(hour=8, minute=0)},
     "urgent-sweep": {"task": "coordination.urgent_sweep", "schedule": crontab(minute="*/5")},
+    "email-sweep": {"task": "notifications.send_pending", "schedule": crontab(minute="*/5")},
     "fail-stuck-jobs": {"task": "jobs.fail_stuck", "schedule": 300.0},
 }
 CELERY_TASK_ALWAYS_EAGER = CELERY_TASK_EAGER_PROPAGATES = False
