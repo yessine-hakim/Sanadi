@@ -5,6 +5,7 @@ import { Link } from '@/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { verifyEmail } from '@/lib/account-api'
+import { useAuth } from '@/components/auth-context'
 import { errorCode } from '@/lib/account-links'
 
 type State = 'verifying' | 'verified' | 'invalidLink' | 'emailInUse' | 'error'
@@ -14,17 +15,22 @@ function Verify() {
   const token = useSearchParams().get('token')
   const [state, setState] = useState<State>(token ? 'verifying' : 'invalidLink')
   const sent = useRef(false)
+  const { user, refreshUser } = useAuth()
+  const signedIn = !!user
 
   useEffect(() => {
     if (!token || sent.current) return
     sent.current = true // React runs effects twice in dev; send the token once
     verifyEmail(token)
-      .then(() => setState('verified'))
+      .then(() => {
+        setState('verified')
+        if (signedIn) void refreshUser({ silent: true }) // drop the verify banner without a reload
+      })
       .catch((err) => {
         const code = errorCode(err)
         setState(code === 'invalid_link' ? 'invalidLink' : code === 'email_in_use' ? 'emailInUse' : 'error')
       })
-  }, [token])
+  }, [token]) // eslint-disable-line react-hooks/exhaustive-deps -- once per token; the auth state may load after
 
   const bad = state !== 'verifying' && state !== 'verified'
   return (

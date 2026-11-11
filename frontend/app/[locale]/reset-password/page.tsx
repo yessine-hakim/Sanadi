@@ -7,6 +7,8 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PasswordRequirements } from '@/components/auth/password-requirements'
+import { passwordChecks } from '@/lib/password-checks'
 import { confirmPasswordReset } from '@/lib/account-api'
 import { errorCode, fieldError, readResetParams } from '@/lib/account-links'
 
@@ -15,13 +17,14 @@ function ResetForm() {
   const router = useRouter()
   const params = readResetParams(useSearchParams())
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [linkBad, setLinkBad] = useState(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!params) return
+    if (!params || !passwordChecks(password, confirm).match) return
     setBusy(true)
     setError(null)
     try {
@@ -64,12 +67,25 @@ function ResetForm() {
                   required
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password" className="text-sm font-medium">{t('reset.confirmPassword')}</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  className="h-11 bg-background/80"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                />
+              </div>
+              <PasswordRequirements password={password} confirm={confirm} />
               {error && (
                 <div className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive" role="alert">
                   {error}
                 </div>
               )}
-              <Button type="submit" className="h-12 w-full text-base font-semibold" size="lg" disabled={busy}>
+              <Button type="submit" className="h-12 w-full text-base font-semibold" size="lg" disabled={busy || !passwordChecks(password, confirm).match}>
                 {busy ? t('reset.saving') : t('reset.submit')}
               </Button>
             </form>

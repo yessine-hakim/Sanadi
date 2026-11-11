@@ -644,6 +644,7 @@ export interface components {
             file: string;
         };
         EmailChangeRequest: {
+            current_password: string;
             /** Format: email */
             new_email: string;
         };

@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PasswordRequirements } from '@/components/auth/password-requirements'
 import { useAuth } from '@/components/auth-context'
+import { passwordChecks } from '@/lib/password-checks'
 import { errorCode, fieldError, isThrottled } from '@/lib/account-links'
 import { useChangeEmail, useChangePassword, useResendVerification } from '@/lib/queries/account'
 
@@ -24,6 +26,7 @@ export function AccountCard() {
   const [emailError, setEmailError] = useState<string | null>(null)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
   if (!user) return null
@@ -57,12 +60,14 @@ export function AccountCard() {
   const submitPassword = (e: FormEvent) => {
     e.preventDefault()
     setPasswordError(null)
+    if (!passwordChecks(newPassword, confirmPassword).match) return
     changePassword.mutate(
       { current_password: currentPassword, new_password: newPassword },
       {
         onSuccess: () => {
           setCurrentPassword('')
           setNewPassword('')
+          setConfirmPassword('')
           toast.success(t('passwordChanged'))
           void refreshUser({ silent: true })
         },
@@ -128,8 +133,13 @@ export function AccountCard() {
             <Label htmlFor="new-password">{t('newPassword')}</Label>
             <Input id="new-password" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
+          <div className="space-y-1">
+            <Label htmlFor="confirm-new-password">{t('confirmPassword')}</Label>
+            <Input id="confirm-new-password" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+          </div>
+          <PasswordRequirements password={newPassword} confirm={confirmPassword} />
           {passwordError && <p role="alert" className="text-sm text-destructive">{passwordError}</p>}
-          <Button type="submit" disabled={changePassword.isPending}>{t('savePassword')}</Button>
+          <Button type="submit" disabled={changePassword.isPending || !passwordChecks(newPassword, confirmPassword).match}>{t('savePassword')}</Button>
         </form>
       </CardContent>
     </Card>

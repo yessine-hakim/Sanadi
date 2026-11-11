@@ -18,7 +18,7 @@ export const changePassword = async (body: S['PasswordChangeRequest']): Promise<
   await djangoApi.POST('/api/v1/me/password', { body })
 }
 
-export const changeEmail = async (body: { current_password: string; new_email: string }): Promise<void> => {
+export const changeEmail = async (body: S['EmailChangeRequest']): Promise<void> => {
   await djangoApi.POST('/api/v1/me/email', { body })
 }
 

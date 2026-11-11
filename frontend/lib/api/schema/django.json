@@ -1776,6 +1776,11 @@
             "EmailChangeRequest": {
                 "type": "object",
                 "properties": {
+                    "current_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "minLength": 1
+                    },
                     "new_email": {
                         "type": "string",
                         "format": "email",
@@ -1783,6 +1788,7 @@
                     }
                 },
                 "required": [
+                    "current_password",
                     "new_email"
                 ]
             },
