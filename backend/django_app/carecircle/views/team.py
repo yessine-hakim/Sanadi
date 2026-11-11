@@ -16,9 +16,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.ai_tasks import enqueue_after_commit
+from notifications.tasks import send_pending
 from users.access import can_access_patient_documents, parse_patient_pk
 from users.models import PatientCaregiverLink, PatientDoctorLink, User, UserRole
 
+from .. import notify
 from ..models import Appointment
 from ..permissions import IsCaregiver, IsPatient
 from .common import _doctor_link_rows_for_patient, _user_display
@@ -102,9 +105,15 @@ class MyDoctorDetailView(APIView):
         moment = now()
         with transaction.atomic():
             link.delete()
-            Appointment.objects.filter(
+            visits = Appointment.objects.filter(
                 patient=request.user, doctor_id=link.doctor_id, status=Appointment.Status.SCHEDULED, starts_at__gt=moment,
-            ).update(status=Appointment.Status.CANCELLED, cancelled_by=request.user, cancelled_at=moment)
+            )
+            cancelled = list(visits.select_related("patient", "doctor"))
+            visits.update(status=Appointment.Status.CANCELLED, cancelled_by=request.user, cancelled_at=moment)
+            for appt in cancelled:
+                notify.visit_cancelled(appt, request.user)
+            if cancelled:
+                enqueue_after_commit(send_pending)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

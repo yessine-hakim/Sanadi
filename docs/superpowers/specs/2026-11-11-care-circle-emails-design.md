@@ -68,6 +68,7 @@ Out of scope: visit reminders (the unused `Appointment.reminder_sent` stays unus
 | `CancelAppointmentView` (`carecircle/views/appointments.py`) | after the status is saved: `visit_cancelled(appt, request.user)` |
 | `DoctorAppointmentDetailView.patch` (`carecircle/views/doctor.py`) | only when the outcome is `cancelled`: `visit_cancelled(appt, request.user)` |
 | `CareCircleUpdatesView.post` (`carecircle/views/updates.py`) | after the update is created: `update_posted(update)` |
+| `MyDoctorDetailView.delete` (`carecircle/views/team.py`) | a patient removing a doctor cancels that doctor's future visits: `visit_cancelled(appt, request.user)` for each (added after the final review) |
 
 - Each call runs inside the view's transaction (one is added where the view has none), so a rolled-back change writes no rows.
 - Each view then calls `core.ai_tasks.enqueue_after_commit` for `notifications.send_pending`, so the email goes out within seconds. If the broker is down, the error is logged, the request still succeeds, and the 5-minute `email-sweep` sends it.

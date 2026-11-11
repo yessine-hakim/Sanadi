@@ -10,7 +10,7 @@ from django.utils import timezone
 from carecircle.models import Appointment, DoctorAvailability
 from notifications.models import EmailNotification
 from notifications.tasks import send_pending
-from users.models import DoctorProfile
+from users.models import DoctorProfile, PatientDoctorLink
 
 from .helpers import CareCircleTestCase
 
@@ -29,7 +29,7 @@ class CareCircleEmailTests(CareCircleTestCase):
             )
         self.slot = timezone.make_aware(datetime.combine(timezone.localdate() + timedelta(days=1), time(10)))
         self.enqueues = {}
-        for module in ("availability", "appointments", "doctor", "updates"):
+        for module in ("availability", "appointments", "doctor", "updates", "team"):
             patcher = mock.patch(f"carecircle.views.{module}.enqueue_after_commit")
             self.enqueues[module] = patcher.start()
             self.addCleanup(patcher.stop)
@@ -122,3 +122,15 @@ class CareCircleEmailTests(CareCircleTestCase):
         self.doctor.save(update_fields=["email_notifications"])
         self.assertEqual(self.book(self.patient).status_code, 201)
         self.assertEqual(self.recipients(), {self.caregiver.pk})
+
+    def test_removing_a_doctor_emails_about_each_cancelled_visit(self):
+        future = self.visit()
+        self.visit(start=timezone.now() - timedelta(days=1))  # a past visit is left alone
+        link = PatientDoctorLink.objects.get(patient=self.patient, doctor=self.doctor)
+        r = self.as_user(self.patient).delete(f"/api/v1/care-circle/my-doctor/{link.pk}")
+        self.assertEqual(r.status_code, 204)
+        self.assertEqual(self.recipients(), {self.doctor.pk, self.caregiver.pk})
+        self.assertEqual(
+            set(EmailNotification.objects.values_list("event_key", flat=True)), {f"appt:{future.pk}:cancelled"}
+        )
+        self.enqueues["team"].assert_called_once_with(send_pending)
