@@ -76,11 +76,28 @@ class AccountEmailTests(TestCase):
         send_account_email(u.pk, "password_changed")
         self.assertIn("/en/forgot-password", mail.outbox[0].body)
 
-    def test_retries_on_smtp_error_without_logging_address(self):
+    def _fail(self, exc, retries=0):
         u = make_user("a", email="secret@x.com")
-        with mock.patch.object(EmailMessage, "send", side_effect=smtplib.SMTPException("boom")), \
-                mock.patch.object(send_account_email, "retry", side_effect=RuntimeError("retried")) as retry, \
-                self.assertLogs("users") as logs, self.assertRaises(RuntimeError):
+        send_account_email.push_request(retries=retries)
+        self.addCleanup(send_account_email.pop_request)
+        return u, mock.patch.object(EmailMessage, "send", side_effect=exc)
+
+    def test_transient_error_retries_without_exc(self):
+        u, send = self._fail(smtplib.SMTPServerDisconnected("secret@x.com"))
+        with send, mock.patch.object(send_account_email, "retry", side_effect=RuntimeError("retried")) as retry,                 self.assertRaises(RuntimeError):
             send_account_email(u.pk, "verify")
-        retry.assert_called_once()
+        retry.assert_called_once_with()
+
+    def test_exhausted_retries_return_quietly(self):
+        u, send = self._fail(smtplib.SMTPServerDisconnected("secret@x.com"), retries=3)
+        with send, mock.patch.object(send_account_email, "retry") as retry, self.assertLogs("users") as logs:
+            send_account_email(u.pk, "verify")
+        retry.assert_not_called()
+        self.assertNotIn("secret@x.com", "\n".join(logs.output))
+
+    def test_refused_recipient_does_not_retry(self):
+        u, send = self._fail(smtplib.SMTPRecipientsRefused({"secret@x.com": (550, b"no")}))
+        with send, mock.patch.object(send_account_email, "retry") as retry, self.assertLogs("users") as logs:
+            send_account_email(u.pk, "verify")
+        retry.assert_not_called()
         self.assertNotIn("secret@x.com", "\n".join(logs.output))

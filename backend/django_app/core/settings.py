@@ -185,7 +185,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     # Applied only where a view sets throttle_scope = "auth" (login, register).
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "email_resend": "3/hour"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "email_resend": "3/hour", "password_check": "10/hour"},
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 

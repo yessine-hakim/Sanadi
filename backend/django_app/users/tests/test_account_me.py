@@ -47,7 +47,7 @@ class AccountMeTests(TestCase):
         self.assertIn("new_password", r.json())
 
     def test_change_email_sets_pending_and_queues_verify(self):
-        r = post(self.client, EMAIL, {"new_email": "new@x.com"})
+        r = post(self.client, EMAIL, {"current_password": PW, "new_email": "new@x.com"})
         self.assertEqual(r.status_code, 202)
         self.user.refresh_from_db()
         self.assertEqual((self.user.email, self.user.pending_email), ("me@x.com", "new@x.com"))
@@ -55,20 +55,37 @@ class AccountMeTests(TestCase):
 
     def test_change_email_mixed_case_in_use_is_409(self):
         User.objects.create_user("o", "Taken@x.com", PW, email_verified=True)
-        r = post(self.client, EMAIL, {"new_email": "taken@X.com"})
+        r = post(self.client, EMAIL, {"current_password": PW, "new_email": "taken@X.com"})
         self.assertEqual((r.status_code, r.json()), (409, {"code": "email_in_use"}))
 
     def test_own_pending_address_is_not_in_use(self):
         self.user.pending_email = "new@x.com"
         self.user.save()
-        self.assertEqual(post(self.client, EMAIL, {"new_email": "new@x.com"}).status_code, 202)
+        self.assertEqual(post(self.client, EMAIL, {"current_password": PW, "new_email": "new@x.com"}).status_code, 202)
 
     def test_change_email_same_address_is_400(self):
-        r = post(self.client, EMAIL, {"new_email": "ME@x.com"})
+        r = post(self.client, EMAIL, {"current_password": PW, "new_email": "ME@x.com"})
         self.assertEqual(r.status_code, 400)
 
+    def test_change_email_wrong_password_is_400_and_changes_nothing(self):
+        r = post(self.client, EMAIL, {"current_password": "nope", "new_email": "new@x.com"})
+        self.assertEqual((r.status_code, r.json()), (400, {"code": "wrong_password"}))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.pending_email, "")
+        self.enqueue.assert_not_called()
+
+    def test_password_checks_are_throttled(self):
+        for _ in range(10):
+            self.assertEqual(post(self.client, PASSWORD, {"current_password": "nope", "new_password": NEW_PW}).status_code, 400)
+        self.assertEqual(post(self.client, PASSWORD, {"current_password": "nope", "new_password": NEW_PW}).status_code, 429)
+
+    def test_email_password_checks_are_throttled(self):
+        for _ in range(10):
+            self.assertEqual(post(self.client, EMAIL, {"current_password": "nope", "new_email": "n@x.com"}).status_code, 400)
+        self.assertEqual(post(self.client, EMAIL, {"current_password": "nope", "new_email": "n@x.com"}).status_code, 429)
+
     def test_change_email_empty_is_400(self):
-        self.assertEqual(post(self.client, EMAIL, {"new_email": ""}).status_code, 400)
+        self.assertEqual(post(self.client, EMAIL, {"current_password": PW, "new_email": ""}).status_code, 400)
 
     def test_resend_nothing_to_verify_is_400(self):
         r = post(self.client, RESEND)

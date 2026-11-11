@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -66,12 +67,13 @@ class PasswordResetConfirmView(_PublicView):
             return _invalid_link()
         try:
             validate_password(s.validated_data["new_password"], user)
-        except Exception as exc:  # django ValidationError
-            raise serializers.ValidationError({"new_password": list(getattr(exc, "messages", [str(exc)]))})
-        user.set_password(s.validated_data["new_password"])
-        user.save(update_fields=["password"])  # changing the hash also voids this reset token
-        revoke_refresh_tokens(user)
-        enqueue_after_commit(send_account_email, user.pk, "password_changed")
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
+        with transaction.atomic():
+            user.set_password(s.validated_data["new_password"])
+            user.save(update_fields=["password"])  # changing the hash also voids this reset token
+            revoke_refresh_tokens(user)
+            enqueue_after_commit(send_account_email, user.pk, "password_changed")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -104,12 +106,18 @@ class _Authed(APIView):
     permission_classes = [IsAuthenticated]
 
 
+class _PasswordChecked(_Authed):
+    # Views that verify the current password: throttled against guessing with a stolen session.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_check"
+
+
 class PasswordChangeSerializer(serializers.Serializer):
     current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True)
 
 
-class PasswordChangeView(_Authed):
+class PasswordChangeView(_PasswordChecked):
     @extend_schema(request=PasswordChangeSerializer, responses={204: None, 400: _CODE})
     def post(self, request):
         s = PasswordChangeSerializer(data=request.data)
@@ -119,29 +127,33 @@ class PasswordChangeView(_Authed):
             return Response({"code": "wrong_password"}, status=status.HTTP_400_BAD_REQUEST)
         try:
             validate_password(s.validated_data["new_password"], user)
-        except Exception as exc:  # django ValidationError
-            raise serializers.ValidationError({"new_password": list(getattr(exc, "messages", [str(exc)]))})
-        user.set_password(s.validated_data["new_password"])
-        user.save(update_fields=["password"])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
         try:
             keep = RefreshToken(request.COOKIES[settings.SIMPLE_JWT.get("REFRESH_COOKIE", "refresh_token")])["jti"]
         except (KeyError, TokenError):
             keep = None
-        revoke_refresh_tokens(user, keep_jti=keep)
-        enqueue_after_commit(send_account_email, user.pk, "password_changed")
+        with transaction.atomic():
+            user.set_password(s.validated_data["new_password"])
+            user.save(update_fields=["password"])
+            revoke_refresh_tokens(user, keep_jti=keep)
+            enqueue_after_commit(send_account_email, user.pk, "password_changed")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class EmailChangeSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
     new_email = serializers.EmailField()
 
 
-class EmailChangeView(_Authed):
+class EmailChangeView(_PasswordChecked):
     @extend_schema(request=EmailChangeSerializer, responses={202: None, 400: _CODE, 409: _CODE})
     def post(self, request):
         s = EmailChangeSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         user, new = request.user, s.validated_data["new_email"]
+        if not user.check_password(s.validated_data["current_password"]):
+            return Response({"code": "wrong_password"}, status=status.HTTP_400_BAD_REQUEST)
         if new.lower() == user.email.lower() and user.email_verified:
             return Response({"code": "same_email"}, status=status.HTTP_400_BAD_REQUEST)
         if email_in_use(new, exclude_user_id=user.pk):
