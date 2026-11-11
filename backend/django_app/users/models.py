@@ -5,6 +5,8 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils.timezone import now
 
 
@@ -55,6 +57,15 @@ class User(AbstractUser):
         max_length=2, choices=[("en", "English"), ("fr", "French"), ("ar", "Arabic")], default="en"
     )
     email_notifications = models.BooleanField(default=True)
+    email_verified = models.BooleanField(default=False)
+    pending_email = models.EmailField(blank=True)
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"), condition=Q(email_verified=True), name="unique_verified_email"
+            )
+        ]
 
 
 class PatientProfile(models.Model):
