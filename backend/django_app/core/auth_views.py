@@ -19,8 +19,11 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from core.ai_tasks import enqueue_after_commit
 from monitoring.glycemic_service import refresh_glycemic_status
+from users.accounts import email_in_use
 from users.models import CaregiverProfile, DoctorProfile, PatientProfile
+from users.tasks import send_account_email
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +46,15 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("username", "email", "password", "first_name", "last_name", "role")
+        extra_kwargs = {"email": {"required": True, "allow_blank": False}}
 
     def validate_password(self, value):
         validate_password(value)
+        return value
+
+    def validate_email(self, value):
+        if email_in_use(value):
+            raise serializers.ValidationError("This email is already in use.")
         return value
 
     def create(self, validated_data):
@@ -107,6 +116,7 @@ class RegisterView(APIView):
         with transaction.atomic():
             user = serializer.save()
             profile.save(user=user, **extra)
+            enqueue_after_commit(send_account_email, user.pk, "verify")
 
         if role == "patient":
             try:  # the user and profile are committed: a status error must not make the client retry a signup

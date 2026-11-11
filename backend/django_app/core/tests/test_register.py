@@ -54,6 +54,24 @@ class RegisterTests(TestCase):
         _, post = self._register()
         self.assertTrue(post.call_args.args[0].startswith(f"{settings.AI_SERVICE_URL}/monitoring/internal/refresh-tier/"))
 
+    def test_register_requires_email(self) -> None:
+        response, _ = self._register(email="")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.json())
+
+    def test_register_refuses_email_in_use(self) -> None:
+        User.objects.create_user("other", "P@Example.com", "x-pass-12345")
+        response, _ = self._register()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.json())
+
+    def test_register_queues_verify(self) -> None:
+        with patch("core.auth_views.enqueue_after_commit") as enqueue:
+            response, _ = self._register()
+        self.assertEqual(response.status_code, 201)
+        user = User.objects.get(username="newpat")
+        self.assertEqual(enqueue.call_args.args[1:], (user.pk, "verify"))
+
     def test_login_is_rate_limited(self) -> None:
         codes = [
             self.client.post(
