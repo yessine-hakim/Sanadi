@@ -1050,6 +1050,41 @@
       "error": "Could not verify your email. Please try again.",
       "continue": "Continue"
     },
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "settings": {
+      "title": "Account",
+      "email": "Email",
+      "none": "No email address",
+      "verified": "Verified",
+      "unverified": "Not verified",
+      "pending": "Waiting for verification: {email}",
+      "resend": "Resend verification email",
+      "resent": "Verification email sent.",
+      "changeEmail": "Change email",
+      "newEmail": "New email",
+      "currentPassword": "Current password",
+      "sendLink": "Send verification link",
+      "emailSent": "We sent a verification link to the new address.",
+      "changePassword": "Change password",
+      "newPassword": "New password",
+      "savePassword": "Change password",
+      "passwordChanged": "Password changed. Your other sessions were signed out.",
+      "wrongPassword": "Current password is incorrect.",
+      "emailInUse": "This email address is already verified on another account.",
+      "sameEmail": "That is already your email address.",
+      "tryLater": "Too many attempts. Please try again later.",
+      "error": "Something went wrong. Please try again."
+    },
+    "banner": {
+      "add": "Add an email address so you can reset your password and receive updates.",
+      "addLink": "Add email",
+      "verify": "Verify your email address to secure your account.",
+      "resend": "Resend link",
+      "resent": "Verification email sent.",
+      "dismiss": "Dismiss",
+      "tryLater": "Please try again later.",
+      "error": "Could not send the email."
+    },
+    "changeInSettings": "Change in Settings"
   }
 }

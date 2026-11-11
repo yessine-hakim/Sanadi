@@ -88,3 +88,7 @@ Owner checklist before merging 5a: (1) recreate or restore the dev database on t
 ## Email notifications
 
 Coordination messages are also emailed from a database outbox (Celery sends them, with a 5-minute sweep; a failed send is retried after 5, 10, 15 and 20 minutes, then marked failed). Settings in `backend/.env`: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` and `FRONTEND_PUBLIC_URL` (used in the unsubscribe link). With `EMAIL_HOST` empty, Django uses the console backend and prints each email instead of sending it. In production the provider's sending domain needs SPF and DKIM records, or the mail lands in spam. Every email carries a one-click unsubscribe link (`/api/v1/notifications/unsubscribe`).
+
+## Account emails
+
+Account emails (address verification, password reset, password-changed notice) are sent by the Celery task `users.send_account_email` through the email settings above, with links built from `FRONTEND_PUBLIC_URL`. Verification links last 3 days; reset links last `PASSWORD_RESET_TIMEOUT` seconds (3600). Reset and password-changed emails go only to verified addresses, and changing the password signs out the other sessions.

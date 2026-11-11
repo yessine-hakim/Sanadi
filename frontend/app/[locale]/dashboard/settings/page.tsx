@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select'
 import { useTheme } from '@/app/providers'
 import { PrivacyConsentCard } from '@/components/settings/privacy-consent-card'
+import { AccountCard } from '@/components/settings/account-card'
 import { NotificationsCard } from '@/components/settings/notifications-card'
 import { cn } from '@/lib/utils'
 
@@ -107,6 +108,8 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
         <p className="text-muted-foreground mt-2">{t('managePreferences')}</p>
       </div>
+
+      <AccountCard />
 
       {/* ── Appearance ──────────────────────────────────────────────── */}
       <Card>

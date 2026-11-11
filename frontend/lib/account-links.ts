@@ -26,3 +26,8 @@ export function fieldError(err: unknown, field: string): string | null {
     return null
   }
 }
+
+/** DRF 429 body ("Request was throttled..."); the client keeps only the raw body, not the status. */
+export function isThrottled(err: unknown): boolean {
+  return err instanceof Error && /throttled/i.test(err.message)
+}

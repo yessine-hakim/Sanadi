@@ -27,6 +27,8 @@ export type AuthUser = {
   diabetes_diagnosed?: boolean
   profile_picture?: string | null
   email?: string
+  email_verified?: boolean
+  pending_email?: string
   consent?: { required_ok: boolean; camera: boolean; voice: boolean; version: string } | null
 }
 
@@ -129,6 +131,8 @@ export async function fetchCurrentSessionUser(): Promise<AuthUser | null> {
       diabetes_diagnosed: data.diabetes_diagnosed,
       profile_picture: toRelativeMediaUrl(data.profile_picture),
       email: data.email,
+      email_verified: data.email_verified,
+      pending_email: data.pending_email,
       consent: data.consent ?? null,
     }
   } catch {
@@ -136,7 +140,7 @@ export async function fetchCurrentSessionUser(): Promise<AuthUser | null> {
   }
 }
 
-export async function updateUserProfile(data: Partial<AuthUser & {
+export async function updateUserProfile(data: Partial<Omit<AuthUser, 'email'> & {
   date_of_birth?: string,
   gender?: string,
   hypertension?: boolean,

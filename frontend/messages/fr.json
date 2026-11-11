@@ -1050,6 +1050,41 @@
       "error": "Impossible de vérifier votre e-mail. Veuillez réessayer.",
       "continue": "Continuer"
     },
-    "backToLogin": "Retour à la connexion"
+    "backToLogin": "Retour à la connexion",
+    "settings": {
+      "title": "Compte",
+      "email": "E-mail",
+      "none": "Aucune adresse e-mail",
+      "verified": "Vérifiée",
+      "unverified": "Non vérifiée",
+      "pending": "En attente de vérification : {email}",
+      "resend": "Renvoyer l'e-mail de vérification",
+      "resent": "E-mail de vérification envoyé.",
+      "changeEmail": "Changer d'e-mail",
+      "newEmail": "Nouvel e-mail",
+      "currentPassword": "Mot de passe actuel",
+      "sendLink": "Envoyer le lien de vérification",
+      "emailSent": "Nous avons envoyé un lien de vérification à la nouvelle adresse.",
+      "changePassword": "Changer le mot de passe",
+      "newPassword": "Nouveau mot de passe",
+      "savePassword": "Changer le mot de passe",
+      "passwordChanged": "Mot de passe modifié. Vos autres sessions ont été déconnectées.",
+      "wrongPassword": "Le mot de passe actuel est incorrect.",
+      "emailInUse": "Cette adresse e-mail est déjà vérifiée sur un autre compte.",
+      "sameEmail": "C'est déjà votre adresse e-mail.",
+      "tryLater": "Trop de tentatives. Veuillez réessayer plus tard.",
+      "error": "Une erreur s'est produite. Veuillez réessayer."
+    },
+    "banner": {
+      "add": "Ajoutez une adresse e-mail pour pouvoir réinitialiser votre mot de passe et recevoir des nouvelles.",
+      "addLink": "Ajouter un e-mail",
+      "verify": "Vérifiez votre adresse e-mail pour sécuriser votre compte.",
+      "resend": "Renvoyer le lien",
+      "resent": "E-mail de vérification envoyé.",
+      "dismiss": "Fermer",
+      "tryLater": "Veuillez réessayer plus tard.",
+      "error": "Impossible d'envoyer l'e-mail."
+    },
+    "changeInSettings": "Modifier dans les paramètres"
   }
 }

@@ -19,18 +19,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { Link } from '@/i18n/navigation'
 
 const DIABETES_TYPE_OPTIONS = ['Type 1', 'Type 2', 'Gestational', 'Prediabetes'] as const
 
 export default function ProfilePage() {
   const t = useTranslations('profile')
   const tc = useTranslations('common')
+  const ta = useTranslations('account')
   const { user, refreshUser } = useAuth()
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
-    email: '',
     height_cm: '',
     weight_kg: '',
     date_of_birth: '',
@@ -50,7 +51,6 @@ export default function ProfilePage() {
       setFormData({
         first_name: user.full_name?.split(' ')[0] || '',
         last_name: user.full_name?.split(' ').slice(1).join(' ') || '',
-        email: user.email || '',
         height_cm: user.height_cm?.toString() || '',
         weight_kg: user.weight_kg?.toString() || '',
         date_of_birth: user.date_of_birth || '',
@@ -247,12 +247,10 @@ export default function ProfilePage() {
                       </div>
                       <div className="space-y-2 lg:col-span-2">
                         <Label htmlFor="email">{t('emailAddress')}</Label>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={formData.email}
-                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        />
+                        <p id="email" className="text-sm">
+                          {user?.email || '—'}{' '}
+                          <Link href="/dashboard/settings" className="text-primary underline">{ta('changeInSettings')}</Link>
+                        </p>
                       </div>
                     </div>
                   </CardContent>
