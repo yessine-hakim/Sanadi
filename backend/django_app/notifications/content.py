@@ -27,18 +27,22 @@ TEXT = {
 }
 
 
+def message_id() -> str:
+    # Django's default Message-ID uses the host FQDN, which can be malformed; use the sender's domain.
+    domain = parseaddr(settings.DEFAULT_FROM_EMAIL)[1].rpartition("@")[2] or "localhost"
+    return make_msgid(domain=domain)
+
+
 def build_message(row) -> EmailMessage:
     lang = row.language
     title = TITLES[row.title_key][lang]
     link = f"{settings.FRONTEND_PUBLIC_URL}/{lang}/{PATHS[row.audience]}"
     unsub = unsubscribe_url(row.recipient_id)
     body = "\n".join([title, TEXT["body"][lang], link, "", f'{TEXT["unsubscribe_line"][lang]} {unsub}'])
-    # Django's default Message-ID uses the host FQDN, which can be malformed; use the sender's domain.
-    domain = parseaddr(settings.DEFAULT_FROM_EMAIL)[1].rpartition("@")[2] or "localhost"
     return EmailMessage(
         f"Sanadi: {title}",
         body,
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[row.recipient.email],
-        headers={"Message-ID": make_msgid(domain=domain), "List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+        headers={"Message-ID": message_id(), "List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
     )
