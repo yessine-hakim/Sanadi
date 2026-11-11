@@ -14,6 +14,9 @@ TITLES = {
     "risk_critical": {"en": "Urgent: risk is now critical", "fr": "Urgent : le risque est désormais critique", "ar": "عاجل: أصبح الخطر حرجًا"},
     "glucose_low": {"en": "Urgent: very low glucose reading", "fr": "Urgent : glycémie très basse", "ar": "عاجل: قراءة سكر منخفضة جدًا"},
     "digest": {"en": "Daily care summary", "fr": "Résumé quotidien des soins", "ar": "ملخص الرعاية اليومي"},
+    "visit_booked": {"en": "A visit was booked", "fr": "Une consultation a été réservée", "ar": "تم حجز موعد"},
+    "visit_cancelled": {"en": "A visit was cancelled", "fr": "Une consultation a été annulée", "ar": "تم إلغاء موعد"},
+    "family_update": {"en": "New family update", "fr": "Nouvelle mise à jour de la famille", "ar": "تحديث جديد من العائلة"},
 }
 
 # fr and ar are a draft for native review.
@@ -36,7 +39,7 @@ def message_id() -> str:
 def build_message(row) -> EmailMessage:
     lang = row.language
     title = TITLES[row.title_key][lang]
-    link = f"{settings.FRONTEND_PUBLIC_URL}/{lang}/{PATHS[row.audience]}"
+    link = f"{settings.FRONTEND_PUBLIC_URL}/{lang}/{row.link_path or PATHS[row.audience]}"
     unsub = unsubscribe_url(row.recipient_id)
     body = "\n".join([title, TEXT["body"][lang], link, "", f'{TEXT["unsubscribe_line"][lang]} {unsub}'])
     return EmailMessage(
