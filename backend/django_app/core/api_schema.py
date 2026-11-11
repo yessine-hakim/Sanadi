@@ -7,6 +7,12 @@ from drf_spectacular.extensions import OpenApiAuthenticationExtension
 ALLOWED_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/api/v1/users/me"),
+        ("POST", "/api/auth/password-reset/"),
+        ("POST", "/api/auth/password-reset/confirm/"),
+        ("POST", "/api/auth/verify-email/"),
+        ("POST", "/api/v1/me/password"),
+        ("POST", "/api/v1/me/email"),
+        ("POST", "/api/v1/me/email/resend"),
         ("GET", "/api/v1/documents"),
         ("POST", "/api/v1/documents"),
         ("GET", "/api/v1/documents/{id}"),

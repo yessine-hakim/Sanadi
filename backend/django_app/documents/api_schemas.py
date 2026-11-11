@@ -9,6 +9,8 @@ class MeSerializer(serializers.Serializer):
     id = serializers.CharField()
     username = serializers.CharField()
     email = serializers.CharField(allow_blank=True)
+    email_verified = serializers.BooleanField()
+    pending_email = serializers.CharField(allow_blank=True)
     role = serializers.CharField()
     full_name = serializers.CharField()
     profile_picture = serializers.CharField(allow_null=True)

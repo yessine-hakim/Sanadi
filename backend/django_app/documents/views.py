@@ -38,6 +38,8 @@ class MeView(APIView):
             "id": str(u.pk),
             "username": u.username,
             "email": u.email,
+            "email_verified": u.email_verified,
+            "pending_email": u.pending_email,
             "role": getattr(u, "role", "patient"),
             "full_name": u.get_full_name() or u.username,
         }
@@ -115,7 +117,7 @@ class MeView(APIView):
             u.save(update_fields=["profile_picture"])
 
         # User-table fields
-        user_updatable = ["first_name", "last_name", "email"]
+        user_updatable = ["first_name", "last_name"]
         user_changes: list[str] = []
         for field in user_updatable:
             if field not in data:

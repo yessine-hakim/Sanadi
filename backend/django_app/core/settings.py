@@ -193,6 +193,7 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Sanadi Django API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": "/api/v1/",  # fixed: auto-detection changed every operationId once /api/auth/ paths joined
     "COMPONENT_SPLIT_REQUEST": True,  # multipart uploads get their own request component
     "COMPONENT_SPLIT_PATCH": False,  # PATCH status bodies keep `status` required (no Patched* split)
     "PREPROCESSING_HOOKS": ["core.api_schema.keep_allowlisted"],

@@ -15,6 +15,7 @@ urlpatterns = [
     path("api/auth/password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("api/auth/verify-email/", VerifyEmailView.as_view(), name="verify-email"),
     path("api/auth/logout/", LogoutView.as_view(), name="logout"),
+    path("api/v1/", include("users.urls")),
     path("api/v1/", include("documents.urls")),
     path("api/v1/", include("clinical.urls")),
     path("api/v1/", include("monitoring.urls")),
