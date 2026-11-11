@@ -13,7 +13,10 @@ from rest_framework.views import APIView
 
 from audit.models import AuditEvent
 from audit.recording import record_access, record_scope_access
+from core.ai_tasks import enqueue_after_commit
+from notifications.tasks import send_pending
 
+from .. import notify
 from ..api_schemas import AppointmentListSerializer, AppointmentSerializer, DoctorAppointmentUpdateSerializer
 from ..models import Appointment
 from ..permissions import IsDoctor
@@ -65,6 +68,9 @@ class DoctorAppointmentDetailView(APIView):
                 appt.cancelled_at = now
                 update_fields += ["cancelled_by", "cancelled_at"]
             appt.save(update_fields=update_fields)
+            if outcome == "cancelled":
+                notify.visit_cancelled(appt, request.user)
+                enqueue_after_commit(send_pending)
         record_access(request.user, appt.patient_id, AuditEvent.Outcome.ALLOWED.value)
         fresh = Appointment.objects.select_related(*_RELATED).get(pk=appt.pk)
         return Response(_appointment_api_dict(fresh))

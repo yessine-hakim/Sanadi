@@ -8,9 +8,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.ai_tasks import enqueue_after_commit
+from notifications.tasks import send_pending
 from users.access import can_access_patient_documents
 from users.models import UserRole
 
+from .. import notify
 from ..models import Appointment
 from .common import _appointment_api_dict
 
@@ -44,6 +47,8 @@ class CancelAppointmentView(APIView):
             appt.cancelled_by = request.user
             appt.cancelled_at = timezone.now()
             appt.save(update_fields=["status", "cancelled_by", "cancelled_at"])
+            notify.visit_cancelled(appt, request.user)
+            enqueue_after_commit(send_pending)
 
         appt_refresh = Appointment.objects.select_related("patient", "doctor", "caregiver", "cancelled_by").get(pk=appt.pk)
         return Response(_appointment_api_dict(appt_refresh))

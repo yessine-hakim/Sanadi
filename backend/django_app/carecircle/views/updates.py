@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -7,10 +8,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.ai_tasks import enqueue_after_commit
+from notifications.tasks import send_pending
 from users.access import can_access_patient_documents
 from users.access import resolve_patient_scope as _resolve_patient_scope
 from users.models import UserRole
 
+from .. import notify
 from ..api_schemas import FamilyUpdateCreateSerializer, FamilyUpdateSerializer
 from ..models import Appointment, FamilyUpdate
 from .common import _appointment_api_dict, _update_api_dict
@@ -53,9 +57,12 @@ class CareCircleUpdatesView(APIView):
         patient_id = ser.validated_data["patient_id"]
         if not can_access_patient_documents(request.user, patient_id):
             return Response({"detail": "You are not linked to this patient."}, status=status.HTTP_403_FORBIDDEN)
-        update = FamilyUpdate.objects.create(
-            patient_id=patient_id, caregiver=request.user, summary=ser.validated_data["summary"],
-        )
+        with transaction.atomic():
+            update = FamilyUpdate.objects.create(
+                patient_id=patient_id, caregiver=request.user, summary=ser.validated_data["summary"],
+            )
+            notify.update_posted(update)
+            enqueue_after_commit(send_pending)
         return Response(_update_api_dict(update), status=status.HTTP_201_CREATED)
 
 

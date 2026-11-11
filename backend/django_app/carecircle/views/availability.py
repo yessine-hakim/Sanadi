@@ -18,9 +18,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.ai_tasks import enqueue_after_commit
+from notifications.tasks import send_pending
 from users.access import can_access_patient_documents, parse_int, parse_patient_pk
 from users.models import PatientDoctorLink, User, UserRole
 
+from .. import notify
 from ..models import Appointment, DoctorAvailability
 from ..permissions import IsDoctor
 from .common import (
@@ -313,6 +316,8 @@ class DirectBookAppointmentView(APIView):
                 ends_at=ends_at,
                 status=Appointment.Status.SCHEDULED,
             )
+            notify.visit_booked(appt, request.user)
+            enqueue_after_commit(send_pending)
 
         appt_refresh = Appointment.objects.select_related("patient", "doctor", "caregiver").get(pk=appt.pk)
         return Response(_appointment_api_dict(appt_refresh), status=status.HTTP_201_CREATED)
