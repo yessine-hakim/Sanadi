@@ -960,7 +960,12 @@
     "doctorLabel": "Médecin :",
     "caregiverLabel": "Soignant :",
     "cancellingVisit": "Annulation…",
-    "apptStatus": {"scheduled": "Planifiée", "completed": "Effectuée", "no_show": "Absent", "cancelled": "Annulée"},
+    "apptStatus": {
+      "scheduled": "Planifiée",
+      "completed": "Effectuée",
+      "no_show": "Absent",
+      "cancelled": "Annulée"
+    },
     "cancelledBy": "Annulée par {name}",
     "cancelVisit": "Annuler la visite",
     "bookVisitNote": "Les visites listées ici proviennent de vos dossiers de compte.",
@@ -1016,5 +1021,35 @@
     "signOut": "Se déconnecter",
     "version": "Version {version}",
     "error": "Impossible d'enregistrer votre choix. Veuillez réessayer."
+  },
+  "account": {
+    "forgot": {
+      "title": "Mot de passe oublié ?",
+      "desc": "Saisissez votre e-mail et nous vous enverrons un lien pour en choisir un nouveau.",
+      "email": "E-mail",
+      "emailPlaceholder": "vous@exemple.com",
+      "submit": "Envoyer le lien",
+      "sending": "Envoi…",
+      "sent": "Si un compte vérifié utilise cette adresse, un lien de réinitialisation est en route. Il est valable une heure."
+    },
+    "reset": {
+      "title": "Choisissez un nouveau mot de passe",
+      "desc": "Choisissez un mot de passe que vous n'avez pas déjà utilisé ici.",
+      "newPassword": "Nouveau mot de passe",
+      "submit": "Enregistrer",
+      "saving": "Enregistrement…",
+      "invalidLink": "Ce lien de réinitialisation est invalide ou a expiré.",
+      "requestNew": "Demander un nouveau lien",
+      "error": "Impossible d'enregistrer votre mot de passe. Veuillez réessayer."
+    },
+    "verify": {
+      "verifying": "Vérification de votre e-mail…",
+      "verified": "Votre adresse e-mail est vérifiée.",
+      "invalidLink": "Ce lien de vérification est invalide ou a expiré. Demandez-en un nouveau depuis les paramètres de votre compte.",
+      "emailInUse": "Cette adresse e-mail est déjà vérifiée sur un autre compte.",
+      "error": "Impossible de vérifier votre e-mail. Veuillez réessayer.",
+      "continue": "Continuer"
+    },
+    "backToLogin": "Retour à la connexion"
   }
 }

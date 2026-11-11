@@ -52,7 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Basic route protection
   useEffect(() => {
     if (!loading) {
-      const isPublicPath = pathname === '/login' || pathname === '/signup' || pathname === '/'
+      const isPublicPath = pathname === '/login' || pathname === '/signup' || pathname === '/' ||
+        pathname === '/forgot-password' || pathname === '/reset-password' || pathname === '/verify-email'
       if (!user && !isPublicPath) {
         router.push(`/login?next=${pathname}`)
       } else if (user && isPublicPath && pathname !== '/') {

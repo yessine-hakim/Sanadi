@@ -960,7 +960,12 @@
     "doctorLabel": "Doctor:",
     "caregiverLabel": "Caregiver:",
     "cancellingVisit": "Cancelling…",
-    "apptStatus": {"scheduled": "Scheduled", "completed": "Completed", "no_show": "No-show", "cancelled": "Cancelled"},
+    "apptStatus": {
+      "scheduled": "Scheduled",
+      "completed": "Completed",
+      "no_show": "No-show",
+      "cancelled": "Cancelled"
+    },
     "cancelledBy": "Cancelled by {name}",
     "cancelVisit": "Cancel visit",
     "bookVisitNote": "Visits listed here come from your account records.",
@@ -1016,5 +1021,35 @@
     "signOut": "Sign out",
     "version": "Version {version}",
     "error": "Could not save your choice. Please try again."
+  },
+  "account": {
+    "forgot": {
+      "title": "Forgot your password?",
+      "desc": "Enter your email and we will send you a link to choose a new one.",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "submit": "Send reset link",
+      "sending": "Sending…",
+      "sent": "If a verified account uses that address, a reset link is on its way. It works for one hour."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "desc": "Pick a password you have not used here before.",
+      "newPassword": "New password",
+      "submit": "Save password",
+      "saving": "Saving…",
+      "invalidLink": "This reset link is invalid or has expired.",
+      "requestNew": "Request a new link",
+      "error": "Could not save your password. Please try again."
+    },
+    "verify": {
+      "verifying": "Verifying your email…",
+      "verified": "Your email address is verified.",
+      "invalidLink": "This verification link is invalid or has expired. Request a new one from your account settings.",
+      "emailInUse": "This email address is already verified on another account.",
+      "error": "Could not verify your email. Please try again.",
+      "continue": "Continue"
+    },
+    "backToLogin": "Back to sign in"
   }
 }
